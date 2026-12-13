@@ -1,8 +1,8 @@
-# GitHub 아이디 확정 후 주석을 풀고 바꿔 주세요.
-# /shared/                  @owner1 @owner2 @owner3
-# /members/search/          @owner1
-# /members/reasoning/       @owner2
-# /members/verify/          @owner3
-# /integration/app.py       @owner1
-# /integration/supervisor.py @owner2
-# /integration/tracing.py   @owner3
+# 오너 1 = 이현근 (dihusrms-max), 오너 2 = 주승우 (fun5307), 오너 3 = 유종혁 (a01024562678-hub)
+/shared/                    @dihusrms-max @fun5307 @a01024562678-hub
+/members/search/            @dihusrms-max
+/members/reasoning/         @fun5307
+/members/verify/            @a01024562678-hub
+/integration/app.py         @dihusrms-max
+/integration/supervisor.py  @fun5307
+/integration/tracing.py     @a01024562678-hub
