@@ -1,0 +1,17 @@
+[project]
+name = "mle-02-p3-team3"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "fun5307", email = "fun5307@gmail.com" }
+]
+requires-python = ">=3.12"
+dependencies = []
+
+[project.scripts]
+mle-02-p3-team3 = "mle_02_p3_team3:main"
+
+[build-system]
+requires = ["uv_build>=0.12.6,<0.13.0"]
+build-backend = "uv_build"

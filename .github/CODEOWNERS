@@ -1,0 +1,8 @@
+# GitHub 아이디 확정 후 주석을 풀고 바꿔 주세요.
+# /shared/                  @owner1 @owner2 @owner3
+# /members/search/          @owner1
+# /members/reasoning/       @owner2
+# /members/verify/          @owner3
+# /integration/app.py       @owner1
+# /integration/supervisor.py @owner2
+# /integration/tracing.py   @owner3
