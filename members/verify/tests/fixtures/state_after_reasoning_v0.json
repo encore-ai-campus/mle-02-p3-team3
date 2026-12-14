@@ -1,0 +1,39 @@
+{
+  "question": "2024년 5월 1일에 라즈베리 케톤 제품을 대행했으면 문제였나요?",
+  "as_of": "2024-05-01",
+  "retries": 0,
+  "retrieval": {
+    "entities": ["ING-RASPBERRY-KETONE"],
+    "match_tier": 1,
+    "chunks": [
+      {"evidence_id": "MFDS-BLK-0001", "source": "block_ingredient", "text": "라즈베리 케톤 지정·해제 레코드(예시)"},
+      {"evidence_id": "LAW-EX-44의3-2-1-20230611", "source": "law_article", "text": "시행규칙 제44조의3 제2항 제1호(예시)"}
+    ],
+    "paths": [["ING-RASPBERRY-KETONE", "RULE-44의3①-EX"]],
+    "ingredients": [
+      {
+        "surface": "라즈베리 케톤",
+        "link": "linked",
+        "ingredient_id": "ING-RASPBERRY-KETONE",
+        "history": [
+          {"designation_id": "D-0001", "designated_at": "2023-07-03", "revoked_at": "2024-04-15",
+           "rule_item": "44조의3①-EX", "notice_no": "예시", "evidence_ids": ["MFDS-BLK-0001"]}
+        ],
+        "condition_status": "NA"
+      }
+    ],
+    "product_listed_at": null,
+    "disposition_evidence_status": "UNKNOWN",
+    "data_as_of": "2026-12-10"
+  },
+  "draft": {
+    "answer": "라즈베리 케톤은 {revoked_at}에 반입차단 지정이 해제됐습니다.",
+    "claims": [
+      {"text": "라즈베리 케톤은 2024-04-15에 해제됐다", "kind": "status",
+       "ingredient_id": "ING-RASPBERRY-KETONE", "slots": {"revoked_at": "2024-04-15"},
+       "cited_ids": ["MFDS-BLK-0001"]}
+    ],
+    "evidence_path": [],
+    "as_of_used": "2024-05-01"
+  }
+}
