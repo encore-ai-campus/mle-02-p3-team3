@@ -1,0 +1,104 @@
+{
+  "question": "라즈베리 케톤 들어간 제품 지금 구매대행해도 되나요?",
+  "as_of": "2026-12-14",
+  "retrieval": {
+    "entities": [
+      "MFDS-BLK-S002"
+    ],
+    "match_tier": 1,
+    "unmatched_mentions": [],
+    "chunks": [
+      {
+        "evidence_id": "DOC-MFDS-s0e5f6-001",
+        "source": "notice",
+        "text": "(가상) 라즈베리 케톤 2023-07-03 지정, 2024-04-15 해제 공고 원문",
+        "effective_date": "2024-04-15",
+        "retrieved_at": "2026-12-14"
+      }
+    ],
+    "nodes": [
+      {
+        "evidence_id": "MFDS-BLK-S002",
+        "source": "block_ingredient",
+        "text": "라즈베리 케톤, 상태: 해제, 지정일 2023-07-03, 해제일 2024-04-15",
+        "node_id": "MFDS-BLK-S002",
+        "effective_date": "2024-04-15"
+      },
+      {
+        "evidence_id": "제44조의3①-X",
+        "source": "law_article",
+        "text": "(가상) 지정 근거 호 (실제 호는 적재 후 확인)",
+        "node_id": "제44조의3①-X"
+      },
+      {
+        "evidence_id": "제44조의3②-X",
+        "source": "law_article",
+        "text": "(가상) 해제 근거 호 (실제 호는 적재 후 확인)",
+        "node_id": "제44조의3②-X"
+      }
+    ],
+    "paths": [
+      {
+        "node_ids": [
+          "MFDS-BLK-S002",
+          "제44조의3①-X",
+          "DOC-MFDS-s0e5f6-001"
+        ],
+        "edge": {
+          "ingredient_id": "MFDS-BLK-S002",
+          "rule_id": "제44조의3①-X",
+          "relation": "BLOCKED_BY",
+          "valid_from": "2023-07-03",
+          "valid_to": "2024-04-15",
+          "notice_no": "S-2023-002"
+        }
+      },
+      {
+        "node_ids": [
+          "MFDS-BLK-S002",
+          "제44조의3②-X",
+          "DOC-MFDS-s0e5f6-001"
+        ],
+        "edge": {
+          "ingredient_id": "MFDS-BLK-S002",
+          "rule_id": "제44조의3②-X",
+          "relation": "RELEASED_BY",
+          "valid_from": "2024-04-15",
+          "valid_to": null,
+          "notice_no": "S-2024-001"
+        }
+      }
+    ]
+  },
+  "draft": {
+    "answer": "라즈베리 케톤은 반입차단 성분이라 구매대행하면 안 됩니다 [c1].",
+    "claims": [
+      {
+        "claim_id": "c1",
+        "text": "라즈베리 케톤은 2026-12-14 현재 반입차단 성분이다",
+        "kind": "status",
+        "evidence_ids": [
+          "MFDS-BLK-S002"
+        ]
+      }
+    ],
+    "evidence_path": [
+      {
+        "evidence_id": "MFDS-BLK-S002",
+        "source": "block_ingredient",
+        "text": "라즈베리 케톤",
+        "node_id": "MFDS-BLK-S002"
+      },
+      {
+        "evidence_id": "제44조의3①-X",
+        "source": "law_article",
+        "text": "(가상) 지정 근거 호",
+        "node_id": "제44조의3①-X"
+      }
+    ],
+    "as_of_used": "2026-12-14"
+  },
+  "verdict": null,
+  "retries": 0,
+  "rewrites": 0
+}

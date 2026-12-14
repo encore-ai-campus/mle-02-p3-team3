@@ -1,1 +1,137 @@
-"""주장↔근거 대조"""
+"""주장↔근거 대조(Gate 2): 답변의 [cN] 표시, 인용 ID, 주장 유형별 근거와 값 일치를 검사합니다.
+
+판정(통과·재검색·보류)은 하지 않고 주장별 결과만 돌려줍니다. 판정은 decide_hold가 맡습니다.
+근거 종류는 ID 접두어가 아니라 Evidence.source와 경로의 rule_id로 판단합니다(호 노드 ID 형식이 미정이라).
+"""
+
+import re
+from dataclasses import dataclass, field
+from datetime import date
+
+from shared.contracts.schemas import (
+    Claim,
+    ClaimCheck,
+    Draft,
+    Evidence,
+    PathEdge,
+    RetrievalResult,
+)
+
+from .timeline import ingredient_statuses
+
+MARK_PATTERN = re.compile(r"\[(c\d+)\]")
+DATE_PATTERN = re.compile(r"\d{4}-\d{2}-\d{2}")
+
+STATUS_SOURCES = {"block_product", "block_ingredient"}
+DATE_SOURCES = {"block_ingredient", "notice"}
+
+
+@dataclass
+class ClaimReport:
+    """check_claims의 검사 결과입니다."""
+
+    checks: list[ClaimCheck]
+    outside_path_ids: list[str] = field(default_factory=list)
+
+    @property
+    def unsupported_claims(self) -> list[str]:
+        return [c.claim_id for c in self.checks if not c.supported]
+
+    @property
+    def passed(self) -> bool:
+        """주장이 하나도 없는 초안은 검증할 것이 없으므로 통과시키지 않습니다."""
+        return bool(self.checks) and not self.unsupported_claims and not self.outside_path_ids
+
+
+def _claimed_status(text: str) -> str | None:
+    negated = "아니" in text or "않" in text
+    if "해제" in text:
+        return "REVOKED"
+    if "지정 전" in text or "지정되지" in text:
+        return "NOT_YET_DESIGNATED"
+    if "차단" in text or "지정" in text:
+        return "NOT_BLOCKED" if negated else "DESIGNATED"
+    return None
+
+
+def _status_matches(claimed: str, actual: str) -> bool:
+    if claimed == "NOT_BLOCKED":
+        return actual in ("REVOKED", "NOT_YET_DESIGNATED")
+    return claimed == actual
+
+
+def _check_kind(claim: Claim, cited: list[Evidence], retrieval: RetrievalResult, as_of: date) -> list[str]:
+    """주장 유형별로 인용 근거의 종류와 값을 대조해 어긋난 이유를 돌려줍니다."""
+    problems: list[str] = []
+    all_paths = [p for p in retrieval.paths if p.edge is not None]
+    cited_ids = {e.evidence_id for e in cited}
+    cited_ingredients = {p.edge.ingredient_id for p in all_paths if p.edge.ingredient_id in cited_ids}
+    scope = [p for p in all_paths if not cited_ingredients or p.edge.ingredient_id in cited_ingredients]
+    rule_ids = {p.edge.rule_id for p in scope}
+    sources = {e.source for e in cited}
+
+    if claim.kind == "status":
+        if not sources & STATUS_SOURCES:
+            problems.append("상태 주장에 제품·성분 근거가 없음")
+        claimed = _claimed_status(claim.text)
+        statuses = ingredient_statuses(retrieval, as_of)
+        actual = {s for ing, s in statuses.items() if not cited_ingredients or ing in cited_ingredients}
+        if claimed is None:
+            problems.append("상태 표현을 읽지 못함")
+        elif actual and not all(_status_matches(claimed, s) for s in actual):
+            problems.append(f"상태 불일치: 주장 {claimed}, 기준일 판정 {', '.join(sorted(actual))}")
+    elif claim.kind == "date" and not sources & DATE_SOURCES:
+        problems.append("날짜 주장에 지정·해제일을 가진 성분 근거나 공고가 없음")
+    elif claim.kind == "rule" and not cited_ids & rule_ids:
+        problems.append("호 주장에 경로의 rule_id 근거가 없음")
+    elif claim.kind == "article" and not any(
+        e.source == "law_article" and e.evidence_id not in rule_ids for e in cited
+    ):
+        problems.append("조문 주장에 상위 법 조문 근거가 없음")
+    elif claim.kind == "condition":
+        conditions = [p.condition_text for p in scope if p.condition_text]
+        if not conditions or not any(c in claim.text for c in conditions):
+            problems.append("조건 문구가 근거의 condition_text와 다름")
+
+    edges: list[PathEdge] = [p.edge for p in scope]
+    allowed = {as_of}
+    allowed |= {d for e in edges for d in (e.valid_from, e.valid_to) if d}
+    allowed |= {p.product_registered_at for p in scope if p.product_registered_at}
+    allowed |= {e.effective_date for e in cited if e.effective_date}
+    for written in DATE_PATTERN.findall(claim.text):
+        if date.fromisoformat(written) not in allowed:
+            problems.append(f"날짜 불일치: {written}")
+    return problems
+
+
+def check_claims(draft: Draft, retrieval: RetrievalResult, as_of: date) -> ClaimReport:
+    """초안의 주장마다 인용 ID가 검색 결과에 있는지, 유형에 맞는 근거를 인용했는지, 값이 맞는지 확인합니다."""
+    evidence = {e.evidence_id: e for e in [*retrieval.chunks, *retrieval.nodes]}
+    marks = set(MARK_PATTERN.findall(draft.answer))
+
+    checks = []
+    for claim in draft.claims:
+        missing = [i for i in claim.evidence_ids if i not in evidence]
+        problems = []
+        if missing:
+            problems.append(f"검색에 없는 인용: {', '.join(missing)}")
+        if claim.claim_id not in marks:
+            problems.append("답변에 [claim_id] 표시가 없음")
+        if claim.kind != "other":
+            if not claim.evidence_ids:
+                problems.append("근거 ID가 없음")
+            else:
+                cited = [evidence[i] for i in claim.evidence_ids if i in evidence]
+                problems += _check_kind(claim, cited, retrieval, as_of)
+        checks.append(ClaimCheck(
+            claim_id=claim.claim_id, supported=not problems, missing_ids=missing,
+            note="; ".join(problems) or None,
+        ))
+
+    known = {c.claim_id for c in draft.claims}
+    checks += [
+        ClaimCheck(claim_id=mark, supported=False, note="claims에 없는 표시(근거 없는 주장)")
+        for mark in sorted(marks - known)
+    ]
+    outside = [e.evidence_id for e in draft.evidence_path if e.evidence_id not in evidence]
+    return ClaimReport(checks=checks, outside_path_ids=outside)
