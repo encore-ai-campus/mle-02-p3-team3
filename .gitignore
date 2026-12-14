@@ -17,11 +17,6 @@ wheels/
 shared/data/raw/*
 !shared/data/raw/.gitkeep
 
-# PROJECT-A source snapshots are kept outside this repository
-PROJECT-A/data_raw/*
-!PROJECT-A/data_raw/README.md
-PROJECT-A/customs-block-graphrag/
-
 # AI coding tool skills and personal notes
 .agents/
 skills-lock.json

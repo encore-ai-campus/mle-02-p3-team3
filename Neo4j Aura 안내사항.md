@@ -183,7 +183,7 @@ MATCH (n) DETACH DELETE n;
 코드는 `.env` 값만 바꿔 어느 인스턴스에도 붙는다. 개인 인스턴스에 팀 데이터를 넣고 싶으면 적재 스크립트를 그 주소로 돌리면 된다.
 
 ### 용량·정지 문제가 생겼을 때의 대안
-- 로컬 Neo4j 5(Docker)로 바꿀 수 있다. 이전 방식의 `docker-compose.yml`은 커밋 `1cd853f`에 남아 있다 (`git show 1cd853f:docker-compose.yml`).
+- 로컬 Neo4j 5(Docker)는 선택적 대안이다. 저장소 루트의 `docker-compose.yml`을 사용하며, `.env.neo4j`는 직접 준비하고 커밋하지 않는다. Aura 사용이 기본이다.
 - 접속 주소만 `bolt://localhost:7687`로 바꾸면 코드는 그대로 돈다.
 - 유료 플랜은 팀이 결정한다.
 
@@ -203,9 +203,10 @@ MATCH (n) DETACH DELETE n;
 
 ---
 
-## 9. 이전(로컬 Docker) 방식에서 바뀐 점
+## 9. Aura 기본 사용과 로컬 Docker 대안
 
-- `docker-compose.yml`을 삭제했다. Docker와 WSL 설치 안내는 더 이상 필요 없다.
+- Aura를 기본으로 사용한다. 로컬 개발이 필요하거나 Aura 연결이 불가능한 경우에만 루트 `docker-compose.yml`로 Neo4j 5.x를 실행한다.
+- 로컬 컨테이너는 `.env.neo4j`가 필요하다. 이 파일에는 로컬 Neo4j 인증값만 두고 저장소에 커밋하지 않는다.
 - 파일 이름을 `neo4j 5 + docker 안내사항.md` → `Neo4j Aura 안내사항.md`로 바꿨다.
 - `.env.example`에 `NEO4J_USERNAME`를 추가했다.
 - 아래는 Aura를 쓰더라도 그대로 유효하다.

@@ -1,9 +1,15 @@
 # PROJECT-A 검토 노트북
 
-`PROJECT-A/code_review/`에서 가져온 분석·적재 검토 노트북입니다. 원래 순서는 `01` 데이터 확인 → `02` 엔터티 해석 → `03` 그래프 표 → `04` Neo4j 적재 → `05` 법령 적재 → `06` 하이브리드 검색입니다.
+작성 당시의 분석·적재 흐름을 보존한 참고 노트북입니다. 원본 데이터와 `.env.neo4j`, 별도 `customs-block-graphrag` 저장소는 이 저장소에 포함되지 않아 현재 그대로 실행되지 않을 수 있습니다. 실행 전 [`docs/data_sources.md`](../../docs/data_sources.md)와 각 노트북의 입력 경로를 확인하세요.
 
-이 노트북은 별도 `data_raw/`, `.env.neo4j`, `customs-block-graphrag/`를 참조합니다. 해당 로컬 자료와 중첩 Git 저장소는 보안·이력 보호를 위해 옮기지 않았으므로, 현 위치에서는 그대로 실행되지 않을 수 있습니다. 팀 표준 데이터 위치, `.env.example`, 현재 GraphRAG 계약을 반영한 뒤 사용하세요.
+| 파일 | 작성 당시 역할 |
+|---|---|
+| `01_look_data.ipynb` | 성분·제품 데이터 확인 |
+| `02_resolve_entity.ipynb` | 성분·제품명 해석 실험 |
+| `03_graph_tables.ipynb` | 그래프 적재용 표 구성 |
+| `04_load_neo4j.ipynb` | Neo4j 적재 실험. **전체 그래프 삭제 명령 포함** |
+| `05_load_law.ipynb` | 법령 조문·청크 적재 실험 |
+| `06_hybrid_search.ipynb` | 그래프·전문 검색 실험 |
+| `07_raw_check.ipynb` | 성분 원본과 ID 대조표 검토 |
 
-**주의:** `04_load_neo4j.ipynb`는 `MATCH (n) DETACH DELETE n`으로 대상 그래프를 모두 삭제합니다. 팀 저장소의 Docker Neo4j나 공유 DB를 대상으로 실행하지 마세요. 적재 코드를 분리·검토하고 전용 테스트 DB와 백업을 확인한 뒤 실행해야 합니다.
-
-세부 파일 설명은 [`docs/project-a/notebook-index.md`](../../docs/project-a/notebook-index.md)를 참고하세요.
+노트북은 현재 계약이나 데이터와 대조해야 하는 실험 자료입니다. 특히 `04_load_neo4j.ipynb`는 대상 DB와 백업을 확인하기 전 실행하지 마세요. `02`와 `03`의 매칭 규칙은 서로 다를 수 있습니다.
