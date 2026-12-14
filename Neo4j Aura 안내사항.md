@@ -82,12 +82,13 @@ cp .env.example .env
 
 ```
 NEO4J_URI=neo4j+s://xxxxxxxx.databases.neo4j.io
-NEO4J_USER=neo4j
+NEO4J_USERNAME=neo4j
 NEO4J_PASSWORD=받은_비밀번호
 ```
 
 - `.env`는 `.gitignore`에 들어 있다. `git status`에 `.env`가 보이면 **커밋하지 말고** 멈춘다.
-- 키 이름은 `.env.example`과 같게 쓴다. 코드는 `NEO4J_URI`, `NEO4J_USER`, `NEO4J_PASSWORD`를 읽는다.
+- 값은 다운로드한 txt에 적힌 것을 **그대로** 복사한다 (사용자 이름을 `neo4j`로 짐작하지 않는다). 키 이름이 txt와 같아서 해당 줄을 통째로 붙여 넣어도 된다.
+- 키 이름은 `.env.example`과 같게 쓴다. 코드는 `NEO4J_URI`, `NEO4J_USERNAME`, `NEO4J_PASSWORD`를 읽는다.
 
 ### 3-3. 파이썬으로 연결 확인
 
@@ -99,7 +100,7 @@ from neo4j import GraphDatabase
 
 driver = GraphDatabase.driver(
     os.environ["NEO4J_URI"],
-    auth=(os.environ["NEO4J_USER"], os.environ["NEO4J_PASSWORD"]),
+    auth=(os.environ["NEO4J_USERNAME"], os.environ["NEO4J_PASSWORD"]),
 )
 driver.verify_connectivity()
 print("연결 성공")
@@ -206,7 +207,7 @@ MATCH (n) DETACH DELETE n;
 
 - `docker-compose.yml`을 삭제했다. Docker와 WSL 설치 안내는 더 이상 필요 없다.
 - 파일 이름을 `neo4j 5 + docker 안내사항.md` → `Neo4j Aura 안내사항.md`로 바꿨다.
-- `.env.example`에 `NEO4J_USER`를 추가했다.
+- `.env.example`에 `NEO4J_USERNAME`를 추가했다.
 - 아래는 Aura를 쓰더라도 그대로 유효하다.
   - 제약 조건을 먼저 만들고 적재한다 ([graph_schema.md](shared/contracts/graph_schema.md) 7절).
   - 벡터 인덱스는 차원이 고정이라 임베딩 모델을 정한 뒤에 만든다.
