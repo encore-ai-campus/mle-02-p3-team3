@@ -32,4 +32,4 @@ build-backend = "uv_build"
 testpaths = ["tests"]
 
 [tool.ruff]
-extend-exclude = ["PROJECT-A"]
+extend-exclude = ["PROJECT-A", "notebooks/project-a-review"]
