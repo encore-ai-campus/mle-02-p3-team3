@@ -1,0 +1,4 @@
+{"id": "t1", "question": "샘플제품A 구매대행해도 되나요?", "ground_truth": "샘플성분A 때문에 반입차단 대상이다", "expected_status": "BLOCKED", "expected_path": ["MFDS-BLK-S001"], "qtype": "single"}
+
+{"id": "t2", "question": "조건부 성분이 든 샘플제품B는요?", "ground_truth": "조건부 차단이라 확정할 수 없다", "expected_status": "HOLD", "expected_path": [], "qtype": "hold", "expected_reasons": ["R3"]}
+{"id": "t3", "question": "차단 목록에 없는 샘플성분C는요?", "ground_truth": "목록에는 없다", "expected_status": "NOT_LISTED", "expected_path": []}
