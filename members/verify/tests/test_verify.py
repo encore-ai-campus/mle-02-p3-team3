@@ -224,6 +224,23 @@ def test_product_registered_before_designation_is_r7(state):
     assert "현행 성분 지정 전" in verdict.message
 
 
+def test_redesignated_ingredient_compares_with_first_designation(state):
+    """재지정된 성분: 첫 지정 기간에 등록한 제품은 제도 이전이 아니고, 첫 지정보다 먼저 등록하면 R7입니다."""
+    first = {"valid_from": D("2023-07-03"), "valid_to": D("2024-04-15")}
+    again = {"valid_from": D("2025-01-01"), "valid_to": None}
+    as_of = D("2026-12-14")
+
+    def paths_for(registered):
+        return [_edge(state, product_registered_at=registered, **first),
+                _edge(state, product_registered_at=registered, **again)]
+
+    during_first = decide_gate1(_with_paths(state, paths_for(D("2024-02-01")))["retrieval"], as_of)
+    before_first = decide_gate1(_with_paths(state, paths_for(D("2023-06-12")))["retrieval"], as_of)
+
+    assert during_first.outcome == "PASS"
+    assert before_first.reasons == [ReasonCode.R7]
+
+
 def test_registered_on_designation_day_is_not_r7(state):
     _with_paths(state, [_edge(state, product_registered_at=D("2023-07-03"))])
 
