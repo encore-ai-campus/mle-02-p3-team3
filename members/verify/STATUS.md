@@ -10,7 +10,7 @@
 |---|---|
 | 판정 기준 | 기획서 **수정본** 4장 보류 규칙 (R1~R7) |
 | 구현 | Gate 1(R1·R2·R3·R4·R6·R7, **초안 전 호출 가능**), Gate 2(R5, 주장↔근거 대조), 180일 자료 기준일 경고, `verify_node` 단독 실행 |
-| 테스트 | 41개 통과 (공통 계약 5 + 검증 36), Ruff 통과 |
+| 테스트 | 저장소 전체 89개 통과 (검증 관련 41, 평가 실행기·지표 21 포함), Ruff 통과 |
 | 다음 체크포인트 | CP1 12/15 공통 기반, CP2 12/17 에이전트 단독 실행 |
 | 브랜치 | `verify/claims`, `shared/state-v1` (푸시함). PR은 공통 계약 → 검증 순서 |
 
@@ -80,6 +80,7 @@ flowchart TD
 | `tools/check_claims.py` | Gate 2 주장 대조 |
 | `tools/freshness.py` | 출처 최종 갱신일 180일 초과 경고 (`Evidence.source_updated_at`) |
 | `tests/test_verify.py`, `tests/fixtures/state_hold_r4.json` | 테스트와 보류 샘플 |
+| `eval.py` | 검증 평가 지표(보류 정확도, 사유 코드 정확도, 인용 불일치 등). 공통 실행기가 읽음 |
 | `notebooks/01_verify_walkthrough.ipynb` | 단계별 실행·시각 확인 노트북 |
 
 ## 3. 작업 현황
@@ -104,6 +105,7 @@ flowchart TD
 - [x] 초안 전 `gate1_node` / 초안 뒤 `gate2_node` 분리
 - [x] 180일 자료 기준일 경고 (`Evidence.source_updated_at` → `Verdict.warnings`)
 - [x] 노트북·현황 문서·개발일지
+- [x] 공통 평가 실행기 뼈대(`eval/`)와 검증 지표(`members/verify/eval.py`). RAGAS 연결은 판정 모델 확정 뒤 (`eval/README.md`)
 - [ ] NeMo Guardrails 입력·출력 레일 v0 (12/18)
 - [ ] Langfuse 연결 — OpenTelemetry 방식으로 (12/18)
 - [ ] faithfulness·보류·거절 정확도 측정 (12/21)
@@ -126,6 +128,7 @@ flowchart TD
 - [ ] 호 노드 ID 형식 (본안 ID 표에 없음)
 - [ ] 목록 밖 물질의 ID 형식 (R2가 "목록 밖"과 "검색 실패"를 구분하지 못함. 지금은 재검색 뒤 보류로 안전한 쪽)
 - [ ] 여러 규칙이 걸릴 때 대표 사유 순서
+- [ ] 골든셋 `expected_path`의 뜻: 정답 근거 경로의 ID(rule_id·조문 ID)로 가정하고 만들었음. 질문 유형별 기대 trajectory(Linker→Graph→…)와 다른 것인지 확인
 - [ ] I2715 건수: 기획서 5,359건, 2026-12-14 API는 `total_count` 5,395건인데 실제 5,400행. 2023-06-12 이전 등록은 기획서 3,058건, API 3,067건. 12/10 파일이 없어 차이 원인(데이터 변화 vs 집계 기준)을 구분하지 못함
 
 ## 5. 알려진 한계
