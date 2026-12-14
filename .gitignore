@@ -15,3 +15,7 @@ wheels/
 # Raw source data (shared via drive)
 shared/data/raw/*
 !shared/data/raw/.gitkeep
+
+# AI 코딩 도구 스킬 (각자 설치)
+.agents/
+skills-lock.json

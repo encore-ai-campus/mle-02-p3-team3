@@ -1,43 +1,154 @@
 {
-  "question": "예시 성분 A의 2026년 12월 14일 기준 차단 여부는 무엇인가요?",
+  "question": "샘플제품A 구매대행해도 되나요? 어느 법 때문에 막혔는지도 알려주세요.",
   "as_of": "2026-12-14",
   "retrieval": {
     "entities": [
-      "fixture-ingredient-a"
+      "MFDS-PRD-S001",
+      "MFDS-BLK-S001"
     ],
     "match_tier": 1,
+    "unmatched_mentions": [],
     "chunks": [
       {
-        "evidence_id": "FIXTURE-NOTICE-001",
+        "evidence_id": "DOC-MFDS-s0a1b2-001",
         "source": "notice",
-        "text": "테스트용 가상 공고입니다. 예시 성분 A가 테스트 기준일 전에 지정된 것으로 가정합니다.",
-        "effective_date": "2026-01-01",
-        "node_id": "fixture-ingredient-a"
+        "text": "(가상) 반입차단 성분 지정 공고 원문: 샘플성분A, 지정사유 제44조의3 제1항제2호",
+        "effective_date": "2023-07-03",
+        "retrieved_at": "2026-12-14"
+      },
+      {
+        "evidence_id": "DOC-MOLEG-s0c3d4-001",
+        "source": "law_article",
+        "text": "(가상) 제44조의3 제1항제2호가 가리키는 상위 법 조문 원문",
+        "effective_date": "2024-01-01",
+        "retrieved_at": "2026-12-14"
+      }
+    ],
+    "nodes": [
+      {
+        "evidence_id": "MFDS-PRD-S001",
+        "source": "block_product",
+        "text": "샘플제품A (등록일 2024-02-01, 검출성분: 샘플성분A)",
+        "node_id": "MFDS-PRD-S001",
+        "effective_date": "2024-02-01"
+      },
+      {
+        "evidence_id": "MFDS-BLK-S001",
+        "source": "block_ingredient",
+        "text": "샘플성분A, 상태: 차단, 지정일 2023-07-03",
+        "node_id": "MFDS-BLK-S001",
+        "effective_date": "2023-07-03"
+      },
+      {
+        "evidence_id": "제44조의3①-2",
+        "source": "law_article",
+        "text": "수입식품안전관리 특별법 시행규칙 제44조의3 제1항제2호 (가상 본문)",
+        "node_id": "제44조의3①-2"
+      },
+      {
+        "evidence_id": "LAW-S01-0002-00-20240101",
+        "source": "law_article",
+        "text": "(가상) 상위 법 조문, 시행일 2024-01-01",
+        "node_id": "LAW-S01-0002-00-20240101",
+        "effective_date": "2024-01-01"
       }
     ],
     "paths": [
-      [
-        "fixture-ingredient-a",
-        "fixture-rule-a"
-      ]
+      {
+        "node_ids": [
+          "MFDS-PRD-S001",
+          "MFDS-BLK-S001",
+          "제44조의3①-2",
+          "LAW-S01-0002-00-20240101",
+          "DOC-MOLEG-s0c3d4-001"
+        ],
+        "edge": {
+          "ingredient_id": "MFDS-BLK-S001",
+          "rule_id": "제44조의3①-2",
+          "relation": "BLOCKED_BY",
+          "valid_from": "2023-07-03",
+          "valid_to": null,
+          "notice_no": "S-2023-001"
+        },
+        "condition_text": null,
+        "product_registered_at": "2024-02-01"
+      }
     ]
   },
   "draft": {
-    "answer": "가상 공고 FIXTURE-NOTICE-001에 따르면 예시 성분 A는 기준일 당시 차단 지정 상태입니다.",
+    "answer": "샘플제품A는 기준일 2026-12-14 현재 반입차단 제품입니다 [c1]. 들어 있는 샘플성분A가 2023-07-03에 반입차단 성분으로 지정됐습니다 [c2]. 지정 근거는 시행규칙 제44조의3 제1항제2호이고 [c3], 이 호가 가리키는 상위 법 조문은 (가상 조문)입니다 [c4].",
     "claims": [
-      "예시 성분 A는 기준일 당시 차단 지정 상태입니다."
+      {
+        "claim_id": "c1",
+        "text": "샘플제품A는 2026-12-14 현재 반입차단 제품이다",
+        "kind": "status",
+        "evidence_ids": [
+          "MFDS-PRD-S001",
+          "MFDS-BLK-S001"
+        ]
+      },
+      {
+        "claim_id": "c2",
+        "text": "샘플성분A는 2023-07-03에 반입차단 성분으로 지정됐다",
+        "kind": "date",
+        "evidence_ids": [
+          "MFDS-BLK-S001",
+          "DOC-MFDS-s0a1b2-001"
+        ]
+      },
+      {
+        "claim_id": "c3",
+        "text": "지정 근거는 제44조의3 제1항제2호다",
+        "kind": "rule",
+        "evidence_ids": [
+          "제44조의3①-2",
+          "DOC-MFDS-s0a1b2-001"
+        ]
+      },
+      {
+        "claim_id": "c4",
+        "text": "제2호는 (가상) 상위 법 조문을 가리킨다",
+        "kind": "article",
+        "evidence_ids": [
+          "LAW-S01-0002-00-20240101",
+          "DOC-MOLEG-s0c3d4-001"
+        ]
+      }
     ],
     "evidence_path": [
       {
-        "evidence_id": "FIXTURE-NOTICE-001",
-        "source": "notice",
-        "text": "테스트용 가상 공고입니다. 예시 성분 A가 테스트 기준일 전에 지정된 것으로 가정합니다.",
-        "effective_date": "2026-01-01",
-        "node_id": "fixture-ingredient-a"
+        "evidence_id": "MFDS-PRD-S001",
+        "source": "block_product",
+        "text": "샘플제품A",
+        "node_id": "MFDS-PRD-S001"
+      },
+      {
+        "evidence_id": "MFDS-BLK-S001",
+        "source": "block_ingredient",
+        "text": "샘플성분A",
+        "node_id": "MFDS-BLK-S001"
+      },
+      {
+        "evidence_id": "제44조의3①-2",
+        "source": "law_article",
+        "text": "제44조의3 제1항제2호",
+        "node_id": "제44조의3①-2"
+      },
+      {
+        "evidence_id": "LAW-S01-0002-00-20240101",
+        "source": "law_article",
+        "text": "(가상) 상위 법 조문",
+        "node_id": "LAW-S01-0002-00-20240101"
+      },
+      {
+        "evidence_id": "DOC-MOLEG-s0c3d4-001",
+        "source": "law_article",
+        "text": "(가상) 조문 원문"
       }
     ],
     "as_of_used": "2026-12-14"
   },
   "verdict": null,
-  "retries": 0
+  "retries": 0,
+  "rewrites": 0
 }
