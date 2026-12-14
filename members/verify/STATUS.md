@@ -9,10 +9,10 @@
 | 항목 | 상태 |
 |---|---|
 | 판정 기준 | 기획서 **수정본** 4장 보류 규칙 (R1~R7) |
-| 구현 | Gate 1(R1·R2·R3·R4·R6·R7), Gate 2(R5, 주장↔근거 대조), `verify_node` 단독 실행 |
-| 테스트 | 31개 통과 (공통 계약 4 + 검증 27), Ruff 통과 |
+| 구현 | Gate 1(R1·R2·R3·R4·R6·R7, **초안 전 호출 가능**), Gate 2(R5, 주장↔근거 대조), 180일 자료 기준일 경고, `verify_node` 단독 실행 |
+| 테스트 | 40개 통과 (공통 계약 5 + 검증 35), Ruff 통과 |
 | 다음 체크포인트 | CP1 12/15 공통 기반, CP2 12/17 에이전트 단독 실행 |
-| 브랜치 | `verify/claims` (푸시함). PR은 공통 계약(`shared/state-v1`) 병합 뒤 |
+| 브랜치 | `verify/claims`, `shared/state-v1` (푸시함). PR은 공통 계약 → 검증 순서 |
 
 ## 2. 설계
 
@@ -22,13 +22,23 @@
 |---|---|
 | question, as_of, retrieval, draft, retries, rewrites | verdict |
 
+수정본 흐름은 "Linker → Graph → Vector → **Verifier → Writer**"라서, 검증을 초안 전후 둘로 나눠 부릅니다.
+
+| 호출 | 시점 | 하는 일 | 결과 |
+|---|---|---|---|
+| `gate1_node` | 검색 뒤, 초안 전 | Gate 1만 | 통과하면 `verdict=None`(Writer로), 걸리면 HOLD·RETRY |
+| `gate2_node` | 초안 뒤 | Gate 1 다시 + 주장 대조(R5) | 답변·재작성·보류 |
+| `verify_node` | 어느 쪽이든 | `draft`가 없으면 gate1, 있으면 gate2 | 위와 같음 |
+
 ```mermaid
 flowchart TD
     S[State: retrieval + draft] --> G1{Gate 1<br/>R1 R2 R3 R4 R6 R7}
     G1 -- 걸림 --> H[HOLD 또는 RETRY<br/>사유 코드 + 사용자 문장]
-    G1 -- 통과 --> G2{Gate 2<br/>주장↔근거 대조 R5}
+    G1 -- 통과, 초안 없음 --> W[verdict=None, Writer로]
+    G1 -- 통과, 초안 있음 --> G2{Gate 2<br/>주장↔근거 대조 R5}
     G2 -- 실패 --> R[재작성 1회 RETRY<br/>다시 실패하면 HOLD]
-    G2 -- 통과 --> B[BLOCKED]
+    G2 -- 통과, 지정 중 --> B[BLOCKED]
+    G2 -- 통과, 해제·지정 전 --> N[NOT_LISTED<br/>기준일 현재 차단 대상 아님]
 ```
 
 ### 판정 규칙 (수정본 4장)
@@ -38,14 +48,16 @@ flowchart TD
 | R1 성분 미확인 | 대표 ID 매칭 실패(`entities` 비어 있음 또는 `unmatched_mentions`) | 즉시 보류 | `decide_gate1` |
 | R2 경로 없음 | 성분은 있으나 `BLOCKED_BY` 경로 없음 | 재검색 2회 뒤 보류 | `decide_gate1` |
 | R3 조건부 성분 | 지정 중인 경로에 `condition_text` 있음 | 보류, 조건 문구 그대로 제시 | `decide_gate1` |
-| R4 시점 불일치 | 기준일이 지정~해제 밖, 또는 조문 시행일 이전 | 보류, 해당 시점 기준 안내 | `decide_gate1` |
+| R4 시점 판정 불가 | 지정일이 비어 있음, 또는 지정 기간 안이어도 경로 위 법 조문이 기준일에 시행 전 | 보류, 해당 시점 기준 안내 | `decide_gate1` |
 | R5 인용 불일치 | 검색에 없는 ID 인용, 표시·근거 불일치 | 재작성 1회, 다시 실패하면 보류 | `check_claims` + `decide_hold` |
 | R6 출처 충돌 | 법과 데이터의 호가 다름, 또는 같은 성분의 유효 규칙이 동시에 둘 이상 | 보류, 두 근거 나란히 | `decide_gate1` |
 | R7 제도 이전 | 제품 등록일 < 성분 지정일 | 현재 기준만 안내(제44조의3 경로를 사유로 쓰지 않음) | `decide_gate1` |
 
-- 기간 판정은 수정본 3장 Q2를 따릅니다: `valid_from <= 기준일 AND (valid_to IS NULL OR valid_to >= 기준일)`. **해제일 당일까지 지정 중**이고 다음 날부터 R4입니다.
+- 기간 판정은 수정본 3장 Q2를 따릅니다: `valid_from <= 기준일 AND (valid_to IS NULL OR valid_to >= 기준일)`. **해제일 당일까지 지정 중**이고 다음 날부터 해제 상태입니다.
+- **R4는 "지정 중이 아님"만으로 보류하지 않습니다.** 수정본 10쪽 시점별 정답률(지정·해제·제도 이전 문항에서 그 날짜의 판정을 맞히기)과 R4("보류")가 충돌하기 때문입니다. 기준일 상태를 먼저 계산해서 초안이 같게 쓰면 답변(`NOT_LISTED`, 아래 참고), 다르게 쓰면 재작성 1회 뒤 보류(R5)입니다.
 - 여러 규칙이 함께 걸리면 대표 사유는 R1 → R6 → R3 → R4 → R7 → R2 순서로 정합니다(수정본에 정의 없음, v0 임시안).
-- 수정본에는 추가 질문·일부 답변이 없어 규칙이 하나라도 걸리면 보류 또는 재검색입니다. `NOT_LISTED`는 내지 않습니다.
+- 수정본에는 추가 질문·일부 답변이 없어 규칙이 하나라도 걸리면 보류 또는 재검색입니다. R2(목록 밖)는 재검색 뒤 보류합니다.
+- `NOT_LISTED`는 "기준일 현재 차단 대상 아님"(해제됨·지정 전)을 맞게 답한 경우에만 씁니다. Verdict.status에 알맞은 값이 없어 빌려 쓰는 것이라 값 이름은 팀에서 정해야 합니다(4장).
 
 ### 주장 대조 기준 (Gate 2)
 
@@ -66,6 +78,7 @@ flowchart TD
 | `tools/timeline.py` | 기준일 상태 계산 (`status_at`) |
 | `tools/decide_hold.py` | Gate 1 + 최종 `Verdict` 조립, 사용자 문장 |
 | `tools/check_claims.py` | Gate 2 주장 대조 |
+| `tools/freshness.py` | 출처 최종 갱신일 180일 초과 경고 (`Evidence.source_updated_at`) |
 | `tests/test_verify.py`, `tests/fixtures/state_hold_r4.json` | 테스트와 보류 샘플 |
 | `notebooks/01_verify_walkthrough.ipynb` | 단계별 실행·시각 확인 노트북 |
 
@@ -86,9 +99,11 @@ flowchart TD
 
 - [x] `check_claims` (12/16 예정분을 앞당겨 완료)
 - [x] `decide_hold` R1~R7 v0 (12/17 예정분을 앞당겨 완료)
-- [x] `verify_node` 단독 실행, 테스트 31개
+- [x] `verify_node` 단독 실행, 테스트 40개
+- [x] R4를 "상태 계산 후 초안과 비교"로 변경, 해제·지정 전 날짜를 맞게 답한 케이스 테스트
+- [x] 초안 전 `gate1_node` / 초안 뒤 `gate2_node` 분리
+- [x] 180일 자료 기준일 경고 (`Evidence.source_updated_at` → `Verdict.warnings`)
 - [x] 노트북·현황 문서·개발일지
-- [ ] 180일 자료 기준일 경고 (`Evidence.retrieved_at`)
 - [ ] NeMo Guardrails 입력·출력 레일 v0 (12/18)
 - [ ] Langfuse 연결 — OpenTelemetry 방식으로 (12/18)
 - [ ] faithfulness·보류·거절 정확도 측정 (12/21)
@@ -97,20 +112,28 @@ flowchart TD
 
 ## 4. 결정이 필요한 것
 
-- [ ] 수정본을 기준 문서로 확정 (본안과 R1·R3·R4 동작이 다름)
-- [ ] `Evidence.source`에 공고 원문 `notice` 추가
+- [x] 수정본을 기준 문서로 확정 (본안과 R1·R3·R4 동작이 다름) — 12/14 확정
+- [x] R4를 상태 계산 방식으로 변경 — 12/14 확정, 반영함
+- [x] 검증을 초안 전 Gate 1 / 초안 뒤 Gate 2로 분리 — 12/14 확정, 반영함. 초안 전에도 `verdict`를 쓸 수 있으므로 Supervisor가 `verdict`를 읽는 시점을 맞춰야 함
+- [x] 재검색 상한 2회 (수정본 4쪽·10쪽. 본안은 1회) — 반영함
+- [x] `Evidence.source`에 공고 원문 `notice` 추가 — 반영함
+- [x] `Evidence.source_updated_at`, `Verdict.warnings` 추가 (선택 필드, 기존 코드 영향 없음) — `shared/state-v1`에 반영함, 팀 승인 필요
+- [ ] **R7 정의**: 지금 구현은 "제품 등록일 < 성분 지정일". 수정본 표기는 "2023-06-12 이전 등록 3,058건". 성분 지정일은 6/12(9건)과 7/3(274건)이라 두 정의의 결과 집합이 다르고, 6/11 대 6/12 경계는 현재 데이터에서 제품 수를 바꾸지 않음(6/11 등록 0건). 평가셋 기대값 기준과 맞춰 하나로 정해야 함. R7을 보류로 볼지 답변으로 볼지도 함께
+- [ ] `Verdict.status` 값: 수정본은 답변/재검색/보류뿐이라 PARTIAL·CLARIFY는 추가하지 않음. 해제·지정 전 답변에 `NOT_LISTED`를 빌려 쓰는 것을 새 값(예: `NOT_BLOCKED`)으로 바꿀지, R5 재작성을 `REWRITE`로 분리할지
+- [ ] `as_of` 의미: 질문 속 날짜와 사용자 지정 날짜를 나눌지(본안의 `query_as_of`/`data_as_of`). 지금은 `as_of` → `draft.as_of_used` → 오늘 순
 - [ ] R5 재작성이 되돌아갈 곳 (검색인지 추론인지). 지금은 `RETRY` + `R5`로만 표시
 - [ ] `PathEdge.legal_rule_id` 추가 (법과 데이터의 호가 다른 R6 사례)
 - [ ] 호 노드 ID 형식 (본안 ID 표에 없음)
-- [ ] 목록 밖 물질의 ID 형식, `NOT_LISTED` 사용 여부
+- [ ] 목록 밖 물질의 ID 형식 (R2가 "목록 밖"과 "검색 실패"를 구분하지 못함. 지금은 재검색 뒤 보류로 안전한 쪽)
 - [ ] 여러 규칙이 걸릴 때 대표 사유 순서
-- [ ] I2715 건수: 기획서 5,359건, 2026-12-14 API는 5,395건
+- [ ] I2715 건수: 기획서 5,359건, 2026-12-14 API는 `total_count` 5,395건인데 실제 5,400행. 2023-06-12 이전 등록은 기획서 3,058건, API 3,067건. 12/10 파일이 없어 차이 원인(데이터 변화 vs 집계 기준)을 구분하지 못함
 
 ## 5. 알려진 한계
 
 - 상태 주장은 문장 속 단어("해제", "차단" 등)로 읽는 규칙 기반이라 복잡한 문장은 놓칠 수 있습니다.
 - 설명 문장(LLM이 쓴 풀이)은 코드로 대조하지 않습니다. RAGAS faithfulness와 표본 검수로 봅니다.
 - 호 노드 ID가 정해지지 않아 근거 종류를 ID 접두어가 아니라 `Evidence.source`와 경로의 `rule_id`로 판단합니다.
+- 180일 경고는 `source_updated_at`이 채워진 근거만 점검합니다. 검색 담당이 I2715의 `LAST_UPDT_DTM` 등을 이 칸에 넣어야 동작하고, 비어 있으면 경고하지 않습니다.
 - Langfuse 공개 키는 읽기 API로 검증되지 않아 트레이스 전송으로 확인했습니다.
 
 ## 6. 실행 방법

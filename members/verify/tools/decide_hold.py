@@ -1,8 +1,12 @@
 """보류 R1–R7 결정. 기준은 기획서 수정본 4장 "보류 규칙"입니다.
 
 수정본에는 추가 질문과 일부 답변이 없습니다. 규칙이 하나라도 걸리면 확정 답변 대신 재검색하거나 보류합니다.
-- Gate 1(decide_gate1): R1·R2·R3·R4·R6·R7을 코드로 판정합니다.
+- Gate 1(decide_gate1): R1·R2·R3·R4·R6·R7을 코드로 판정합니다. 초안이 없어도 계산됩니다(Writer 앞에서 호출 가능).
 - Gate 2(check_claims 결과): R5를 판정합니다. 재작성은 1회, 재검색은 질문당 2회입니다.
+
+R4는 "기준일에 지정 중이 아님"만으로 보류하지 않습니다. 수정본 10쪽의 시점별 정답률(지정·해제·제도 이전 문항에서
+그 날짜의 판정을 맞히는 것)을 위해, 기준일 상태를 먼저 계산하고 초안이 그와 같으면 답변합니다.
+R4 보류는 날짜로 판정할 수 없을 때만입니다: 지정일이 비어 있거나, 지정 기간 안이어도 경로 위 법 조문이 아직 시행 전일 때.
 """
 
 from dataclasses import dataclass, field
@@ -12,7 +16,7 @@ from typing import Literal
 from shared.contracts.schemas import ReasonCode, RetrievalResult, Verdict
 
 from .check_claims import ClaimReport
-from .timeline import blocking_paths, is_active
+from .timeline import blocking_paths, ingredient_statuses, is_active
 
 R1, R2, R3, R4, R5, R6, R7 = (ReasonCode(f"R{i}") for i in range(1, 8))
 
@@ -33,12 +37,19 @@ MESSAGES = {
     R7: "이 제품은 현행 성분 지정 전에 차단됐습니다. 현재 기준으로 안내합니다.",
 }
 
+# 기준일에 지정 중인 성분이 없고 초안이 그 사실을 맞게 쓴 경우의 답변 안내입니다.
+NOT_BLOCKED_MESSAGES = {
+    "REVOKED": "{as_of} 기준으로 반입차단 대상이 아닙니다(지정이 해제됨).",
+    "NOT_YET_DESIGNATED": "{as_of} 기준으로 반입차단 대상이 아닙니다(아직 지정 전).",
+}
+
 
 @dataclass
 class Gate1Result:
     outcome: Literal["PASS", "RETRY", "HOLD"]
     reasons: list[ReasonCode] = field(default_factory=list)
     message: str | None = None
+    statuses: dict[str, str] = field(default_factory=dict)  # 성분별 기준일 상태
 
 
 def _message(code: ReasonCode, **fields: str) -> str:
@@ -55,13 +66,15 @@ def decide_gate1(retrieval: RetrievalResult | None, as_of: date, retries: int = 
         outcome = "RETRY" if retries < MAX_RETRIES else "HOLD"
         return Gate1Result(outcome, [R2], _message(R2))
 
+    if any(p.edge.valid_from is None for p in paths):
+        return Gate1Result("HOLD", [R4], _message(R4))  # 지정일을 몰라 기준일 상태를 정할 수 없음
+
+    statuses = ingredient_statuses(retrieval, as_of)
     active = [p for p in paths if is_active(p.edge, as_of)]
     reasons: set[ReasonCode] = set()
     details: dict[ReasonCode, str] = {}
 
-    if not active:
-        reasons.add(R4)  # 기준일이 모든 지정 기간 밖
-    else:
+    if active:
         # 조문 시행일 이전: 경로 위 법 조문이 기준일에 아직 시행되지 않았으면 그 경로는 쓸 수 없습니다.
         law_dates = {e.evidence_id: e.effective_date for e in [*retrieval.chunks, *retrieval.nodes]
                      if e.source == "law_article" and e.effective_date}
@@ -93,10 +106,10 @@ def decide_gate1(retrieval: RetrievalResult | None, as_of: date, retries: int = 
 
     ordered = [code for code in PRIORITY if code in reasons]
     if not ordered:
-        return Gate1Result("PASS")
+        return Gate1Result("PASS", statuses=statuses)
     top = ordered[0]
     text = _message(top, condition=details.get(R3, ""), detail=details.get(R6, ""))
-    return Gate1Result("HOLD", ordered, text)
+    return Gate1Result("HOLD", ordered, text, statuses)
 
 
 def decide_hold(
@@ -125,4 +138,17 @@ def decide_hold(
             status=status, hold_reasons=[R5], unsupported_claims=unsupported, claim_checks=checks,
             message=_message(R5) if status == "HOLD" else None,
         )
+    if "DESIGNATED" not in gate1.statuses.values():
+        # 기준일에 지정 중인 성분이 없고 초안도 그렇게 썼으므로 보류가 아니라 답변입니다.
+        # status 값이 부족해 NOT_LISTED를 씁니다(의미는 "기준일 현재 차단 대상 아님"). 값 이름은 팀에서 정합니다 [열림].
+        status_text = NOT_BLOCKED_MESSAGES[min(gate1.statuses.values())].format(as_of=as_of.isoformat())
+        return Verdict(status="NOT_LISTED", claim_checks=checks, message=status_text)
     return Verdict(status="BLOCKED", claim_checks=checks)
+
+
+def decide_gate1_verdict(retrieval: RetrievalResult | None, as_of: date, retries: int = 0) -> Verdict | None:
+    """초안 전 판정: Gate 1이 통과하면 None(Writer로 진행), 아니면 재검색·보류 Verdict를 돌려줍니다."""
+    gate1 = decide_gate1(retrieval, as_of, retries)
+    if gate1.outcome == "PASS":
+        return None
+    return Verdict(status=gate1.outcome, hold_reasons=gate1.reasons, message=gate1.message)
