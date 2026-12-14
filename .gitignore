@@ -10,7 +10,8 @@ wheels/
 .venv
 
 # Secrets
-.env
+.env*
+!.env.example
 
 # Raw source data (shared via drive)
 shared/data/raw/*
