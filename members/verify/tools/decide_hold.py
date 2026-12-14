@@ -1,180 +1,128 @@
-"""보류 R1–R7 결정.
+"""보류 R1–R7 결정. 기준은 기획서 수정본 4장 "보류 규칙"입니다.
 
-- decide_gate1: 판정 규칙 v0 문서 2장(본안 부록 C)의 성분별 판정과 결합 규칙입니다.
-  입력은 검증 폴더의 임시 모델(schemas_v0)이며, 공통 계약에 필드가 합의되면 그쪽으로 옮깁니다.
-- decide_hold: 현재 공통 계약 필드만으로 판정하는 경로입니다(R1·R2·R5·R6).
+수정본에는 추가 질문과 일부 답변이 없습니다. 규칙이 하나라도 걸리면 확정 답변 대신 재검색하거나 보류합니다.
+- Gate 1(decide_gate1): R1·R2·R3·R4·R6·R7을 코드로 판정합니다.
+- Gate 2(check_claims 결과): R5를 판정합니다. 재작성은 1회, 재검색은 질문당 2회입니다.
 """
 
+from dataclasses import dataclass, field
 from datetime import date
+from typing import Literal
 
 from shared.contracts.schemas import ReasonCode, RetrievalResult, Verdict
 
-from ..schemas_v0 import Designation, Gate1Result, IngredientJudgement, IngredientRecord
 from .check_claims import ClaimReport
+from .timeline import blocking_paths, is_active
 
 R1, R2, R3, R4, R5, R6, R7 = (ReasonCode(f"R{i}") for i in range(1, 8))
 
-# 본안 부록 C: 재검색·재작성은 각각 1회. 업무분장 문서는 "2회를 넘으면 HOLD" [열림].
-MAX_RETRIES = 1
+MAX_RETRIES = 2  # 수정본 4장: 재검색은 질문당 최대 2회
+MAX_REWRITES = 1  # 수정본 4장 R5: 재작성 1회, 다시 실패하면 보류
 
-# 대표 코드 순서. 본안에 정의가 없어 v0 문서의 제안을 따릅니다 [v0 제안].
-HARD_HOLD_ORDER = (R6, R1, R2)
-ASK_ORDER = (R1, R3)
-PARTIAL_ORDER = (R6, R1, R3)
+# 여러 규칙이 함께 걸릴 때의 대표 사유 순서입니다. 수정본에 정의가 없어 v0로 정했습니다 [열림].
+PRIORITY = (R1, R6, R3, R4, R7, R2)
 
-
-def status_at(history: list[Designation], as_of: date) -> tuple[str, Designation | None]:
-    """기준일의 성분 상태와 그 상태를 만든 지정 사건을 돌려줍니다.
-
-    지정일 당일부터 지정, 해제일 당일부터 해제입니다: designated_at ≤ as_of < revoked_at.
-    """
-    if not history:
-        return "NO_RECORD", None
-    active = [
-        d for d in history if d.designated_at <= as_of and (d.revoked_at is None or as_of < d.revoked_at)
-    ]
-    if active:
-        return "DESIGNATED", max(active, key=lambda d: d.designated_at)
-    past = [d for d in history if d.designated_at <= as_of]
-    if past:
-        return "REVOKED", max(past, key=lambda d: d.revoked_at or d.designated_at)
-    return "NOT_YET_DESIGNATED", min(history, key=lambda d: d.designated_at)
+# 수정본 4장 표의 "사용자에게 보이는 문장 예"입니다.
+MESSAGES = {
+    R1: "입력하신 성분명을 확인하지 못했습니다.",
+    R2: "반입차단 성분 목록에는 없지만, 목록에 없다고 반입이 보장되지는 않습니다.",
+    R3: "이 성분은 조건부 차단 대상입니다. 조건: {condition}",
+    R4: "질문하신 날짜에는 다른 기준이 적용됐습니다.",
+    R5: "답변의 근거를 확인하지 못해 확정하지 않습니다.",
+    R6: "두 공식 자료가 다르게 적혀 있어 확정하지 않습니다. ({detail})",
+    R7: "이 제품은 현행 성분 지정 전에 차단됐습니다. 현재 기준으로 안내합니다.",
+}
 
 
-def judge_ingredient(ing: IngredientRecord, as_of: date) -> IngredientJudgement:
-    """성분 하나에 상태와 사유 코드를 붙입니다. R6은 R3보다 앞에 둡니다."""
-    base = {"surface": ing.surface, "ingredient_id": ing.ingredient_id}
-    if ing.link == "unresolved":
-        mode = "ASK" if ing.candidates and ing.askable else "HOLD"
-        return IngredientJudgement(**base, reason_codes=[R1], r1_mode=mode)
-    if ing.link == "out_of_list" or not ing.history:
-        return IngredientJudgement(**base, status="NO_RECORD", reason_codes=[R2])
-
-    status, event = status_at(ing.history, as_of)
-    codes = [R4] if status in ("NOT_YET_DESIGNATED", "REVOKED") else []
-    if ing.conflict_evidence_ids:
-        codes.append(R6)
-    condition = ing.condition_status if ing.condition_text else "NA"
-    if ing.condition_text and condition == "UNKNOWN" and status == "DESIGNATED":
-        codes.append(R3)
-
-    return IngredientJudgement(
-        **base,
-        status=status,
-        designated_at=event.designated_at,
-        revoked_at=event.revoked_at,
-        rule_item=event.rule_item,
-        rule_version=event.rule_version,
-        notice_no=event.notice_no,
-        condition_text=ing.condition_text,
-        condition_status=condition,
-        reason_codes=codes,
-        evidence_ids=[*event.evidence_ids, *ing.conflict_evidence_ids],
-    )
+@dataclass
+class Gate1Result:
+    outcome: Literal["PASS", "RETRY", "HOLD"]
+    reasons: list[ReasonCode] = field(default_factory=list)
+    message: str | None = None
 
 
-def _first(codes: set[ReasonCode], order: tuple[ReasonCode, ...]) -> ReasonCode | None:
-    return next((code for code in order if code in codes), None)
+def _message(code: ReasonCode, **fields: str) -> str:
+    return MESSAGES[code].format(**fields)
 
 
-def decide_gate1(
-    ingredients: list[IngredientRecord],
-    as_of: date,
-    regime_start: date,
-    product_listed_at: date | None = None,
-    retries: int = 0,
-    max_retries: int = MAX_RETRIES,
-) -> Gate1Result:
-    """성분별 판정을 결합 규칙 1→4 순서로 합칩니다.
+def decide_gate1(retrieval: RetrievalResult | None, as_of: date, retries: int = 0) -> Gate1Result:
+    """검색 결과만으로 R1·R2·R3·R4·R6·R7을 판정합니다."""
+    if retrieval is None or not retrieval.entities or retrieval.unmatched_mentions:
+        return Gate1Result("HOLD", [R1], _message(R1))
 
-    regime_start(R7 제도 이전 경계일)는 팀 확정 전이라 기본값을 두지 않습니다.
-    """
-    per = [judge_ingredient(ing, as_of) for ing in ingredients]
-    all_codes = {code for j in per for code in j.reason_codes}
+    paths = blocking_paths(retrieval)
+    if not paths:
+        outcome = "RETRY" if retries < MAX_RETRIES else "HOLD"
+        return Gate1Result(outcome, [R2], _message(R2))
 
-    def result(verdict_status, response_type, decision, primary, codes=all_codes):
-        return Gate1Result(
-            verdict_status=verdict_status,
-            response_type=response_type,
-            decision_status=decision,
-            primary_reason=primary,
-            reason_codes=sorted(codes),
-            ingredients=per,
-        )
+    active = [p for p in paths if is_active(p.edge, as_of)]
+    reasons: set[ReasonCode] = set()
+    details: dict[ReasonCode, str] = {}
 
-    if not per:
-        return result("HOLD", "HOLD", "UNDETERMINED", R1, {R1})
+    if not active:
+        reasons.add(R4)  # 기준일이 모든 지정 기간 밖
+    else:
+        # 조문 시행일 이전: 경로 위 법 조문이 기준일에 아직 시행되지 않았으면 그 경로는 쓸 수 없습니다.
+        law_dates = {e.evidence_id: e.effective_date for e in [*retrieval.chunks, *retrieval.nodes]
+                     if e.source == "law_article" and e.effective_date}
+        in_force = [p for p in active if all(law_dates.get(n, as_of) <= as_of for n in p.node_ids)]
+        if not in_force:
+            reasons.add(R4)
 
-    # 1. 지정 중이고 조건이 없거나 충족된 성분이 있으면 차단. 나머지의 R1·R3·R6과 R7은 일부 답변.
-    blocked = [
-        j
-        for j in per
-        if j.status == "DESIGNATED" and R6 not in j.reason_codes and j.condition_status in ("NA", "MET")
-    ]
-    if blocked:
-        others = {
-            code for j in per if j not in blocked for code in j.reason_codes if code in PARTIAL_ORDER
-        }
-        r7 = product_listed_at is not None and product_listed_at < regime_start
-        primary = R7 if r7 else _first(others, PARTIAL_ORDER)
-        codes = all_codes | ({R7} if r7 else set())
-        response = "PARTIAL" if r7 or others else "ANSWER"
-        return result("BLOCKED", response, "BLOCKED", primary, codes)
+        conditional = [p for p in active if p.condition_text]
+        if conditional:
+            reasons.add(R3)
+            details[R3] = conditional[0].condition_text
 
-    # 2. R1 보류형·R2·R6이 있으면 보류. R2만 있으면 재검색을 먼저 합니다.
-    hard = {
-        code
-        for j in per
-        for code in j.reason_codes
-        if code in (R2, R6) or (code == R1 and j.r1_mode == "HOLD")
-    }
-    if hard:
-        if hard == {R2} and retries < max_retries:
-            return result("RETRY", None, "UNDETERMINED", R2)
-        return result("HOLD", "HOLD", "UNDETERMINED", _first(hard, HARD_HOLD_ORDER))
+        for p in active:
+            if p.edge.legal_rule_id and p.edge.legal_rule_id != p.edge.rule_id:
+                reasons.add(R6)
+                details[R6] = f"데이터 {p.edge.rule_id} / 법 {p.edge.legal_rule_id}"
+        rules: dict[str, set[str]] = {}
+        for p in active:
+            rules.setdefault(p.edge.ingredient_id, set()).add(p.edge.rule_id)
+        for ingredient, ids in rules.items():
+            if len(ids) > 1:
+                reasons.add(R6)
+                details[R6] = f"{ingredient}: {' / '.join(sorted(ids))}"
 
-    # 3. R3이나 질문형 R1이 있으면 추가 질문.
-    ask = {code for j in per for code in j.reason_codes if code in (R1, R3)}
-    if ask:
-        return result("HOLD", "ASK", "UNDETERMINED", _first(ask, ASK_ORDER))
+        # R7은 제품 등록일이 그 성분의 지정일보다 이른 경우입니다. 경계일이 아니라 데이터로 비교합니다.
+        if any(p.product_registered_at and p.edge.valid_from and p.product_registered_at < p.edge.valid_from
+               for p in active):
+            reasons.add(R7)
 
-    # 4. 모두 지정 전·해제됨·조건 불충족이면 그 시점 기준 답변.
-    return result("NOT_LISTED", "ANSWER", "NOT_BLOCKED_AT_DATE", R4 if R4 in all_codes else None)
-
-
-def _retry_or_hold(reasons: list[ReasonCode], retries: int, unsupported: list[str]) -> Verdict:
-    status = "RETRY" if retries < MAX_RETRIES else "HOLD"
-    return Verdict(status=status, hold_reasons=reasons, unsupported_claims=unsupported)
+    ordered = [code for code in PRIORITY if code in reasons]
+    if not ordered:
+        return Gate1Result("PASS")
+    top = ordered[0]
+    text = _message(top, condition=details.get(R3, ""), detail=details.get(R6, ""))
+    return Gate1Result("HOLD", ordered, text)
 
 
 def decide_hold(
     retrieval: RetrievalResult | None,
-    report: ClaimReport | None,
+    as_of: date,
     retries: int = 0,
+    rewrites: int = 0,
+    report: ClaimReport | None = None,
 ) -> Verdict:
-    """현재 공통 계약 필드만으로 사유를 우선순위대로 검사합니다.
+    """Gate 1을 먼저 적용하고, 통과하면 Gate 2(R5) 결과로 답변·재작성·보류를 정합니다.
 
-    1. R1 성분 미확인: 매칭된 엔티티가 없으면 바로 보류합니다.
-    2. R2 근거 없음: 엔티티는 있으나 근거 청크가 없으면 재검색, 횟수를 넘기면 보류합니다.
-    3. 초안이 없으면 검증할 대상이 없으므로 R5로 보류합니다.
-    4. R6 출처 충돌: 재검색으로 풀리지 않으므로 바로 보류합니다.
-    5. R5 인용 불일치: 검색에 없는 ID, 남은 빈칸, 근거 없는 주장, 주장 0개는 재검색 후 보류합니다.
-    6. 모두 통과하면 근거 경로가 있으면 BLOCKED, 없으면 NOT_LISTED로 둡니다(임시 규칙).
+    수정본에는 "목록에 없음 답변"이 따로 없어 NOT_LISTED는 내지 않습니다(R2는 재검색 뒤 보류) [열림].
     """
-    if retrieval is None or not retrieval.entities:
-        return Verdict(status="HOLD", hold_reasons=[R1])
+    gate1 = decide_gate1(retrieval, as_of, retries)
+    checks = report.checks if report else []
+    unsupported = report.unsupported_claims if report else []
 
-    if not retrieval.chunks:
-        return _retry_or_hold([R2], retries, [])
-
-    if report is None:
-        return Verdict(status="HOLD", hold_reasons=[R5])
-
-    unsupported = report.unsupported_claims
-    if report.conflicts:
-        return Verdict(status="HOLD", hold_reasons=[R6], unsupported_claims=unsupported)
-
-    if report.unknown_citations or report.unfilled_slots or unsupported or not report.claims:
-        return _retry_or_hold([R5], retries, unsupported)
-
-    return Verdict(status="BLOCKED" if retrieval.paths else "NOT_LISTED")
+    if gate1.outcome != "PASS":
+        return Verdict(
+            status=gate1.outcome, hold_reasons=gate1.reasons, unsupported_claims=unsupported,
+            claim_checks=checks, message=gate1.message,
+        )
+    if report is None or not report.passed:
+        status = "RETRY" if rewrites < MAX_REWRITES else "HOLD"
+        return Verdict(
+            status=status, hold_reasons=[R5], unsupported_claims=unsupported, claim_checks=checks,
+            message=_message(R5) if status == "HOLD" else None,
+        )
+    return Verdict(status="BLOCKED", claim_checks=checks)

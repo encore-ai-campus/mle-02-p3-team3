@@ -1,4 +1,4 @@
-"""검증 에이전트: question, retrieval, draft를 읽고 verdict를 씁니다.
+"""검증 에이전트: question, as_of, retrieval, draft, retries, rewrites를 읽고 verdict를 씁니다.
 
 단독 실행: python -m members.verify.agent [state.json]
 경로를 주지 않으면 shared/data/fixtures/state_after_reasoning.json을 읽습니다.
@@ -6,6 +6,7 @@
 
 import json
 import sys
+from datetime import date
 from pathlib import Path
 
 from pydantic import TypeAdapter
@@ -30,9 +31,11 @@ def verify_node(state) -> dict:
     if isinstance(draft, dict):
         draft = Draft.model_validate(draft)
 
-    report = check_claims(draft, retrieval) if draft is not None and retrieval is not None else None
-    # retries는 계약상 Supervisor 칸이지만, 재검색 한도를 넘었는지 알기 위해 읽기만 합니다.
-    verdict = decide_hold(retrieval, report, retries=state.get("retries", 0))
+    as_of = state.get("as_of") or (draft.as_of_used if draft else None) or date.today()
+    report = check_claims(draft, retrieval, as_of) if draft is not None and retrieval is not None else None
+    verdict = decide_hold(
+        retrieval, as_of, retries=state.get("retries", 0), rewrites=state.get("rewrites", 0), report=report
+    )
     return {"verdict": verdict}
 
 
