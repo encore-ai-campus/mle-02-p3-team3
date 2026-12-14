@@ -15,3 +15,12 @@ wheels/
 # Raw source data (shared via drive)
 shared/data/raw/*
 !shared/data/raw/.gitkeep
+
+# PROJECT-A source snapshots are kept outside this repository
+PROJECT-A/data_raw/*
+!PROJECT-A/data_raw/README.md
+PROJECT-A/customs-block-graphrag/
+
+# Environment files (including nested service-specific secrets)
+.env*
+!.env.example

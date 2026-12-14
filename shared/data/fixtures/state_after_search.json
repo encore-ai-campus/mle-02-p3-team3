@@ -1,0 +1,22 @@
+{
+  "question": "에보디아민이 차단 성분 목록에 있나요?",
+  "as_of": "2026-12-14",
+  "retrieval": {
+    "entities": ["Evodiamine"],
+    "match_tier": 1,
+    "chunks": [
+      {
+        "evidence_id": "FIXTURE-BLOCK-INGREDIENT-001",
+        "source": "block_ingredient",
+        "text": "예시 근거: 에보디아민 지정 상태와 지정일을 확인한다.",
+        "url": null,
+        "effective_date": "2026-02-05",
+        "node_id": "FIXTURE-INGREDIENT-001"
+      }
+    ],
+    "paths": [["FIXTURE-INGREDIENT-001", "FIXTURE-RULE-001"]]
+  },
+  "draft": null,
+  "verdict": null,
+  "retries": 0
+}

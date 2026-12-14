@@ -1,6 +1,6 @@
 # 그래프 스키마 v0 (초안)
 
-> 상태: **초안 (12/13, 오너 2 작성)**. 12/14 킥오프 때 검토하고 12/15 CP1에서 확정한다.
+> 상태: **그래프 전체는 v0 초안**. `Ingredient.canonical_id` 정책은 v1로 승인되어 별도 고정했으며, shared 계약 반영은 3인 승인 후 병합한다.
 > 기준 문서: 본안 부록 B(고정 구간). 본안과 수정본이 다르면 본안을 따랐고, 차이는 맨 아래 표에 적었다.
 > 변경 규칙: shared 파일이므로 3인 승인. 속성·라벨은 **추가만** 허용, 삭제·이름 변경은 CP 미팅에서만.
 
@@ -56,12 +56,14 @@ flowchart LR
 ### Ingredient
 | 속성 | 뜻 | 출처 |
 |---|---|---|
-| `canonical_id` | `MFDS-BLK-{성분 일련번호}` (유일) | 15132686 |
+| `canonical_id` | `ING-{6자리 순번}` (예: `ING-000001`), 프로젝트 내부 ID 대조표의 불변 키 | 프로젝트 내부 발급 |
 | `name_ko`, `name_en` | 한글명, 영문명 | 15132686 |
 | `category` | 분류코드 | 15132686 |
 | `condition_text` | 조건부 성분의 예외 문구. 없으면 null (R3 판정 근거) | 15132686 |
 | `in_block_list` | 반입차단 목록 성분 여부. 목록 밖으로 확인된 물질은 `false` | |
 | `observed_at` | 수집일 | |
+
+ID 발급 기준은 `shared/data/processed/ingredient_id_map.csv`다. 최초 스냅샷은 NFKC 정규화 및 공백 정리 후 한글명 오름차순으로 순번을 부여한다. 발급된 ID는 이후 스냅샷에서 재발급·재정렬하지 않고 새 ID만 추가한다. 이름 변경·중복·분할·병합 후보는 자동 연결하지 않고 검토 대기한다. 이 대조표의 행 검토와 shared 파일 3인 승인은 Aura 적재 전 완료한다.
 
 ### Alias
 `norm_name`(NFKC·소문자·기호 제거 후 키), `raw_name`, `source`(`other_name` / `I1020` / `review_queue`), `reviewed`(bool). 불용어("껍질", "m1" 등)는 적재하지 않는다.
@@ -115,7 +117,7 @@ flowchart LR
 
 | 대상 | ID 형식 | `Evidence.source` |
 |---|---|---|
-| 반입차단 성분 | `MFDS-BLK-{성분 일련번호}` | `block_ingredient` |
+| 반입차단 성분 | `ING-{6자리 순번}` (내부 ID 대조표에서 발급) | `block_ingredient` |
 | 차단 제품 | `MFDS-PRD-{SELF_IMPORT_SEQ}` | `block_product` |
 | 조문 버전 | `LAW-{법령ID}-{조문번호}-{항·호}-{시행일자}` | `law_article` |
 | 근거 청크 | `DOC-{기관}-{문서 해시}-{청크 번호}` | (아래 미결 4번) |
@@ -155,6 +157,6 @@ OPTIONS {indexConfig: {`vector.dimensions`: <DIM>, `vector.similarity_function`:
 2. **BASED_ON 유효 기간**: 12/12 법제처 연혁 확인 결과에 달려 있다. 지금은 속성만 비워 두었다.
 3. **우피유래 성분의 6호/7호 충돌(R6)**: 법은 제6호, 데이터는 제7호다. 제안: `BLOCKED_BY`에 법상 호를 가리키는 `legal_rule_id` 속성을 추가해 두 값을 모두 보존한다(추가만 허용 규칙에 맞음).
 4. **`Evidence.source`에 공고 원문 청크 값이 없다**: 현재 계약의 Literal은 `block_ingredient / block_product / law_article / dur / raw_material`이다. 공고 Chunk는 어디에도 맞지 않고, `dur`는 이번 범위 밖이다. State v1 확정 전에 `notice`(가칭) 추가를 제안한다. (오너 3와 협의)
-5. **Article(Work) 키**: ID 형식에는 시행일이 붙은 버전 ID만 있다. Work를 유일하게 식별할 `work_id`(= 버전 ID에서 시행일을 뺀 값)가 필요하면 추가한다.
-6. **목록 밖 물질의 ID**: `MFDS-BLK-…`은 차단 성분 전용이다. I1020 원재료 등 목록 밖 물질(`in_block_list=false`)의 ID 형식을 정해야 한다. 적재 담당(오너 1)과 협의.
+5. **Article(Work) 키**: Article의 안정적인 `work_id`와 `ArticleVersion.version_id` 산식, 조문/항·호 단위를 확정한 뒤 3절·6절·7절 및 적재 `MERGE`에 반영한다.
+6. **목록 밖 물질의 ID와 범위**: 차단 성분 ID 정책과 원재료 레코드 ID를 혼합하지 않는다. I1020 실제 행별 코드 존재 여부와 이번 단계의 원재료 적재 필요성을 확인한다. 코드가 없으면 프로젝트 내부 ID 대조표를 검토하고, `in_block_list=false`는 완전성이 확인된 기준일 스냅샷에서 동일 물질을 대조한 경우에만 판정한다.
 7. **벡터 차원**: 임베딩 모델 확정 후 7절의 `<DIM>`을 채운다.
