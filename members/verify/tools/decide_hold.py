@@ -100,7 +100,14 @@ def decide_gate1(retrieval: RetrievalResult | None, as_of: date, retries: int = 
                 details[R6] = f"{ingredient}: {' / '.join(sorted(ids))}"
 
         # R7은 제품 등록일이 그 성분의 지정일보다 이른 경우입니다. 경계일이 아니라 데이터로 비교합니다.
-        if any(p.product_registered_at and p.edge.valid_from and p.product_registered_at < p.edge.valid_from
+        # 재지정된 성분은 지정 사건이 여럿이라, 가장 이른 지정일과 비교합니다. 첫 지정 기간에 등록한 제품은
+        # 제도 이전 등록이 아닙니다.
+        first_designated: dict[str, date] = {}
+        for p in paths:
+            first = first_designated.get(p.edge.ingredient_id)
+            if first is None or p.edge.valid_from < first:
+                first_designated[p.edge.ingredient_id] = p.edge.valid_from
+        if any(p.product_registered_at and p.product_registered_at < first_designated[p.edge.ingredient_id]
                for p in active):
             reasons.add(R7)
 
