@@ -1,0 +1,43 @@
+{
+  "question": "예시 성분 A의 2026년 12월 14일 기준 차단 여부는 무엇인가요?",
+  "as_of": "2026-12-14",
+  "retrieval": {
+    "entities": [
+      "fixture-ingredient-a"
+    ],
+    "match_tier": 1,
+    "chunks": [
+      {
+        "evidence_id": "FIXTURE-NOTICE-001",
+        "source": "notice",
+        "text": "테스트용 가상 공고입니다. 예시 성분 A가 테스트 기준일 전에 지정된 것으로 가정합니다.",
+        "effective_date": "2026-01-01",
+        "node_id": "fixture-ingredient-a"
+      }
+    ],
+    "paths": [
+      [
+        "fixture-ingredient-a",
+        "fixture-rule-a"
+      ]
+    ]
+  },
+  "draft": {
+    "answer": "가상 공고 FIXTURE-NOTICE-001에 따르면 예시 성분 A는 기준일 당시 차단 지정 상태입니다.",
+    "claims": [
+      "예시 성분 A는 기준일 당시 차단 지정 상태입니다."
+    ],
+    "evidence_path": [
+      {
+        "evidence_id": "FIXTURE-NOTICE-001",
+        "source": "notice",
+        "text": "테스트용 가상 공고입니다. 예시 성분 A가 테스트 기준일 전에 지정된 것으로 가정합니다.",
+        "effective_date": "2026-01-01",
+        "node_id": "fixture-ingredient-a"
+      }
+    ],
+    "as_of_used": "2026-12-14"
+  },
+  "verdict": null,
+  "retries": 0
+}
