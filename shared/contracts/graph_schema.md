@@ -1,7 +1,7 @@
-# 그래프 스키마 v0 (초안)
+# 그래프 스키마 v0.1 (12/14 확정 사항 반영)
 
-> 상태: **그래프 전체는 v0 초안**. `Ingredient.canonical_id` 정책은 v1로 승인되어 별도 고정했으며, shared 계약 반영은 3인 승인 후 병합한다.
-> 기준 문서: 본안 부록 B(고정 구간). 본안과 수정본이 다르면 본안을 따랐고, 차이는 맨 아래 표에 적었다.
+> 상태: **12/14 확정 사항 반영 (오너 2 작성)**. 남은 미결 사항(9절)은 12/15 CP1에서 닫는다.
+> 기준: **그래프 구조**(Article/ArticleVersion 등)는 본안 부록 B를 따르고, **판정 규칙 R1–R7과 State 계약**은 main에 병합된 `shared/contracts/schemas.py`를 따른다. 둘의 이름 차이는 6절의 매핑표에 적었다.
 > 변경 규칙: shared 파일이므로 3인 승인. 속성·라벨은 **추가만** 허용, 삭제·이름 변경은 CP 미팅에서만.
 
 ## 1. 한눈에 보기
@@ -37,6 +37,7 @@ flowchart LR
 2. **지정 사건 하나 = `BLOCKED_BY` 관계 하나.** 같은 성분이 지정→해제→재지정되면 관계가 여러 개다. 해제는 `designation_id`로 짝짓는다.
 3. **제품은 등록 행 단위**다. 성분이 바뀌어 재등록된 제품은 행마다 따로 둔다. 서로 다른 행을 같은 제품으로 묶는 것은 제조사·제품명을 검수해 확인한 경우만.
 4. **검수되지 않은 후보 연결은 확정하지 않는다.** `CONTAINS.reviewed=false`는 Gate 1에서 미확인(R1)으로 취급한다.
+   - **전달 방법**: State 계약에는 `reviewed` 칸이 없다. 검색 에이전트는 `reviewed=false`인 연결의 성분을 `RetrievalResult.entities`와 `paths`에 **넣지 않고** 그 표기를 `unmatched_mentions`에 넣는다. 검증은 `entities`가 비었거나 `unmatched_mentions`가 있으면 R1로 보류하며, `entities`에 있는 성분은 확인된 연결로 보고 답변한다.
 5. 지정 상태(차단/해제)는 Ingredient에 저장하지 않는다. 이력으로 계산한다.
 6. 모든 근거는 아래 ID로 인용하고, 검색되지 않은 ID는 인용할 수 없다(R5).
 
@@ -56,14 +57,12 @@ flowchart LR
 ### Ingredient
 | 속성 | 뜻 | 출처 |
 |---|---|---|
-| `canonical_id` | `ING-{6자리 순번}` (예: `ING-000001`), 프로젝트 내부 ID 대조표의 불변 키 | 프로젝트 내부 발급 |
+| `canonical_id` | `MFDS-BLK-{성분 일련번호}` (유일) | 15132686 |
 | `name_ko`, `name_en` | 한글명, 영문명 | 15132686 |
 | `category` | 분류코드 | 15132686 |
 | `condition_text` | 조건부 성분의 예외 문구. 없으면 null (R3 판정 근거) | 15132686 |
 | `in_block_list` | 반입차단 목록 성분 여부. 목록 밖으로 확인된 물질은 `false` | |
 | `observed_at` | 수집일 | |
-
-ID 발급 기준은 `shared/data/processed/ingredient_id_map.csv`다. 최초 스냅샷은 NFKC 정규화 및 공백 정리 후 한글명 오름차순으로 순번을 부여한다. 발급된 ID는 이후 스냅샷에서 재발급·재정렬하지 않고 새 ID만 추가한다. 이름 변경·중복·분할·병합 후보는 자동 연결하지 않고 검토 대기한다. 이 대조표의 행 검토와 shared 파일 3인 승인은 Aura 적재 전 완료한다.
 
 ### Alias
 `norm_name`(NFKC·소문자·기호 제거 후 키), `raw_name`, `source`(`other_name` / `I1020` / `review_queue`), `reviewed`(bool). 불용어("껍질", "m1" 등)는 적재하지 않는다.
@@ -91,9 +90,9 @@ ID 발급 기준은 `shared/data/processed/ingredient_id_map.csv`다. 최초 스
 |---|---|---|---|
 | `CONTAINS` | Product → Ingredient | `match_tier`(1~4), `reviewed`, `source_record_id` | 검출성분 문자열을 분해·매칭. `source_record_id`는 등록 행을 가리킴 |
 | `ALIAS_OF` | Alias → Ingredient | | 정규화 표기 일치 |
-| `BLOCKED_BY` | Ingredient → Rule | `designation_id`, `designated_at`, `revoked_at`, `notice_no`, `notice_doc_id` | 지정 사건 하나당 하나. `notice_doc_id`는 그 공고 원문 Chunk의 `doc_id` |
+| `BLOCKED_BY` | Ingredient → Rule | `designation_id`, `designated_at`, `revoked_at`, `notice_no`, `notice_doc_id`, `legal_rule_id` | 지정 사건 하나당 하나. `notice_doc_id`는 그 공고 원문 Chunk의 `doc_id`. `legal_rule_id`는 법령상의 호가 데이터의 호와 다를 때만 채운다(없으면 null). 출처가 다르면 **두 값을 모두 보존**한다 |
 | `RELEASED_BY` | Ingredient → Rule | `designation_id` | 해제사유의 "제2항제N호". 같은 `designation_id`의 BLOCKED_BY와 짝 |
-| `BASED_ON` | Rule → Article | `valid_from`, `valid_to`(선택) | 각 호 본문이 인용하는 상위 법 조문. 연혁에서 인용 조문이 바뀐 호가 확인되면 유효 기간을 채움 |
+| `BASED_ON` | Rule → Article | (없음) | 각 호 본문이 인용하는 상위 법 조문. 시점별 본문은 ArticleVersion이 담당하므로 유효 기간 속성은 **지금은 두지 않는다**(12/14 결정) |
 | `HAS_VERSION` | Article, Rule → ArticleVersion | | 시행일별 조문·호 본문 |
 | `RELATED_BASIS` | Product → ArticleVersion | `evidence_doc_id`(필수) | 개별 처분 근거 CANDIDATE |
 | `DISPOSED_UNDER` | Product → ArticleVersion | `evidence_doc_id`(필수) | 개별 처분 근거 VERIFIED |
@@ -111,16 +110,45 @@ ID 발급 기준은 `shared/data/processed/ingredient_id_map.csv`다. 최초 스
 | `listed_at` | 차단 제품 목록 등록일 | Product |
 | `observed_at` | 수집일 (`data_as_of`의 원천) | 모든 원자료 노드 |
 
-판정 경계(Gate 1): 지정일 **당일부터 지정**, 해제일 **당일부터 해제**. 조문·호 버전은 `effective_from <= query_as_of < effective_to`인 것을 고른다. 제도 시행일(제44조의3)은 2023-06-11이고, `shared/config.py`에 상수로 한 번만 둔다.
+판정 경계(Gate 1): 머지된 검증 구현(`members/verify/tools/timeline.py`)을 따른다. 지정 중 = `designated_at <= 기준일 AND (revoked_at IS NULL OR revoked_at >= 기준일)`, 즉 지정일 **당일부터 지정**, 해제일 **당일까지 지정 중이고 다음 날부터 해제**다. Cypher 템플릿도 같은 식을 쓴다. 조문·호 버전은 `effective_from <= query_as_of < effective_to`인 것을 고른다. **R7(제도 이전)은 `Product.listed_at < BLOCKED_BY.designated_at`로 판정한다**(계약·검증 구현 기준). 경계일 상수(2023-06-11)는 판정에 쓰지 않는다.
 
 ## 6. ID 형식과 `Evidence`(state 계약) 대응
 
 | 대상 | ID 형식 | `Evidence.source` |
 |---|---|---|
-| 반입차단 성분 | `ING-{6자리 순번}` (내부 ID 대조표에서 발급) | `block_ingredient` |
+| 반입차단 성분 | `MFDS-BLK-{성분 일련번호}` | `block_ingredient` |
 | 차단 제품 | `MFDS-PRD-{SELF_IMPORT_SEQ}` | `block_product` |
 | 조문 버전 | `LAW-{법령ID}-{조문번호}-{항·호}-{시행일자}` | `law_article` |
-| 근거 청크 | `DOC-{기관}-{문서 해시}-{청크 번호}` | (아래 미결 4번) |
+| 근거 청크 (공고 원문, `BLOCKED_BY.notice_doc_id`가 가리킴) | `DOC-{기관}-{문서 해시}-{청크 번호}` | `notice` (12/14 병합) |
+| 근거 청크 (조문 원문, `EVIDENCED_BY`가 가리킴) | `DOC-{기관}-{문서 해시}-{청크 번호}` | `law_article` |
+
+### 그래프 속성 ↔ State 계약 매핑
+
+State 계약(`PathEdge`, `EvidencePath`)은 수정본 용어를 쓰고, 그래프는 본안 용어를 쓴다. 이름은 달라도 같은 값이며, 검색 에이전트가 Cypher 결과를 계약 필드에 담을 때 아래대로 옮긴다.
+
+| 계약 필드 | 그래프 속성 |
+|---|---|
+| `PathEdge.valid_from` | `BLOCKED_BY.designated_at` |
+| `PathEdge.valid_to` | `BLOCKED_BY.revoked_at` (미해제면 null) |
+| `PathEdge.relation` | 관계 유형 (`BLOCKED_BY` / `RELEASED_BY`) |
+| `PathEdge.ingredient_id` | `Ingredient.canonical_id` |
+| `PathEdge.rule_id` | `Rule.rule_id` |
+| `PathEdge.notice_no` | `BLOCKED_BY.notice_no` |
+| `PathEdge.legal_rule_id` | `BLOCKED_BY.legal_rule_id` |
+| `EvidencePath.condition_text` | `Ingredient.condition_text` |
+| `EvidencePath.product_registered_at` | `Product.listed_at` |
+| `Evidence.retrieved_at` | `observed_at` |
+| `Evidence.node_id` | 노드의 ID 속성 (위 ID 형식) |
+| `GraphState.as_of` | `query_as_of`(질문의 기준일). 계약에는 `data_as_of`가 없다. 180일 자료 기준일 경고는 `source_updated_at`으로 판정한다 |
+| `RetrievalResult.entities` / `unmatched_mentions` | `CONTAINS.reviewed=true`인 성분 → `entities`. `reviewed=false`이거나 매칭 실패한 표기 → `unmatched_mentions` (2절 원칙 4) |
+| `Evidence.source_updated_at` | 원천의 최종 갱신일. 후보: 제품은 I2715 `LAST_UPDT_DTM`, 법·공고 청크는 `Chunk.published_at`. 성분 목록(15132686)에는 갱신일 필드가 없다. 모르면 null로 두며, null이면 경고하지 않는다 (9절 미결 5) |
+
+#### 검색 에이전트가 지킬 전달 규칙 (검증 구현 기준)
+
+- **해제된 성분도 `BLOCKED_BY` 엣지로 보낸다.** `valid_to`에 `revoked_at`을 채운다. 검증은 `RELEASED_BY` 엣지를 쓰지 않고 `BLOCKED_BY`의 `valid_from`·`valid_to`로 기준일 상태를 계산한다.
+- **`valid_from`(지정일)은 항상 채운다.** 비어 있으면 기준일 상태를 정할 수 없어 R4로 보류한다.
+- **이력을 전부 보낸다**(2절 원칙 1). 재지정된 성분은 `BLOCKED_BY`를 여러 개 보낸다. R7은 그 성분의 **가장 이른** 지정일과 비교한다.
+- **`BLOCKED_BY.notice_doc_id`는 `PathEdge`에 대응 필드가 없다.** 공고 원문 청크는 `chunks`에 `source="notice"`로 넣는다. 검증은 그 공고가 어느 성분의 것인지까지는 확인하지 못한다. 필요하면 필드 추가로 다룬다(12/15 CP1).
 
 ## 7. 제약·인덱스 (적재 스크립트 시작 시 실행)
 
@@ -149,14 +177,27 @@ OPTIONS {indexConfig: {`vector.dimensions`: <DIM>, `vector.similarity_function`:
 | 개별 처분 근거 | 없음 | `RELATED_BASIS`, `DISPOSED_UNDER`, `Product.evidence_status` |
 | 개정 관계 | `AMENDED_BY` | 없음 (ArticleVersion 기간으로 대체) |
 | DUR | `DrugIngredient`, `SAME_AS` | 이번 범위 제외 |
-| 제도 이전 기준 | 2023-06-12 이전 등록 | 등록일 < 2023-06-11 |
+| 제도 이전 기준 | 2023-06-12 이전 등록 | 등록일 < 2023-06-11 (**12/14: 판정에는 쓰지 않음, 계약의 "등록일 < 성분 지정일"을 따름**) |
 
-## 9. 미결 사항 (12/14 킥오프 안건)
+## 9. 확정 사항과 미결 사항
 
-1. **제도 이전 경계일**: 본안은 `listed_at < 2023-06-11`, 수정본은 "2023-06-12 이전"이라 6/11 등록분 처리가 다르다. 본안 기준으로 가정했다. 골든셋 문항 작성 전에 확정 필요.
-2. **BASED_ON 유효 기간**: 12/12 법제처 연혁 확인 결과에 달려 있다. 지금은 속성만 비워 두었다.
-3. **우피유래 성분의 6호/7호 충돌(R6)**: 법은 제6호, 데이터는 제7호다. 제안: `BLOCKED_BY`에 법상 호를 가리키는 `legal_rule_id` 속성을 추가해 두 값을 모두 보존한다(추가만 허용 규칙에 맞음).
-4. **`Evidence.source`에 공고 원문 청크 값이 없다**: 현재 계약의 Literal은 `block_ingredient / block_product / law_article / dur / raw_material`이다. 공고 Chunk는 어디에도 맞지 않고, `dur`는 이번 범위 밖이다. State v1 확정 전에 `notice`(가칭) 추가를 제안한다. (오너 3와 협의)
-5. **Article(Work) 키**: Article의 안정적인 `work_id`와 `ArticleVersion.version_id` 산식, 조문/항·호 단위를 확정한 뒤 3절·6절·7절 및 적재 `MERGE`에 반영한다.
-6. **목록 밖 물질의 ID와 범위**: 차단 성분 ID 정책과 원재료 레코드 ID를 혼합하지 않는다. I1020 실제 행별 코드 존재 여부와 이번 단계의 원재료 적재 필요성을 확인한다. 코드가 없으면 프로젝트 내부 ID 대조표를 검토하고, `in_block_list=false`는 완전성이 확인된 기준일 스냅샷에서 동일 물질을 대조한 경우에만 판정한다.
-7. **벡터 차원**: 임베딩 모델 확정 후 7절의 `<DIM>`을 채운다.
+### 확정 (12/14)
+
+| # | 결정 | 반영 위치 |
+|---|---|---|
+| 1 | **R7 정의**: `Product.listed_at < BLOCKED_BY.designated_at`(머지된 계약·검증 구현 기준). 6/11 대 6/12 경계는 코드에 고정하지 않음(현재 데이터에서 6/11 등록 0건) | 5절, 8절 |
+| 1-1 | **해제일 당일**: 당일까지 지정 중, 다음 날부터 해제 (`revoked_at >= 기준일`). Gate 1과 Cypher 템플릿이 같은 식을 씀 | 5절 |
+| 2 | **`BASED_ON`에 유효 기간 속성을 두지 않는다** (지금은). 시점별 본문은 ArticleVersion이 담당. 연혁에서 근거 조문 변경이 확인되면 속성 추가로 대응 | 4절 |
+| 3 | **출처끼리 호가 다르면 둘 다 보존**한다. `BLOCKED_BY.legal_rule_id`에 법상 호를 담고 데이터의 호는 `Rule` 연결로 유지. 계약의 `PathEdge.legal_rule_id`와 대응 | 4절, 6절 |
+| 4 | **`Evidence.source`에 `notice` 추가** (공고 원문 청크). `shared/state-v1`로 이미 병합됨 | 6절 |
+| 5 | **조문 구조는 Article + ArticleVersion** | 1~4절 |
+
+### 미결
+
+1. **Article(Work) 키**: ID 형식에는 시행일이 붙은 버전 ID만 있다. Article을 유일하게 식별할 `work_id`(= 버전 ID에서 시행일을 뺀 값)를 추가할지.
+2. **목록 밖 물질의 ID**: `MFDS-BLK-…`은 차단 성분 전용이다. I1020 원재료 등 목록 밖 물질(`in_block_list=false`)의 ID 형식을 정해야 한다. 적재 담당(오너 1)과 협의.
+3. **벡터 차원**: 임베딩 모델 확정 후 7절의 `<DIM>`을 채운다. 12/15 벡터 저장소 확정 전에 결정.
+4. **R7의 결과 상태**: 지금 구현은 R7이 걸리면 HOLD다. 본안은 "현재 기준만 안내하는 답변"에 가깝다. 상태를 정해야 한다(`members/verify/STATUS.md` 참고). 골든셋 기대값과 함께 확정.
+5. **원천 갱신일 저장 위치**: 180일 자료 기준일 경고는 `Evidence.source_updated_at`(원천 자료의 최종 갱신일, 예: I2715의 `LAST_UPDT_DTM`)을 쓴다. 그래프에는 `observed_at`(우리가 받은 날)만 있어서 `Product`(필요하면 `Ingredient`)에 `source_updated_at` 속성을 추가할지 정해야 한다. 속성 추가라 호환된다.
+6. **호(Rule) 노드의 `Evidence.source`와 ID**: 6절 ID 표에 Rule 행이 없다. 어떤 `source` 값을 쓸지 정해야 한다. `Rule.rule_id`는 `44조의3①-2` 형식인데, 검증 쪽 샘플 fixture는 `제44조의3①-7`처럼 "제"가 붙어 있어 맞추어야 한다(검증은 형식을 해석하지 않아 동작에는 지장 없음).
+7. **`match_tier` 4단계(퍼지 매칭)를 R1로 볼지**: 검증은 `match_tier` 값을 보지 않는다. 4단계 연결을 확정 근거로 쓸지 정한다.

@@ -1,58 +1,125 @@
-"""공유 에이전트 간 입출력 계약.
-
-R1–R7의 정확한 정의와 팀 합의가 필요한 필드는 결정 전까지 여기서
-의미를 추정하지 않는다.
-"""
+"""단계별 교환 데이터와 기획서 수정본 4장의 판정 사유(R1~R7)를 정의합니다."""
 
 from datetime import date
+from enum import StrEnum
 from typing import Literal
 
 from pydantic import BaseModel, Field
 
 
-EvidenceSource = Literal[
-    "block_ingredient",
-    "block_product",
-    "law_article",
-    "notice",
-    "dur",
-    "raw_material",
-]
-HoldReason = Literal["R1", "R2", "R3", "R4", "R5", "R6", "R7"]
+class ReasonCode(StrEnum):
+    """판정과 평가 기록에 남기는 R1~R7 사유 코드입니다."""
+
+    R1 = "R1"
+    R2 = "R2"
+    R3 = "R3"
+    R4 = "R4"
+    R5 = "R5"
+    R6 = "R6"
+    R7 = "R7"
+
+
+# 수정본 4장 "보류 규칙" 표의 조건과 행동입니다. 실제 판정은 검증 에이전트가 코드로 수행합니다.
+REASON_DEFINITIONS: dict[ReasonCode, str] = {
+    ReasonCode.R1: "대표 ID 매칭에 실패한 성분이 있으면 즉시 보류합니다.",
+    ReasonCode.R2: "성분은 있으나 반입차단 규칙까지 경로가 없으면 재검색 2회 후 보류합니다.",
+    ReasonCode.R3: "성분에 예외 조건(condition_text)이 있으면 조건 문구를 그대로 제시하고 보류합니다.",
+    ReasonCode.R4: "기준일이 지정~해제 기간 밖이거나 조문 시행일 이전이면 해당 시점 기준을 제시하고 보류합니다.",
+    ReasonCode.R5: "초안이 검색 근거에 없는 ID를 인용하면 해당 문장을 지우고 재작성 1회, 다시 실패하면 보류합니다.",
+    ReasonCode.R6: "두 공식 자료의 내용이 다르면 두 근거를 나란히 제시하고 보류합니다.",
+    ReasonCode.R7: "제품 등록일이 성분 지정일보다 이르면 제44조의3 경로를 사유로 제시하지 않고 현재 기준만 안내합니다.",
+}
+
+Source = Literal["block_ingredient", "block_product", "law_article", "dur", "raw_material", "notice"]
+ClaimKind = Literal["status", "rule", "article", "date", "condition", "other"]
 
 
 class Evidence(BaseModel):
-    """검색 결과에서 답변에 인용할 수 있는 근거 하나."""
+    """검색하거나 인용할 수 있는 원문 청크 또는 그래프 노드입니다."""
 
     evidence_id: str
-    source: EvidenceSource
+    source: Source
     text: str
     url: str | None = None
     effective_date: date | None = None
     node_id: str | None = None
+    retrieved_at: date | None = None
+    # 원천 자료의 최종 갱신일(예: 식품안전나라 I2715의 LAST_UPDT_DTM). retrieved_at은 우리가 받은 날이라 180일 경고에는 이 값을 씁니다.
+    source_updated_at: date | None = None
+
+
+class PathEdge(BaseModel):
+    """BLOCKED_BY·RELEASED_BY 관계의 속성입니다. valid_from은 지정일, valid_to는 해제일입니다."""
+
+    ingredient_id: str
+    rule_id: str
+    relation: Literal["BLOCKED_BY", "RELEASED_BY"]
+    valid_from: date | None = None
+    valid_to: date | None = None
+    notice_no: str | None = None
+    # 법령상의 호가 데이터의 호와 다를 때(예: 법 제6호, 데이터 제7호) 법 쪽 호를 보존합니다. R6 판정에 씁니다.
+    legal_rule_id: str | None = None
+
+
+class EvidencePath(BaseModel):
+    """그래프 경로 하나와 판정에 필요한 속성입니다."""
+
+    node_ids: list[str]
+    edge: PathEdge | None = None
+    condition_text: str | None = None
+    product_registered_at: date | None = None
 
 
 class RetrievalResult(BaseModel):
-    """검색 에이전트의 결과."""
+    """검색 결과로 매칭된 엔티티, 근거 청크·노드, 그래프 경로를 전달합니다."""
 
-    entities: list[str] = Field(default_factory=list)
-    match_tier: int | None = None
-    chunks: list[Evidence] = Field(default_factory=list)
-    paths: list[list[str]] = Field(default_factory=list)
+    entities: list[str]
+    match_tier: int | None
+    unmatched_mentions: list[str] = Field(default_factory=list)
+    chunks: list[Evidence]
+    nodes: list[Evidence] = Field(default_factory=list)
+    paths: list[EvidencePath]
+
+    def evidence_ids(self) -> set[str]:
+        """초안이 인용할 수 있는 ID의 집합입니다. R5 판정의 기준입니다."""
+        return {e.evidence_id for e in [*self.chunks, *self.nodes]}
+
+
+class Claim(BaseModel):
+    """답변의 사실 문장 하나입니다. 답변 속 [claim_id] 표시와 같은 ID를 씁니다."""
+
+    claim_id: str
+    text: str
+    kind: ClaimKind
+    evidence_ids: list[str] = Field(default_factory=list)
 
 
 class Draft(BaseModel):
-    """추론 에이전트의 초안."""
+    """추론이 작성한 답변과 검증할 주장, 인용 근거, 적용 기준일입니다."""
 
     answer: str
-    claims: list[str] = Field(default_factory=list)
-    evidence_path: list[Evidence] = Field(default_factory=list)
-    as_of_used: date | None = None
+    claims: list[Claim]
+    evidence_path: list[Evidence]
+    as_of_used: date | None
+
+
+class ClaimCheck(BaseModel):
+    """주장 하나의 대조 결과입니다."""
+
+    claim_id: str
+    supported: bool
+    missing_ids: list[str] = Field(default_factory=list)
+    note: str | None = None
 
 
 class Verdict(BaseModel):
-    """검증 에이전트의 판정. R1–R7 정의는 합의 후 문서화한다."""
+    """검증 결과와 보류 사유, 근거를 확인하지 못한 주장을 전달합니다."""
 
     status: Literal["BLOCKED", "NOT_LISTED", "HOLD", "REFUSED", "RETRY"]
-    hold_reasons: list[HoldReason] = Field(default_factory=list)
+    hold_reasons: list[ReasonCode] = Field(default_factory=list)
     unsupported_claims: list[str] = Field(default_factory=list)
+    claim_checks: list[ClaimCheck] = Field(default_factory=list)
+    message: str | None = None
+    rail: str | None = None
+    # 판정과 별개로 사용자에게 알릴 주의. 예: 출처 최종 갱신일이 180일을 넘으면 "자료 기준일" 경고(수정본 8쪽).
+    warnings: list[str] = Field(default_factory=list)

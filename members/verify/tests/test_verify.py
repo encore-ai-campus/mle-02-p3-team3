@@ -1,0 +1,436 @@
+"""검증 에이전트를 공유 fixture와 그 변형으로 단독 실행합니다. 판정 기준은 기획서 수정본 4장입니다.
+
+fixture에는 판정을 넣지 않습니다(verdict는 null). 각 테스트는 입력만 바꾸고 판정은 코드가 계산합니다.
+"""
+
+from datetime import date
+from pathlib import Path
+
+import pytest
+
+from members.verify.agent import (
+    DEFAULT_FIXTURE,
+    gate1_node,
+    gate2_node,
+    load_state,
+    main,
+    verify_node,
+)
+from members.verify.tools.check_claims import check_claims
+from members.verify.tools.decide_hold import MAX_RETRIES, decide_gate1
+from shared.contracts.schemas import Claim, EvidencePath, PathEdge, ReasonCode
+
+HOLD_R4 = Path(__file__).parent / "fixtures" / "state_hold_r4.json"
+D = date.fromisoformat
+
+
+@pytest.fixture
+def state():
+    loaded = load_state(DEFAULT_FIXTURE)
+    assert loaded["verdict"] is None
+    return loaded
+
+
+def _edge(state, **changes) -> EvidencePath:
+    """첫 경로의 edge·경로 속성만 바꾼 복사본입니다."""
+    path = state["retrieval"].paths[0]
+    edge_changes = {k: v for k, v in changes.items() if k in PathEdge.model_fields}
+    path_changes = {k: v for k, v in changes.items() if k not in PathEdge.model_fields}
+    return path.model_copy(update={"edge": path.edge.model_copy(update=edge_changes), **path_changes})
+
+
+def _with_paths(state, paths):
+    state["retrieval"] = state["retrieval"].model_copy(update={"paths": paths})
+    return state
+
+
+def _with_claim(state, claim_id="c2", **changes):
+    draft = state["draft"]
+    claims = [c.model_copy(update=changes) if c.claim_id == claim_id else c for c in draft.claims]
+    state["draft"] = draft.model_copy(update={"claims": claims})
+    return state
+
+
+def _verdict(state):
+    return verify_node(state)["verdict"]
+
+
+# --- 통과와 시점 -----------------------------------------------------------------
+
+
+def test_supported_draft_passes_and_writes_only_verdict(state):
+    result = verify_node(state)
+
+    assert set(result) == {"verdict"}
+    verdict = result["verdict"]
+    assert verdict.status == "BLOCKED"
+    assert verdict.hold_reasons == []
+    assert verdict.unsupported_claims == []
+    assert [c.claim_id for c in verdict.claim_checks] == ["c1", "c2", "c3", "c4"]
+    assert all(c.supported for c in verdict.claim_checks)
+    assert verdict.message is None
+
+
+def test_stale_claim_on_revoked_ingredient_is_rewritten_once_then_held():
+    """해제된 성분을 오늘도 차단이라고 쓴 초안: 상태 불일치라 재작성 1회, 다시 틀리면 보류(R5)."""
+    state = load_state(HOLD_R4)
+
+    first = _verdict(state)
+    assert (first.status, first.hold_reasons) == ("RETRY", [ReasonCode.R5])
+    assert first.unsupported_claims == ["c1"]
+    assert "상태 불일치" in first.claim_checks[0].note
+
+    state["rewrites"] = 1
+    second = _verdict(state)
+    assert (second.status, second.hold_reasons) == ("HOLD", [ReasonCode.R5])
+
+
+def _revoked_state_with_claim(text, as_of=None):
+    state = load_state(HOLD_R4)
+    claims = [state["draft"].claims[0].model_copy(update={"text": text})]
+    state["draft"] = state["draft"].model_copy(
+        update={"claims": claims, "answer": "라즈베리 케톤은 해제되었습니다 [c1]."}
+    )
+    if as_of:
+        state["as_of"] = as_of
+    return state
+
+
+def test_correct_answer_for_revoked_ingredient_is_answered_not_held():
+    """수정본 10쪽 시점별 정답률: 해제 사실을 맞게 쓴 초안은 R4 보류가 아니라 답변입니다."""
+    state = _revoked_state_with_claim("라즈베리 케톤은 2024-04-15에 해제되어 현재는 반입차단 대상이 아니다")
+
+    verdict = _verdict(state)
+
+    assert verdict.status == "NOT_LISTED"
+    assert verdict.hold_reasons == []
+    assert verdict.claim_checks[0].supported
+    assert "해제" in verdict.message
+
+
+def test_correct_answer_before_designation_is_answered():
+    """지정 전 날짜의 질문(제도 이전 문항)도 "그때는 차단 대상 아님"을 맞게 쓰면 답변입니다."""
+    state = _revoked_state_with_claim("라즈베리 케톤은 2023-07-03 지정 전이라 반입차단 대상이 아니었다", D("2023-07-02"))
+
+    verdict = _verdict(state)
+
+    assert verdict.status == "NOT_LISTED"
+    assert "지정 전" in verdict.message
+
+
+def test_designation_date_missing_is_ambiguous_r4(state):
+    """R4 보류는 날짜로 판정할 수 없을 때만: 지정일이 비어 있으면 기준일 상태를 정할 수 없습니다."""
+    _with_paths(state, [_edge(state, valid_from=None)])
+
+    verdict = _verdict(state)
+
+    assert (verdict.status, verdict.hold_reasons) == ("HOLD", [ReasonCode.R4])
+
+
+def test_validity_period_includes_revocation_day():
+    """수정본 3장 Q2: valid_to >= 기준일. 해제일 당일까지 지정 중이고 다음 날부터 해제 상태입니다."""
+    retrieval = load_state(HOLD_R4)["retrieval"]
+    state_at = {d: decide_gate1(retrieval, D(d)).statuses for d in (
+        "2023-07-02", "2023-07-03", "2024-04-15", "2024-04-16")}
+
+    assert all(decide_gate1(retrieval, D(d)).outcome == "PASS" for d in state_at)
+    assert set(state_at["2023-07-02"].values()) == {"NOT_YET_DESIGNATED"}
+    assert set(state_at["2023-07-03"].values()) == {"DESIGNATED"}
+    assert set(state_at["2024-04-15"].values()) == {"DESIGNATED"}
+    assert set(state_at["2024-04-16"].values()) == {"REVOKED"}
+
+
+def test_article_not_yet_in_force_is_r4(state):
+    """지정 기간 안이어도 경로 위 법 조문의 시행일(2024-01-01) 전이면 R4입니다."""
+    state["as_of"] = D("2023-12-31")
+
+    verdict = _verdict(state)
+
+    assert (verdict.status, verdict.hold_reasons) == ("HOLD", [ReasonCode.R4])
+
+
+# --- Gate 1: R1·R2·R3·R6·R7 ------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "update", [{"entities": []}, {"unmatched_mentions": ["Synepherine"]}], ids=["no-entity", "unmatched"]
+)
+def test_unmatched_ingredient_holds_immediately_with_r1(state, update):
+    state["retrieval"] = state["retrieval"].model_copy(update=update)
+
+    verdict = _verdict(state)
+
+    assert (verdict.status, verdict.hold_reasons) == ("HOLD", [ReasonCode.R1])
+    assert verdict.message == "입력하신 성분명을 확인하지 못했습니다."
+
+
+@pytest.mark.parametrize(("retries", "status"), [(0, "RETRY"), (MAX_RETRIES - 1, "RETRY"), (MAX_RETRIES, "HOLD")])
+def test_no_path_retries_twice_then_holds_with_r2(state, retries, status):
+    _with_paths(state, [])
+    state["retries"] = retries
+
+    verdict = _verdict(state)
+
+    assert (verdict.status, verdict.hold_reasons) == (status, [ReasonCode.R2])
+    assert "보장되지는 않습니다" in verdict.message
+
+
+def test_released_only_path_is_not_a_block_record(state):
+    """RELEASED_BY만 있고 BLOCKED_BY가 없으면 지정 이력이 없는 것이라 R2입니다."""
+    _with_paths(state, [_edge(state, relation="RELEASED_BY")])
+
+    assert _verdict(state).hold_reasons == [ReasonCode.R2]
+
+
+def test_conditional_ingredient_holds_with_condition_text(state):
+    _with_paths(state, [_edge(state, condition_text="미니컵젤리에 한함")])
+
+    verdict = _verdict(state)
+
+    assert (verdict.status, verdict.hold_reasons) == ("HOLD", [ReasonCode.R3])
+    assert verdict.message == "이 성분은 조건부 차단 대상입니다. 조건: 미니컵젤리에 한함"
+
+
+def test_legal_rule_mismatch_is_r6_and_wins_over_r3(state):
+    """법은 제6호, 데이터는 제7호: 두 근거를 나란히 보이고 보류. 조건이 함께 있어도 R6이 대표입니다."""
+    _with_paths(state, [_edge(state, rule_id="제44조의3①-7", legal_rule_id="제44조의3①-6",
+                              condition_text="예시 조건")])
+
+    verdict = _verdict(state)
+
+    assert verdict.hold_reasons == [ReasonCode.R6, ReasonCode.R3]
+    assert "제44조의3①-7" in verdict.message and "제44조의3①-6" in verdict.message
+
+
+def test_two_rules_active_at_once_is_r6_but_redesignation_is_not(state):
+    registered = D("2025-06-01")  # 재지정일 뒤에 등록해 R7이 걸리지 않게 합니다
+    first = _edge(state, valid_from=D("2023-01-01"), valid_to=D("2023-12-31"), product_registered_at=registered)
+    again = _edge(state, valid_from=D("2025-01-01"), valid_to=None, product_registered_at=registered)
+    other_rule = _edge(state, rule_id="제44조의3①-3", product_registered_at=registered)
+
+    assert decide_gate1(_with_paths(state, [first, again])["retrieval"], D("2026-12-14")).outcome == "PASS"
+    state = load_state(DEFAULT_FIXTURE)
+    state = _with_paths(state, [_edge(state, product_registered_at=registered), other_rule])
+    assert decide_gate1(state["retrieval"], D("2026-12-14")).reasons == [ReasonCode.R6]
+
+
+def test_product_registered_before_designation_is_r7(state):
+    """등록일이 성분 지정일(2023-07-03)보다 이르면 R7입니다. 경계일을 코드에 두지 않고 데이터로 비교합니다."""
+    _with_paths(state, [_edge(state, product_registered_at=D("2023-06-12"))])
+
+    verdict = _verdict(state)
+
+    assert (verdict.status, verdict.hold_reasons) == ("HOLD", [ReasonCode.R7])
+    assert "현행 성분 지정 전" in verdict.message
+
+
+def test_redesignated_ingredient_compares_with_first_designation(state):
+    """재지정된 성분: 첫 지정 기간에 등록한 제품은 제도 이전이 아니고, 첫 지정보다 먼저 등록하면 R7입니다."""
+    first = {"valid_from": D("2023-07-03"), "valid_to": D("2024-04-15")}
+    again = {"valid_from": D("2025-01-01"), "valid_to": None}
+    as_of = D("2026-12-14")
+
+    def paths_for(registered):
+        return [_edge(state, product_registered_at=registered, **first),
+                _edge(state, product_registered_at=registered, **again)]
+
+    during_first = decide_gate1(_with_paths(state, paths_for(D("2024-02-01")))["retrieval"], as_of)
+    before_first = decide_gate1(_with_paths(state, paths_for(D("2023-06-12")))["retrieval"], as_of)
+
+    assert during_first.outcome == "PASS"
+    assert before_first.reasons == [ReasonCode.R7]
+
+
+def test_registered_on_designation_day_is_not_r7(state):
+    _with_paths(state, [_edge(state, product_registered_at=D("2023-07-03"))])
+
+    assert _verdict(state).status == "BLOCKED"
+
+
+def test_gate1_hold_wins_over_bad_claims_but_reports_them(state):
+    _with_paths(state, [_edge(state, condition_text="예시 조건")])
+    _with_claim(state, text="샘플성분A는 2023-07-04에 지정됐다")
+
+    verdict = _verdict(state)
+
+    assert (verdict.status, verdict.hold_reasons) == ("HOLD", [ReasonCode.R3])
+    assert verdict.unsupported_claims == ["c2"]
+
+
+# --- Gate 2: R5 ------------------------------------------------------------------
+
+
+def test_citation_outside_retrieval_retries_then_holds_with_r5(state):
+    _with_claim(state, evidence_ids=["MFDS-BLK-S001", "DOC-EX-999"])
+
+    first = _verdict(state)
+    state["rewrites"] = 1
+    second = _verdict(state)
+
+    assert (first.status, first.hold_reasons, first.unsupported_claims) == ("RETRY", [ReasonCode.R5], ["c2"])
+    assert first.claim_checks[1].missing_ids == ["DOC-EX-999"]
+    assert (second.status, second.hold_reasons) == ("HOLD", [ReasonCode.R5])
+    assert second.message == "답변의 근거를 확인하지 못해 확정하지 않습니다."
+
+
+def test_evidence_path_outside_retrieval_fails(state):
+    draft = state["draft"]
+    forged = draft.evidence_path[0].model_copy(update={"evidence_id": "MFDS-BLK-FAKE"})
+    state["draft"] = draft.model_copy(update={"evidence_path": [forged]})
+
+    verdict = _verdict(state)
+
+    assert (verdict.status, verdict.hold_reasons) == ("RETRY", [ReasonCode.R5])
+
+
+def test_marker_without_claim_and_claim_without_marker_fail(state):
+    draft = state["draft"]
+    state["draft"] = draft.model_copy(update={"answer": draft.answer.replace("[c4]", "[c9]")})
+
+    report = check_claims(state["draft"], state["retrieval"], state["as_of"])
+    verdict = _verdict(state)
+
+    notes = {c.claim_id: c.note for c in report.checks if not c.supported}
+    assert set(notes) == {"c4", "c9"}
+    assert verdict.unsupported_claims == ["c4", "c9"]
+    assert verdict.hold_reasons == [ReasonCode.R5]
+
+
+def test_fact_claim_without_evidence_fails_but_other_kind_is_allowed(state):
+    _with_claim(state, evidence_ids=[])
+    assert _verdict(state).claim_checks[1].note == "근거 ID가 없음"
+
+    state = load_state(DEFAULT_FIXTURE)
+    draft = state["draft"]
+    note = Claim(claim_id="c5", text="기준일 안내입니다", kind="other")
+    state["draft"] = draft.model_copy(
+        update={"claims": [*draft.claims, note], "answer": draft.answer + " 기준일 안내입니다 [c5]"}
+    )
+    assert _verdict(state).status == "BLOCKED"
+
+
+def test_wrong_date_in_claim_is_unsupported(state):
+    _with_claim(state, text="샘플성분A는 2023-07-04에 반입차단 성분으로 지정됐다")
+
+    verdict = _verdict(state)
+
+    assert verdict.unsupported_claims == ["c2"]
+    assert "날짜 불일치: 2023-07-04" in verdict.claim_checks[1].note
+
+
+def test_rule_claim_must_cite_a_rule_node(state):
+    """호 주장이 공고 청크만 인용하면 근거 종류가 맞지 않습니다."""
+    _with_claim(state, claim_id="c3", evidence_ids=["DOC-MFDS-s0a1b2-001"])
+
+    verdict = _verdict(state)
+
+    assert verdict.unsupported_claims == ["c3"]
+    assert "rule_id" in verdict.claim_checks[2].note
+
+
+def test_status_claim_must_match_status_at_as_of(state):
+    _with_claim(state, claim_id="c1", text="샘플제품A는 반입차단 대상이 아니다")
+
+    verdict = _verdict(state)
+
+    assert verdict.unsupported_claims == ["c1"]
+    assert "상태 불일치" in verdict.claim_checks[0].note
+
+
+def test_draft_without_claims_is_not_passed(state):
+    state["draft"] = state["draft"].model_copy(update={"claims": [], "answer": "근거 없는 답변입니다"})
+
+    verdict = _verdict(state)
+
+    assert (verdict.status, verdict.hold_reasons) == ("RETRY", [ReasonCode.R5])
+
+
+def test_gate2_without_draft_is_not_passed(state):
+    state["draft"] = None
+
+    assert gate2_node(state)["verdict"].hold_reasons == [ReasonCode.R5]
+
+
+# --- 초안 전 판정(수정본 흐름: Verifier → Writer) ---------------------------------
+
+
+def test_gate1_before_draft_passes_without_verdict(state):
+    state["draft"] = None
+
+    assert verify_node(state) == {"verdict": None}
+    assert gate1_node(state) == {"verdict": None}
+
+
+def test_gate1_before_draft_still_retries_or_holds(state):
+    state["draft"] = None
+    _with_paths(state, [])
+
+    first = gate1_node(state)["verdict"]
+    state["retries"] = MAX_RETRIES
+    last = gate1_node(state)["verdict"]
+
+    assert (first.status, first.hold_reasons) == ("RETRY", [ReasonCode.R2])
+    assert (last.status, last.hold_reasons) == ("HOLD", [ReasonCode.R2])
+
+
+# --- 180일 경고(수정본 8쪽: 출처 최종 갱신일 기준) ---------------------------------
+
+
+def _with_source_date(state, source_updated_at):
+    chunks = [state["retrieval"].chunks[0].model_copy(update={"source_updated_at": source_updated_at})]
+    chunks += state["retrieval"].chunks[1:]
+    state["retrieval"] = state["retrieval"].model_copy(update={"chunks": chunks})
+    return state, state["retrieval"].chunks[0].evidence_id
+
+
+def test_source_older_than_180_days_adds_reference_date_warning(state):
+    state, evidence_id = _with_source_date(state, D("2026-06-01"))
+    cited = {i for c in state["draft"].claims for i in c.evidence_ids}
+    assert evidence_id in cited  # 초안이 인용한 근거여야 경고 대상입니다
+
+    verdict = verify_node(state, today=D("2026-12-14"))["verdict"]
+
+    assert verdict.status == "BLOCKED"
+    assert len(verdict.warnings) == 1 and "자료 기준일 2026-06-01" in verdict.warnings[0]
+
+
+def test_source_within_180_days_or_unknown_has_no_warning(state):
+    state, _ = _with_source_date(state, D("2026-06-18"))  # 정확히 179일 전
+    assert verify_node(state, today=D("2026-12-14"))["verdict"].warnings == []
+    state, _ = _with_source_date(state, None)
+    assert verify_node(state, today=D("2026-12-14"))["verdict"].warnings == []
+
+
+def test_warning_is_kept_on_hold_verdict(state):
+    state, _ = _with_source_date(state, D("2025-01-01"))
+    state["draft"] = None
+    _with_paths(state, [])
+
+    verdict = gate1_node(state, today=D("2026-12-14"))["verdict"]
+
+    assert verdict.status == "RETRY" and verdict.warnings
+
+
+# --- 입출력 ----------------------------------------------------------------------
+
+
+def test_node_accepts_plain_dict_state(state):
+    plain = {
+        "question": state["question"],
+        "as_of": state["as_of"],
+        "retrieval": state["retrieval"].model_dump(mode="json"),
+        "draft": state["draft"].model_dump(mode="json"),
+        "retries": 0,
+        "rewrites": 0,
+    }
+
+    assert verify_node(plain)["verdict"].status == "BLOCKED"
+
+
+def test_cli_prints_verdict(capsys):
+    main([str(DEFAULT_FIXTURE)])
+    assert '"status": "BLOCKED"' in capsys.readouterr().out
+
+    main([str(HOLD_R4)])
+    out = capsys.readouterr().out
+    assert '"status": "RETRY"' in out and '"R5"' in out

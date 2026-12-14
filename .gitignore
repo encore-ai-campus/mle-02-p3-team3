@@ -10,7 +10,8 @@ wheels/
 .venv
 
 # Secrets
-.env
+.env*
+!.env.example
 
 # Raw source data (shared via drive)
 shared/data/raw/*
@@ -21,6 +22,7 @@ PROJECT-A/data_raw/*
 !PROJECT-A/data_raw/README.md
 PROJECT-A/customs-block-graphrag/
 
-# Environment files (including nested service-specific secrets)
-.env*
-!.env.example
+# AI coding tool skills and personal notes
+.agents/
+skills-lock.json
+my-notes/

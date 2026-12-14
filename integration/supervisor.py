@@ -1,1 +1,150 @@
-"""[오너 2] LangGraph 그래프, 노드 3개 등록"""
+"""[오너 2] Supervisor: 재검색·재작성·보류만 고르는 얇은 라우터와 LangGraph 연결.
+
+흐름 (수정본 "Verifier → Writer" 순서에 맞춰 검증을 초안 전후 두 번 부릅니다):
+
+    search → gate1 ─┬ 통과(verdict=None) → reasoning → gate2 ─┬ BLOCKED·NOT_LISTED·HOLD·REFUSED → 끝
+                    ├ RETRY → count_retry → search             ├ RETRY(R5) → count_rewrite → reasoning
+                    └ HOLD  → 끝                               └ RETRY(그 외) → count_retry → search
+
+State는 각자 자기 칸만 씁니다. 이 파일이 쓰는 칸은 `retries`, `rewrites`(카운터 노드)뿐입니다.
+예외로 `force_hold`는 상한을 넘은 RETRY가 새어 나왔을 때만 verdict를 HOLD로 바꿉니다(무한 루프 방지용 안전망).
+
+route는 부작용 없는 순수 함수입니다. LangGraph의 조건부 엣지는 State를 바꿀 수 없어서, 횟수 증가는
+카운터 노드가 맡습니다.
+"""
+
+from collections.abc import Callable, Mapping
+from datetime import date
+from typing import Any, Literal
+
+from shared.contracts.schemas import ReasonCode, Verdict
+from shared.contracts.state import GraphState
+
+MAX_RETRIES = 2  # 재검색은 질문당 최대 2회 (수정본 4장). 검증의 MAX_RETRIES와 같아야 하며 테스트가 확인합니다.
+MAX_REWRITES = 1  # 재작성은 1회 (수정본 4장 R5)
+
+Destination = Literal["reasoning", "search", "rewrite", "hold", "end"]
+
+HOLD_MESSAGE = "근거를 확인하지 못해 확정하지 않습니다."
+
+NodeFn = Callable[[Any], dict]
+
+
+def initial_state(question: str, as_of: date | None = None) -> GraphState:
+    """그래프를 시작할 State입니다. 카운터를 0으로 두는 책임은 Supervisor에 있습니다."""
+    return {
+        "question": question,
+        "as_of": as_of,
+        "retrieval": None,
+        "draft": None,
+        "verdict": None,
+        "retries": 0,
+        "rewrites": 0,
+    }
+
+
+def _field(obj: Any, name: str, default: Any = None) -> Any:
+    """Verdict 객체와 dict(직렬화된 State)를 같은 방식으로 읽습니다."""
+    if obj is None:
+        return default
+    if isinstance(obj, Mapping):
+        return obj.get(name, default)
+    return getattr(obj, name, default)
+
+
+def route(state: GraphState) -> Destination:
+    """verdict와 카운터만 보고 다음 목적지를 고릅니다. State를 바꾸지 않습니다.
+
+    - verdict가 없고 draft도 없음: 검증 통과, 초안을 쓰러 감 → "reasoning"
+    - RETRY이고 사유가 R5(주장↔근거 불일치): 재작성, 상한 안이면 "rewrite", 넘으면 "hold"
+    - RETRY이고 그 외 사유: 재검색, 상한 안이면 "search", 넘으면 "hold"
+    - BLOCKED·NOT_LISTED·HOLD·REFUSED: 끝 → "end"
+    - verdict가 없는데 draft가 있음: 검증이 판정하지 못한 비정상 상태 → "hold"
+    """
+    verdict = state.get("verdict")
+    status = _field(verdict, "status")
+
+    if verdict is None:
+        return "reasoning" if state.get("draft") is None else "hold"
+
+    if status == "RETRY":
+        reasons = {str(r) for r in _field(verdict, "hold_reasons", [])}
+        if str(ReasonCode.R5) in reasons:
+            return "rewrite" if state.get("rewrites", 0) < MAX_REWRITES else "hold"
+        return "search" if state.get("retries", 0) < MAX_RETRIES else "hold"
+
+    return "end"
+
+
+def count_retry(state: GraphState) -> dict:
+    """재검색 횟수를 1 올립니다. 이전 verdict는 새 검증이 덮어씁니다."""
+    return {"retries": state.get("retries", 0) + 1}
+
+
+def count_rewrite(state: GraphState) -> dict:
+    """재작성 횟수를 1 올립니다."""
+    return {"rewrites": state.get("rewrites", 0) + 1}
+
+
+def force_hold(state: GraphState) -> dict:
+    """상한을 넘었는데도 RETRY가 남아 있을 때 보류로 닫습니다. 직전 verdict의 사유와 주장 목록은 보존합니다."""
+    previous = state.get("verdict")
+    reasons = [ReasonCode(str(r)) for r in _field(previous, "hold_reasons", [])]
+    unsupported = list(_field(previous, "unsupported_claims", []))
+    warnings = list(_field(previous, "warnings", []))
+    return {
+        "verdict": Verdict(
+            status="HOLD",
+            hold_reasons=reasons,
+            unsupported_claims=unsupported,
+            message=_field(previous, "message") or HOLD_MESSAGE,
+            warnings=warnings,
+        )
+    }
+
+
+def default_nodes() -> dict[str, NodeFn]:
+    """실제 에이전트 노드입니다. 검색·추론은 아직 구현 전이라 호출하면 NotImplementedError가 납니다."""
+    from members.reasoning.agent import reasoning_node
+    from members.search.agent import search_node
+    from members.verify.agent import gate1_node, gate2_node
+
+    return {"search": search_node, "gate1": gate1_node, "reasoning": reasoning_node, "gate2": gate2_node}
+
+
+def build_graph(nodes: Mapping[str, NodeFn] | None = None):
+    """LangGraph를 조립해 컴파일합니다. nodes로 search·gate1·reasoning·gate2를 바꿔 끼울 수 있습니다(테스트·mock)."""
+    from langgraph.graph import END, START, StateGraph
+
+    chosen = default_nodes() if nodes is None else _require_all(nodes)
+    graph = StateGraph(GraphState)
+    for name in ("search", "gate1", "reasoning", "gate2"):
+        graph.add_node(name, chosen[name])
+    graph.add_node("count_retry", count_retry)
+    graph.add_node("count_rewrite", count_rewrite)
+    graph.add_node("force_hold", force_hold)
+
+    after_verify = {
+        "reasoning": "reasoning",
+        "search": "count_retry",
+        "rewrite": "count_rewrite",
+        "hold": "force_hold",
+        "end": END,
+    }
+    graph.add_edge(START, "search")
+    graph.add_edge("search", "gate1")
+    graph.add_conditional_edges("gate1", route, after_verify)
+    graph.add_edge("reasoning", "gate2")
+    graph.add_conditional_edges("gate2", route, after_verify)
+    graph.add_edge("count_retry", "search")
+    graph.add_edge("count_rewrite", "reasoning")
+    graph.add_edge("force_hold", END)
+    return graph.compile()
+
+
+def _require_all(nodes: Mapping[str, NodeFn]) -> dict[str, NodeFn]:
+    """nodes에 네 노드가 모두 있어야 합니다. 빠진 노드를 실제 구현으로 몰래 채우지 않습니다."""
+    missing = {"search", "gate1", "reasoning", "gate2"} - set(nodes)
+    if missing:
+        raise ValueError(f"노드가 빠졌습니다: {sorted(missing)}")
+    return dict(nodes)
