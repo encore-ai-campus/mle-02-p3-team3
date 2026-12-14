@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>왜 그렇게 말했나</title>
+<style>
+ body{font-family:system-ui,"Malgun Gothic",sans-serif;background:#fff;color:#1c1c1c;max-width:920px;margin:0 auto;padding:24px;line-height:1.6}
+ h1{font-size:24px} h2{font-size:19px;margin:44px 0 8px;border-top:1px solid #ddd;padding-top:24px}
+ .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+ .label{width:110px;font-weight:700}
+ .box{border:2px solid #999;border-radius:8px;padding:8px 12px;text-align:center;min-width:92px;background:#f3f3f3}
+ .fake{border-style:dashed;border-color:#8a63d2;background:#f3edff}
+ .real{border-color:#1f9d55;background:#e6f6ec}
+ .bad{border-color:#d64545;background:#fdecec}
+ .days{display:grid;grid-template-columns:110px repeat(5,1fr);gap:4px;margin:8px 0;text-align:center;font-size:14px}
+ .days div{padding:8px 2px;border-radius:6px;background:#f3f3f3}
+ .days .head{background:none;font-weight:700}
+ .note{background:#fff8e1;border-left:4px solid #e0a800;padding:8px 14px;margin-top:10px}
+ small{color:#666}
+</style>
+</head>
+<body>
+<h1>왜 그렇게 말했는지, 그림 4장</h1>
+<p><span class="box fake">보라 점선 = 가짜</span> <span class="box real">초록 = 진짜로 동작</span> <span class="box bad">빨강 = 문제</span></p>
+
+<h2>① 지금 만든 화면은 무엇을 물어도 답이 같습니다</h2>
+<div class="row"><span class="label">질문 A</span><span class="box">"라면 되나요?"</span>→<span class="box fake">검색</span>→<span class="box fake">추론</span>→<span class="box fake">검증</span>→<span class="box bad">예시 답변</span></div>
+<div class="row"><span class="label">질문 B</span><span class="box">"젤리 되나요?"</span>→<span class="box fake">검색</span>→<span class="box fake">추론</span>→<span class="box fake">검증</span>→<span class="box bad">똑같은 예시 답변</span></div>
+<div class="note">화면은 보이지만 <b>틀릴 일이 없어서 무엇을 고쳐야 할지 안 보입니다.</b></div>
+
+<h2>② 그래서 "성분 1건"만 진짜로 바꾸자는 것입니다</h2>
+<div class="row"><span class="label">바꾼 뒤</span><span class="box">질문</span>→<span class="box real">검색</span>→<span class="box fake">추론</span>→<span class="box fake">검증</span>→<span class="box">답변</span></div>
+<div class="row"><span class="label"></span><span style="width:92px"></span><span class="box real">↕<br>Neo4j<br>성분 1건 + 조문 1건</span></div>
+<div class="note">그 성분을 물으면 <b>진짜 근거</b>가 나오고, 다른 것을 물으면 <b>못 찾음</b>이 나옵니다. 못 찾는 이유가 곧 다음에 고칠 곳입니다.<br><small>추론·검증은 아직 가짜라 답변 문장은 그대로입니다. 검색 결과와 근거만 달라집니다.</small></div>
+
+<h2>③ 언제 문제를 알게 되나</h2>
+<div class="days">
+ <div class="head"></div><div class="head">12/14 월</div><div class="head">12/15 화</div><div class="head">12/16 수</div><div class="head">12/17 목</div><div class="head">12/18 금</div>
+ <div class="head">원래 일정</div><div>공통 기반</div><div>적재</div><div>각자 개발</div><div>각자 개발</div><div class="box bad">처음 연결</div>
+ <div class="head">제안</div><div class="box real">1건 연결</div><div>전체 적재</div><div>검색 개선</div><div>추론 교체</div><div>연결 확인</div>
+</div>
+<div class="note">원래대로면 연결 문제를 <b>금요일</b>에 처음 만나고, 바로 주말입니다.</div>
+
+<h2>④ 회의에서 정해야 하는 것</h2>
+<p><b>재검색</b>: 지금 약속대로면 검색에 "무엇이 부족했는지"가 전달되지 않습니다.</p>
+<div class="row"><span class="box">같은 질문</span>→<span class="box">검색</span>→<span class="box bad">근거 부족</span>→<span class="box">같은 질문</span>→<span class="box">검색</span>→<span class="box bad">같은 결과</span></div>
+<p><b>차단 제품 건수</b>: 문서의 숫자와 사이트의 숫자가 다릅니다.</p>
+<div class="row"><span class="box">문서<br><b>5,359</b></span>≠<span class="box bad">식품안전나라<br><b>5,385</b></span></div>
+<p><b>승인 규칙</b>: 자기가 올린 것은 자기가 승인할 수 없습니다.</p>
+<div class="row"><span class="box">3명 팀</span>→<span class="box">작성자 1명 제외</span>→<span class="box bad">승인 가능 2명<br>"3명 승인" 불가</span></div>
+
+<p style="margin-top:40px"><small>2026-12-13 작성. 5,385건과 GitHub 승인 규칙은 서브에이전트 조사 결과이며 다시 확인하지 않았습니다. ②와 ③의 "제안"은 아직 만들지 않은 계획입니다.</small></p>
+</body>
+</html>

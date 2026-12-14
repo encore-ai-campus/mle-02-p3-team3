@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f5f1">
+  <title>해외직구 성분 확인 | 화면 시안</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #f5f5f1;
+      --surface: #fff;
+      --ink: #202a2a;
+      --muted: #596663;
+      --line: #d8dfda;
+      --accent: #176b58;
+      --accent-dark: #0e5142;
+      --danger: #a3332b;
+      --danger-bg: #fff4f1;
+      --caution: #765200;
+      --caution-bg: #fff8e6;
+      --quiet-bg: #edf2ef;
+      --radius: 12px;
+      font-family: Inter, Pretendard, "Noto Sans KR", system-ui, sans-serif;
+      background: var(--paper);
+      color: var(--ink);
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-width: 320px; background: var(--paper); }
+    button, input { font: inherit; }
+    a { color: var(--accent-dark); text-underline-offset: 3px; }
+    .topbar {
+      min-height: 58px; display: flex; align-items: center; justify-content: space-between;
+      gap: 16px; padding: 0 max(24px, calc((100% - 1120px) / 2));
+      background: var(--surface); border-bottom: 1px solid var(--line);
+    }
+    .brand { font-size: 14px; font-weight: 720; letter-spacing: -.02em; }
+    .nav { display: flex; gap: 20px; color: var(--muted); font-size: 13px; }
+    .nav a { color: inherit; text-decoration: none; }
+    .nav a[aria-current="page"] { color: var(--ink); font-weight: 700; }
+    main { width: min(100% - 40px, 760px); margin: 52px auto 88px; }
+    .notice {
+      display: flex; gap: 10px; align-items: flex-start; padding: 12px 15px;
+      background: #eaf0ec; border: 1px solid #d1ddd5; border-radius: 9px;
+      color: #394b43; font-size: 13px; line-height: 1.55;
+    }
+    .notice strong { color: #25372f; white-space: nowrap; }
+    h1 { margin: 32px 0 9px; font-size: clamp(29px, 5vw, 42px); line-height: 1.16; letter-spacing: -.045em; }
+    .intro { max-width: 620px; margin: 0; color: var(--muted); font-size: 16px; line-height: 1.7; }
+    .search-panel { margin-top: 28px; padding: 22px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+    label { display: block; margin-bottom: 9px; font-size: 14px; font-weight: 680; }
+    .search-row { display: flex; gap: 9px; }
+    input {
+      flex: 1; min-width: 0; height: 50px; padding: 0 14px; border: 1px solid #aebbb4;
+      border-radius: 8px; color: var(--ink); background: white;
+    }
+    input:focus-visible, button:focus-visible, a:focus-visible, summary:focus-visible {
+      outline: 3px solid #8ac6ac; outline-offset: 2px;
+    }
+    .primary {
+      min-width: 100px; height: 50px; border: 0; border-radius: 8px; padding: 0 18px;
+      background: var(--accent); color: white; font-weight: 700; cursor: pointer;
+    }
+    .primary:hover { background: var(--accent-dark); }
+    .examples { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 15px; }
+    .examples-label { margin-right: 2px; color: var(--muted); font-size: 12px; }
+    .example {
+      border: 1px solid var(--line); border-radius: 999px; background: white; color: #34433e;
+      padding: 7px 11px; font-size: 12px; cursor: pointer;
+    }
+    .example:hover { border-color: var(--accent); color: var(--accent-dark); }
+    #result { margin-top: 20px; }
+    .result-box { padding: 22px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+    .result-box.blocked { border-color: #dfb8b1; background: var(--danger-bg); }
+    .result-box.hold { border-color: #e3cf91; background: var(--caution-bg); }
+    .result-box.neutral { background: var(--quiet-bg); }
+    .result-label { margin: 0 0 11px; color: var(--muted); font-size: 12px; font-weight: 700; letter-spacing: .025em; }
+    .result-box h2 { margin: 0; font-size: 21px; line-height: 1.4; letter-spacing: -.025em; }
+    .result-copy { margin: 9px 0 0; color: #3e4b47; font-size: 14px; line-height: 1.7; }
+    .result-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 15px; color: #4c5954; font-size: 12px; }
+    .result-meta strong { color: var(--ink); }
+    details.evidence { margin-top: 16px; border-top: 1px solid rgba(30, 50, 40, .15); padding-top: 13px; }
+    details.evidence summary { cursor: pointer; color: var(--accent-dark); font-size: 13px; font-weight: 680; }
+    .evidence-body { padding-top: 11px; color: #42504a; font-size: 13px; line-height: 1.7; }
+    .evidence-body p { margin: 5px 0; }
+    .candidate-list { display: grid; gap: 8px; margin-top: 16px; }
+    .candidate {
+      display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%;
+      padding: 12px 14px; border: 1px solid #d5c68f; border-radius: 8px; background: #fffdf7;
+      text-align: left; cursor: pointer; color: var(--ink);
+    }
+    .candidate small { color: var(--muted); }
+    .candidate:hover { border-color: var(--caution); }
+    .text-button { margin-top: 12px; padding: 4px 0; border: 0; background: none; color: var(--accent-dark); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; font-size: 13px; }
+    .fineprint { margin: 16px 2px 0; color: var(--muted); font-size: 12px; line-height: 1.65; }
+    .divider { height: 1px; margin: 32px 0 22px; background: var(--line); }
+    .scope h2 { margin: 0 0 9px; font-size: 15px; }
+    .scope p { max-width: 680px; margin: 0; color: var(--muted); font-size: 13px; line-height: 1.75; }
+    .review {
+      margin-top: 34px; padding: 17px 19px; border: 1px solid var(--line); border-radius: 9px;
+      background: #f0f1ed;
+    }
+    .review summary { cursor: pointer; color: #394740; font-size: 13px; font-weight: 700; }
+    .review-content { padding-top: 12px; color: #4d5954; font-size: 12px; line-height: 1.7; }
+    .review-content p { margin: 5px 0; }
+    footer { padding: 20px; border-top: 1px solid var(--line); color: #68746e; text-align: center; font-size: 11px; }
+    @media (max-width: 560px) {
+      .topbar { padding: 0 18px; }
+      .nav { gap: 12px; font-size: 12px; }
+      main { width: min(100% - 28px, 760px); margin-top: 28px; }
+      .notice { display: block; }
+      .notice strong { display: block; margin-bottom: 3px; }
+      h1 { margin-top: 25px; }
+      .intro { font-size: 14px; }
+      .search-panel { padding: 16px; }
+      .search-row { flex-direction: column; }
+      .primary { width: 100%; }
+      .result-box { padding: 17px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">해외직구식품 안전 확인</div>
+    <nav class="nav" aria-label="주 메뉴">
+      <a href="#lookup" aria-current="page">성분 확인</a>
+      <a href="#scope">이용 범위</a>
+    </nav>
+  </header>
+
+  <main id="lookup">
+    <div class="notice" role="note">
+      <strong>화면 평가용 시안</strong>
+      <span>현재 결과는 예시 데이터로 만든 목업입니다. 공식 목록과 실제 통관 판정을 대신하지 않습니다.</span>
+    </div>
+
+    <h1>해외직구 성분 확인</h1>
+    <p class="intro">확인하려는 성분 이름을 입력하세요. 공식 목록에서 이름을 찾았는지와 그 근거를 보여드립니다.</p>
+
+    <section class="search-panel" aria-label="성분 검색">
+      <form id="search-form">
+        <label for="query">성분 이름</label>
+        <div class="search-row">
+          <input id="query" name="query" type="search" placeholder="예: 에보디아민" autocomplete="off" aria-describedby="input-help">
+          <button class="primary" type="submit">목록 확인</button>
+        </div>
+        <div id="input-help" class="examples">
+          <span class="examples-label">예시 검색</span>
+          <button class="example" type="button" data-query="에보디아민">에보디아민</button>
+          <button class="example" type="button" data-query="비타민C">비타민C</button>
+          <button class="example" type="button" data-query="에보디아민산">비슷한 이름</button>
+        </div>
+      </form>
+    </section>
+
+    <section id="result" aria-live="polite" aria-atomic="true" aria-label="검색 결과">
+      <div class="result-box neutral">
+        <p class="result-label">검색 전</p>
+        <h2>성분명을 입력해 확인해 보세요</h2>
+        <p class="result-copy">입력한 이름을 목록에서 찾았는지 확인합니다. 검색 결과만으로 제품 전체의 안전성이나 통관 여부를 판단하지 않습니다.</p>
+      </div>
+    </section>
+
+    <p class="fineprint">목록에서 이름을 찾지 못해도 안전하다는 의미는 아닙니다. 성분 표기, 제품 구성, 자료 기준일에 따라 결과가 달라질 수 있습니다.</p>
+
+    <div class="divider"></div>
+    <section id="scope" class="scope">
+      <h2>이 시안이 확인하는 범위</h2>
+      <p>현재 목업은 성분명 검색만 보여줍니다. 실제 제품에 해당 성분이 들어 있는지, 다른 성분이 어떤지, 제품이 통관되는지는 확인하지 않습니다. 공식 자료를 직접 확인하려면 <a href="https://www.foodsafetykorea.go.kr/portal/fooddanger/foodDirectImportBlockRawIrdnt.do" target="_blank" rel="noreferrer">식품안전나라 반입차단 성분 목록</a>을 이용하세요.</p>
+    </section>
+
+    <details class="review">
+      <summary>시연·검토 정보</summary>
+      <div class="review-content">
+        <p><strong>목업 데이터:</strong> 에보디아민 예시 1건</p>
+        <p><strong>실제 연동:</strong> 없음. 입력에 따라 아래 예시 화면만 전환합니다.</p>
+        <p><strong>검토 포인트:</strong> “목록에서 못 찾음”을 안전 판정으로 오해하지 않는지, 성분 확인을 제품 전체 판정으로 확대하지 않는지 확인하세요.</p>
+      </div>
+    </details>
+  </main>
+  <footer>시연용 화면 시안 · 실제 통관 판단은 관계기관의 공식 정보를 확인하세요.</footer>
+
+  <script>
+    const form = document.querySelector('#search-form');
+    const input = document.querySelector('#query');
+    const result = document.querySelector('#result');
+
+    function showFound(name) {
+      result.innerHTML = `
+        <div class="result-box blocked">
+          <p class="result-label">목록에서 확인 · 예시 결과</p>
+          <h2>${name}</h2>
+          <p class="result-copy">입력한 성분이 예시 목록에 지정 성분으로 등록돼 있습니다. 이 결과는 제품에 실제로 들어 있는지 또는 제품 전체가 통관되는지를 판정하지 않습니다.</p>
+          <div class="result-meta"><span><strong>상태</strong> 지정</span><span><strong>지정일</strong> 2026.02.05</span><span><strong>자료</strong> 목업 1건</span></div>
+          <details class="evidence" open>
+            <summary>지정 사유와 공식 출처</summary>
+            <div class="evidence-body">
+              <p><strong>원문 성분명</strong> 에보디아민 (Evodiamine)</p>
+              <p><strong>지정 사유</strong> 「수입식품안전관리 특별법」 제25조의3 및 시행규칙 제44조의3</p>
+              <p><a href="https://www.foodsafetykorea.go.kr/portal/fooddanger/foodDirectImportBlockRawIrdnt.do" target="_blank" rel="noreferrer">식품안전나라 공식 성분 목록 열기</a></p>
+              <p>실제 서비스에서는 원본 자료의 기준일과 해당 성분의 지정·해제 상태를 표시해야 합니다.</p>
+            </div>
+          </details>
+        </div>`;
+    }
+
+    function escapeHtml(value) {
+      return String(value).replace(/[&<>"']/g, (char) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      })[char]);
+    }
+
+    function showNotFound(name) {
+      const safeName = escapeHtml(name);
+      result.innerHTML = `
+        <div class="result-box neutral">
+          <p class="result-label">현재 목업 자료에서 찾지 못함</p>
+          <h2>“${safeName}”을(를) 찾지 못했습니다</h2>
+          <p class="result-copy"><strong>안전하다는 뜻은 아닙니다.</strong> 지금 시안에는 에보디아민 예시 1건만 있습니다. 실제 성분 목록과 표기를 확인해 주세요.</p>
+          <div class="result-meta"><a href="https://www.foodsafetykorea.go.kr/portal/fooddanger/foodDirectImportBlockRawIrdnt.do" target="_blank" rel="noreferrer">공식 목록에서 직접 확인</a></div>
+        </div>`;
+    }
+
+    function showCandidate(name) {
+      const safeName = escapeHtml(name);
+      result.innerHTML = `
+        <div class="result-box hold">
+          <p class="result-label">이름 확인 필요</p>
+          <h2>비슷한 이름이 있습니다</h2>
+          <p class="result-copy">“${safeName}”만으로는 어떤 성분인지 확정할 수 없습니다. 아래 후보를 선택하기 전에는 목록 판정을 표시하지 않습니다.</p>
+          <div class="candidate-list">
+            <button class="candidate" type="button" data-confirm="에보디아민"><span>에보디아민 <small>(Evodiamine)</small></span><span>이 성분인가요?</span></button>
+          </div>
+          <button class="text-button" type="button" data-reset>아니요, 다시 입력할게요</button>
+        </div>`;
+      result.querySelector('[data-confirm]').addEventListener('click', () => showFound('에보디아민 (Evodiamine)'));
+      result.querySelector('[data-reset]').addEventListener('click', () => { input.value = ''; input.focus(); });
+    }
+
+    function search(value) {
+      const q = value.trim();
+      if (!q) {
+        input.focus();
+        result.innerHTML = '<div class="result-box hold"><p class="result-label">입력 필요</p><h2>성분명을 입력해 주세요</h2><p class="result-copy">성분 이름을 입력한 뒤 목록 확인을 눌러 주세요.</p></div>';
+      } else if (/^에보디아민$/i.test(q) || /^evodiamine$/i.test(q)) {
+        showFound('에보디아민 (Evodiamine)');
+      } else if (/에보디아민산/i.test(q)) {
+        showCandidate(q);
+      } else {
+        showNotFound(q);
+      }
+    }
+
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      search(input.value);
+    });
+    document.querySelectorAll('[data-query]').forEach((button) => {
+      button.addEventListener('click', () => {
+        input.value = button.dataset.query;
+        search(input.value);
+      });
+    });
+  </script>
+</body>
+</html>
