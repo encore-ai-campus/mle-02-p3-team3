@@ -7,7 +7,7 @@ from .schemas import Draft, RetrievalResult, Verdict
 
 
 class GraphState(TypedDict):
-    """사용자 질문과 단계별 결과, Supervisor의 재검색 횟수를 담습니다."""
+    """사용자 질문과 단계별 결과, 재검색·재작성 횟수를 담습니다."""
 
     question: str
     as_of: date | None
@@ -15,3 +15,4 @@ class GraphState(TypedDict):
     draft: Draft | None
     verdict: Verdict | None
     retries: int
+    rewrites: int

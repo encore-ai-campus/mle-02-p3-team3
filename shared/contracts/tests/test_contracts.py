@@ -1,3 +1,4 @@
+"""공유 계약"""
 import json
 from datetime import date
 from pathlib import Path
@@ -5,7 +6,7 @@ from pathlib import Path
 import pytest
 from pydantic import TypeAdapter, ValidationError
 
-from shared.contracts.schemas import REASON_DEFINITIONS, ReasonCode, Verdict
+from shared.contracts.schemas import REASON_DEFINITIONS, Claim, ReasonCode, Verdict
 from shared.contracts.state import GraphState
 
 FIXTURES = Path(__file__).resolve().parents[2] / "data" / "fixtures"
@@ -21,12 +22,16 @@ def test_stage_fixture_matches_graph_state(filename, has_draft):
     state = TypeAdapter(GraphState).validate_python(fixture)
 
     assert state["as_of"] == date(2026, 12, 14)
-    assert state["retrieval"] is not None
-    assert state["retrieval"].chunks[0].source == "notice"
-    assert (state["draft"] is not None) is has_draft
     assert state["verdict"] is None
+    assert (state["retries"], state["rewrites"]) == (0, 0)
+    assert any(chunk.source == "notice" for chunk in state["retrieval"].chunks)
+    assert (state["draft"] is not None) is has_draft
     if state["draft"] is not None:
-        assert state["draft"].evidence_path == state["retrieval"].chunks
+        retrievable = state["retrieval"].evidence_ids()
+        for claim in state["draft"].claims:
+            assert f"[{claim.claim_id}]" in state["draft"].answer
+            assert set(claim.evidence_ids) <= retrievable
+        assert {e.evidence_id for e in state["draft"].evidence_path} <= retrievable
 
 
 def test_verdict_accepts_documented_reasons_only():
@@ -37,3 +42,9 @@ def test_verdict_accepts_documented_reasons_only():
 
     with pytest.raises(ValidationError):
         Verdict(status="HOLD", hold_reasons=["R8"])
+
+
+def test_claim_requires_declared_kind():
+    assert Claim(claim_id="c1", text="x", kind="other").evidence_ids == []
+    with pytest.raises(ValidationError):
+        Claim(claim_id="c1", text="x", kind="explanation")
