@@ -44,6 +44,8 @@ class Evidence(BaseModel):
     effective_date: date | None = None
     node_id: str | None = None
     retrieved_at: date | None = None
+    # 원천 자료의 최종 갱신일(예: 식품안전나라 I2715의 LAST_UPDT_DTM). retrieved_at은 우리가 받은 날이라 180일 경고에는 이 값을 씁니다.
+    source_updated_at: date | None = None
 
 
 class PathEdge(BaseModel):
@@ -119,3 +121,5 @@ class Verdict(BaseModel):
     claim_checks: list[ClaimCheck] = Field(default_factory=list)
     message: str | None = None
     rail: str | None = None
+    # 판정과 별개로 사용자에게 알릴 주의. 예: 출처 최종 갱신일이 180일을 넘으면 "자료 기준일" 경고(수정본 8쪽).
+    warnings: list[str] = Field(default_factory=list)

@@ -6,7 +6,13 @@ from pathlib import Path
 import pytest
 from pydantic import TypeAdapter, ValidationError
 
-from shared.contracts.schemas import REASON_DEFINITIONS, Claim, ReasonCode, Verdict
+from shared.contracts.schemas import (
+    REASON_DEFINITIONS,
+    Claim,
+    Evidence,
+    ReasonCode,
+    Verdict,
+)
 from shared.contracts.state import GraphState
 
 FIXTURES = Path(__file__).resolve().parents[2] / "data" / "fixtures"
@@ -48,3 +54,12 @@ def test_claim_requires_declared_kind():
     assert Claim(claim_id="c1", text="x", kind="other").evidence_ids == []
     with pytest.raises(ValidationError):
         Claim(claim_id="c1", text="x", kind="explanation")
+
+
+def test_source_updated_at_and_warnings_are_optional_additions():
+    """원천 갱신일과 경고 칸은 선택값이라 기존 fixture와 호출 코드가 그대로 동작합니다."""
+    assert Evidence(evidence_id="e1", source="notice", text="x").source_updated_at is None
+    assert Verdict(status="BLOCKED").warnings == []
+    assert Evidence(
+        evidence_id="e1", source="notice", text="x", source_updated_at=date(2026, 1, 2)
+    ).source_updated_at == date(2026, 1, 2)
