@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from eval.golden import GoldenItem, GoldenSetError, load_golden
+from eval.golden import DEFAULT_PATH, GoldenItem, GoldenSetError, load_golden
 
 SAMPLE = Path(__file__).parent / "fixtures" / "golden_sample.jsonl"
 
@@ -54,3 +54,12 @@ def test_unknown_reason_code_and_duplicate_id_are_rejected(tmp_path):
         load_golden(_write(tmp_path, _row(expected_status="HOLD", expected_reasons=["R9"])))
     with pytest.raises(GoldenSetError, match="중복"):
         load_golden(_write(tmp_path, _row(id="a"), _row(id="a")))
+
+
+def test_shared_golden_set_loads_and_covers_core_types():
+    items = load_golden(DEFAULT_PATH)
+
+    assert len(items) >= 10
+    assert {i.expected_status for i in items} == {"BLOCKED", "NOT_LISTED", "HOLD", "REFUSED"}
+    # 시점 문항은 기준일이 있어야 정답이 정해집니다
+    assert all(i.as_of is not None for i in items if i.qtype == "temporal")
