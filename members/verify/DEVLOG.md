@@ -6,6 +6,18 @@
 
 ---
 
+## 2026-12-15 (화) — 단계별 State fixtures와 CI 점검
+
+### 한 일
+- `shared/data/fixtures/`를 초기 → 검색 → 추론 → 검증 4단계로 채웠습니다(`state_initial.json`, `state_after_verify.json` 추가). `tests/test_stage_fixtures.py`가 네 파일이 같은 질문·기준일로 이어지고 각 단계가 자기 칸만 채우는지, 검증이 저장된 판정을 그대로 재현하는지 확인합니다.
+- 검증 CLI(`python -m members.verify.agent <state.json>`)가 초안 없는 State(Gate 1 통과, `verdict=None`)에서 `AttributeError`로 죽던 문제를 고쳤습니다.
+- 병합된 `main`에서 CI가 이미 어긋난 곳을 찾았습니다: ① `pyproject.toml`의 `testpaths = ["tests"]` 때문에 CI가 전체 91개 중 2개만 실행, ② PR #13의 `docs/mockups/07_screen_preview.ipynb`가 `ruff` I001로 실패. 둘 다 `ci/restore-green` 브랜치에서 고쳤습니다(푸시·PR 전).
+
+### 남은 일
+- CP1: 미결 사항(STATUS 4장) 협의, 골든셋 60문항 담당·기한 확정, RAGAS 판정 모델 확정.
+
+---
+
 ## 2026-12-14 (월, 밤) — 공통 평가 실행기 뼈대
 
 ### 한 일

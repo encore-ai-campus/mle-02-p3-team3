@@ -1,6 +1,6 @@
 # 검증 에이전트 — 설계와 작업 현황
 
-> 담당: 오너 3 (유종혁) · 최종 갱신: 2026-12-14
+> 담당: 오너 3 (유종혁) · 최종 갱신: 2026-12-15
 > 이 문서는 **현재 상태**를 보여 줍니다. 날짜별 기록은 [DEVLOG.md](DEVLOG.md)에 씁니다.
 > 노션 공유: 전체를 복사해 노션 페이지에 붙여 넣으면 표·체크박스·코드 블록이 그대로 들어갑니다. 아래 "공유와 갱신" 참고.
 
@@ -10,7 +10,7 @@
 |---|---|
 | 판정 기준 | 기획서 **수정본** 4장 보류 규칙 (R1~R7) |
 | 구현 | Gate 1(R1·R2·R3·R4·R6·R7, **초안 전 호출 가능**), Gate 2(R5, 주장↔근거 대조), 180일 자료 기준일 경고, `verify_node` 단독 실행 |
-| 테스트 | 저장소 전체 89개 통과 (검증 관련 41, 평가 실행기·지표 21 포함), Ruff 통과 |
+| 테스트 | 저장소 전체 100개 통과 (검증 관련 41, 평가 실행기·지표 21, 단계 fixtures 9 포함), Ruff 통과 |
 | 다음 체크포인트 | CP1 12/15 공통 기반, CP2 12/17 에이전트 단독 실행 |
 | 브랜치 | `verify/claims`, `shared/state-v1` (푸시함). PR은 공통 계약 → 검증 순서 |
 
@@ -90,7 +90,7 @@ flowchart TD
 ### 공통 기반 (12/14~15)
 
 - [x] 공통 State·schemas v1 초안 (수정본 기준 보강) — 푸시함, PR 전
-- [x] 단계별 fixtures (`state_after_search.json`, `state_after_reasoning.json`)
+- [x] 단계별 fixtures 4종 (`state_initial`, `state_after_search`, `state_after_reasoning`, `state_after_verify`) + 연결 테스트
 - [x] CI 워크플로(pytest, Ruff) 작성 — GitHub Actions 실행은 PR에서 처음 확인
 - [x] 키 점검 — Neo4j, OpenAI, data.go.kr, 식품안전나라, 법제처 정상. Langfuse는 아래 참고
 - [ ] 공통 계약 PR 생성·3명 승인 (17:00 계약 고정)
