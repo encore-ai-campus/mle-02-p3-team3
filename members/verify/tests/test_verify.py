@@ -149,6 +149,32 @@ def test_article_not_yet_in_force_is_r4(state):
     assert (verdict.status, verdict.hold_reasons) == ("HOLD", [ReasonCode.R4])
 
 
+def _with_law_end(state, effective_to):
+    """경로 위 상위 법 조문 버전(시행 2024-01-01)에 종료일을 붙입니다."""
+    retrieval = state["retrieval"]
+    nodes = [n.model_copy(update={"effective_to": effective_to}) if n.evidence_id == "LAW-S01-0002-00-20240101" else n
+             for n in retrieval.nodes]
+    state["retrieval"] = retrieval.model_copy(update={"nodes": nodes})
+    return state
+
+
+def test_article_version_ended_before_as_of_is_r4(state):
+    """종료일(미포함)이 기준일 이전이면 그 조문 버전은 현행이 아니라 R4입니다."""
+    _with_law_end(state, D("2026-06-01"))
+
+    verdict = _verdict(state)
+
+    assert (verdict.status, verdict.hold_reasons) == ("HOLD", [ReasonCode.R4])
+
+
+@pytest.mark.parametrize(("effective_to", "status"), [(D("2026-12-14"), "HOLD"), (D("2026-12-15"), "BLOCKED"), (None, "BLOCKED")])
+def test_article_effective_to_is_exclusive(state, effective_to, status):
+    """기준일(2026-12-14)이 종료일과 같으면 이미 끝났고, 하루 전이면 아직 시행 중입니다."""
+    _with_law_end(state, effective_to)
+
+    assert _verdict(state).status == status
+
+
 # --- Gate 1: R1·R2·R3·R6·R7 ------------------------------------------------------
 
 
@@ -193,20 +219,20 @@ def test_conditional_ingredient_holds_with_condition_text(state):
 
 def test_legal_rule_mismatch_is_r6_and_wins_over_r3(state):
     """법은 제6호, 데이터는 제7호: 두 근거를 나란히 보이고 보류. 조건이 함께 있어도 R6이 대표입니다."""
-    _with_paths(state, [_edge(state, rule_id="제44조의3①-7", legal_rule_id="제44조의3①-6",
+    _with_paths(state, [_edge(state, rule_id="44조의3①-7", legal_rule_id="44조의3①-6",
                               condition_text="예시 조건")])
 
     verdict = _verdict(state)
 
     assert verdict.hold_reasons == [ReasonCode.R6, ReasonCode.R3]
-    assert "제44조의3①-7" in verdict.message and "제44조의3①-6" in verdict.message
+    assert "44조의3①-7" in verdict.message and "44조의3①-6" in verdict.message
 
 
 def test_two_rules_active_at_once_is_r6_but_redesignation_is_not(state):
     registered = D("2025-06-01")  # 재지정일 뒤에 등록해 R7이 걸리지 않게 합니다
     first = _edge(state, valid_from=D("2023-01-01"), valid_to=D("2023-12-31"), product_registered_at=registered)
     again = _edge(state, valid_from=D("2025-01-01"), valid_to=None, product_registered_at=registered)
-    other_rule = _edge(state, rule_id="제44조의3①-3", product_registered_at=registered)
+    other_rule = _edge(state, rule_id="44조의3①-3", product_registered_at=registered)
 
     assert decide_gate1(_with_paths(state, [first, again])["retrieval"], D("2026-12-14")).outcome == "PASS"
     state = load_state(DEFAULT_FIXTURE)
@@ -316,6 +342,31 @@ def test_wrong_date_in_claim_is_unsupported(state):
 
     assert verdict.unsupported_claims == ["c2"]
     assert "날짜 불일치: 2023-07-04" in verdict.claim_checks[1].note
+
+
+def test_notice_of_another_ingredient_is_unsupported_when_path_knows_its_notice(state):
+    """경로가 공고 ID를 알려 주면 다른 공고를 인용한 주장은 R5 대상입니다."""
+    other = state["retrieval"].chunks[0].model_copy(update={"evidence_id": "DOC-MFDS-other-001"})
+    state["retrieval"] = state["retrieval"].model_copy(update={"chunks": [*state["retrieval"].chunks, other]})
+    _with_claim(state, claim_id="c3", evidence_ids=["44조의3①-2", "DOC-MFDS-other-001"])
+
+    verdict = _verdict(state)
+
+    assert verdict.unsupported_claims == ["c3"]
+    assert "지정 공고가 아님" in verdict.claim_checks[2].note
+
+
+def test_notice_is_not_checked_when_path_has_no_notice_doc_id(state):
+    """notice_doc_id가 비어 있으면 대조할 수 없으므로 기존처럼 통과합니다."""
+    path = state["retrieval"].paths[0]
+    edge = path.edge.model_copy(update={"notice_doc_id": None})
+    other = state["retrieval"].chunks[0].model_copy(update={"evidence_id": "DOC-MFDS-other-001"})
+    state["retrieval"] = state["retrieval"].model_copy(
+        update={"paths": [path.model_copy(update={"edge": edge})], "chunks": [*state["retrieval"].chunks, other]}
+    )
+    _with_claim(state, claim_id="c3", evidence_ids=["44조의3①-2", "DOC-MFDS-other-001"])
+
+    assert _verdict(state).status == "BLOCKED"
 
 
 def test_rule_claim_must_cite_a_rule_node(state):

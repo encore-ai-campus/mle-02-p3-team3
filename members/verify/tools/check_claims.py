@@ -93,11 +93,19 @@ def _check_kind(claim: Claim, cited: list[Evidence], retrieval: RetrievalResult,
         if not conditions or not any(c in claim.text for c in conditions):
             problems.append("조건 문구가 근거의 condition_text와 다름")
 
+    notice_ids = {p.edge.notice_doc_id for p in scope if p.edge.notice_doc_id}
+    if notice_ids:  # 경로가 공고 ID를 알려 줄 때만 대조합니다(비어 있으면 확인하지 못함)
+        problems += [
+            f"공고 {e.evidence_id}는 이 성분의 지정 공고가 아님"
+            for e in cited
+            if e.source == "notice" and e.evidence_id not in notice_ids
+        ]
+
     edges: list[PathEdge] = [p.edge for p in scope]
     allowed = {as_of}
     allowed |= {d for e in edges for d in (e.valid_from, e.valid_to) if d}
     allowed |= {p.product_registered_at for p in scope if p.product_registered_at}
-    allowed |= {e.effective_date for e in cited if e.effective_date}
+    allowed |= {d for e in cited for d in (e.effective_date, e.effective_to) if d}
     for written in DATE_PATTERN.findall(claim.text):
         if date.fromisoformat(written) not in allowed:
             problems.append(f"날짜 불일치: {written}")

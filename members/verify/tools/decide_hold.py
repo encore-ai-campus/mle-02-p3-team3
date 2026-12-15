@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import Literal
 
-from shared.contracts.schemas import ReasonCode, RetrievalResult, Verdict
+from shared.contracts.schemas import Evidence, ReasonCode, RetrievalResult, Verdict
 
 from .check_claims import ClaimReport
 from .timeline import blocking_paths, ingredient_statuses, is_active
@@ -56,6 +56,15 @@ def _message(code: ReasonCode, **fields: str) -> str:
     return MESSAGES[code].format(**fields)
 
 
+def _law_in_force(law: Evidence | None, as_of: date) -> bool:
+    """조문 버전이 기준일에 시행 중인가: 시행일 <= 기준일 < 종료일(미포함). 날짜가 비어 있으면 그쪽은 제한하지 않습니다."""
+    if law is None:
+        return True
+    if law.effective_date and law.effective_date > as_of:
+        return False
+    return not (law.effective_to and as_of >= law.effective_to)
+
+
 def decide_gate1(retrieval: RetrievalResult | None, as_of: date, retries: int = 0) -> Gate1Result:
     """검색 결과만으로 R1·R2·R3·R4·R6·R7을 판정합니다."""
     if retrieval is None or not retrieval.entities or retrieval.unmatched_mentions:
@@ -76,9 +85,8 @@ def decide_gate1(retrieval: RetrievalResult | None, as_of: date, retries: int = 
 
     if active:
         # 조문 시행일 이전: 경로 위 법 조문이 기준일에 아직 시행되지 않았으면 그 경로는 쓸 수 없습니다.
-        law_dates = {e.evidence_id: e.effective_date for e in [*retrieval.chunks, *retrieval.nodes]
-                     if e.source == "law_article" and e.effective_date}
-        in_force = [p for p in active if all(law_dates.get(n, as_of) <= as_of for n in p.node_ids)]
+        laws = {e.evidence_id: e for e in [*retrieval.chunks, *retrieval.nodes] if e.source == "law_article"}
+        in_force = [p for p in active if all(_law_in_force(laws.get(n), as_of) for n in p.node_ids)]
         if not in_force:
             reasons.add(R4)
 

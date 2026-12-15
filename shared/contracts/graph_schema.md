@@ -135,8 +135,10 @@ State 계약(`PathEdge`, `EvidencePath`)은 수정본 용어를 쓰고, 그래�
 | `PathEdge.rule_id` | `Rule.rule_id` |
 | `PathEdge.notice_no` | `BLOCKED_BY.notice_no` |
 | `PathEdge.legal_rule_id` | `BLOCKED_BY.legal_rule_id` |
+| `PathEdge.notice_doc_id` | `BLOCKED_BY.notice_doc_id` (그 지정 사건의 공고 원문 `Chunk.doc_id`) |
 | `EvidencePath.condition_text` | `Ingredient.condition_text` |
 | `EvidencePath.product_registered_at` | `Product.listed_at` |
+| `Evidence.effective_date` / `effective_to` | `ArticleVersion.effective_from` / `effective_to`. 시행 기간은 `effective_from <= 기준일 < effective_to`(종료일 미포함)이고 `effective_to`가 null이면 현행 |
 | `Evidence.retrieved_at` | `observed_at` |
 | `Evidence.node_id` | 노드의 ID 속성 (위 ID 형식) |
 | `GraphState.as_of` | `query_as_of`(질문의 기준일). 계약에는 `data_as_of`가 없다. 180일 자료 기준일 경고는 `source_updated_at`으로 판정한다 |
@@ -148,7 +150,9 @@ State 계약(`PathEdge`, `EvidencePath`)은 수정본 용어를 쓰고, 그래�
 - **해제된 성분도 `BLOCKED_BY` 엣지로 보낸다.** `valid_to`에 `revoked_at`을 채운다. 검증은 `RELEASED_BY` 엣지를 쓰지 않고 `BLOCKED_BY`의 `valid_from`·`valid_to`로 기준일 상태를 계산한다.
 - **`valid_from`(지정일)은 항상 채운다.** 비어 있으면 기준일 상태를 정할 수 없어 R4로 보류한다.
 - **이력을 전부 보낸다**(2절 원칙 1). 재지정된 성분은 `BLOCKED_BY`를 여러 개 보낸다. R7은 그 성분의 **가장 이른** 지정일과 비교한다.
-- **`BLOCKED_BY.notice_doc_id`는 `PathEdge`에 대응 필드가 없다.** 공고 원문 청크는 `chunks`에 `source="notice"`로 넣는다. 검증은 그 공고가 어느 성분의 것인지까지는 확인하지 못한다. 필요하면 필드 추가로 다룬다(12/15 CP1).
+- **공고 원문 청크는 `chunks`에 `source="notice"`로 넣고, 엣지의 `notice_doc_id`에 그 청크 ID를 채운다.** 검증은 답변이 인용한 공고가 그 성분 경로의 `notice_doc_id`와 같은지 대조해 다른 성분의 공고를 인용하면 R5로 본다. `notice_doc_id`가 비어 있으면 대조하지 않는다.
+- **기준일에 적용되는 조문 버전만 경로(`node_ids`)에 넣는다**(Cypher의 `*_version_applies = true`). 기준일 이후에 시작하는 버전이나 이미 종료된 버전이 경로에 있으면 검증이 R4로 보류한다. 버전의 `effective_to`는 `Evidence.effective_to`에 함께 담는다.
+- **`rule_id`와 `legal_rule_id`는 같은 표기를 쓴다**(`44조의3①-2`, "제" 없음). 검증의 R6가 두 문자열이 다르면 출처 충돌로 보기 때문에 표기가 갈리면 같은 호가 보류된다.
 
 ## 7. 제약·인덱스 (적재 스크립트 시작 시 실행)
 
@@ -199,5 +203,5 @@ OPTIONS {indexConfig: {`vector.dimensions`: <DIM>, `vector.similarity_function`:
 3. **벡터 차원**: 임베딩 모델 확정 후 7절의 `<DIM>`을 채운다. 12/15 벡터 저장소 확정 전에 결정.
 4. **R7의 결과 상태**: 지금 구현은 R7이 걸리면 HOLD다. 본안은 "현재 기준만 안내하는 답변"에 가깝다. 상태를 정해야 한다(`members/verify/STATUS.md` 참고). 골든셋 기대값과 함께 확정.
 5. **원천 갱신일 저장 위치**: 180일 자료 기준일 경고는 `Evidence.source_updated_at`(원천 자료의 최종 갱신일, 예: I2715의 `LAST_UPDT_DTM`)을 쓴다. 그래프에는 `observed_at`(우리가 받은 날)만 있어서 `Product`(필요하면 `Ingredient`)에 `source_updated_at` 속성을 추가할지 정해야 한다. 속성 추가라 호환된다.
-6. **호(Rule) 노드의 `Evidence.source`와 ID**: 6절 ID 표에 Rule 행이 없다. 어떤 `source` 값을 쓸지 정해야 한다. `Rule.rule_id`는 `44조의3①-2` 형식인데, 검증 쪽 샘플 fixture는 `제44조의3①-7`처럼 "제"가 붙어 있어 맞추어야 한다(검증은 형식을 해석하지 않아 동작에는 지장 없음).
+6. **호(Rule) 노드의 `Evidence.source`와 ID**: 6절 ID 표에 Rule 행이 없다. 어떤 `source` 값을 쓸지 정해야 한다. 규칙 ID 표기는 `44조의3①-2`("제" 없음)로 통일했고(12/15, PR #18) 검증 쪽 fixture도 맞췄다.
 7. **`match_tier` 4단계(퍼지 매칭)를 R1로 볼지**: 검증은 `match_tier` 값을 보지 않는다. 4단계 연결을 확정 근거로 쓸지 정한다.
