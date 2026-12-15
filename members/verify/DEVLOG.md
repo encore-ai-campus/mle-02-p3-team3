@@ -13,8 +13,11 @@
 - 검증 CLI(`python -m members.verify.agent <state.json>`)가 초안 없는 State(Gate 1 통과, `verdict=None`)에서 `AttributeError`로 죽던 문제를 고쳤습니다.
 - 병합된 `main`에서 CI가 이미 어긋난 곳을 찾았습니다: ① `pyproject.toml`의 `testpaths = ["tests"]` 때문에 CI가 전체 91개 중 2개만 실행, ② PR #13의 `docs/mockups/07_screen_preview.ipynb`가 `ruff` I001로 실패. 둘 다 `ci/restore-green` 브랜치에서 고쳤습니다(푸시·PR 전).
 
+- 골든셋 시작본 15문항을 `shared/data/golden_set.jsonl`에 채웠습니다. 기본·표현 변형·목록 밖·보류·거절·시점 문항을 포함하고, 시점 문항은 data.go.kr 성분 API의 실제 지정·해제일(에보디아민 2026-02-05, 라즈베리 케톤·석류씨 2023-07-03 지정 2024-04-15 해제, 석류피 지정 중)로 정답을 정했습니다. 공통 실행기로 읽히는지 확인하는 테스트를 추가했습니다.
+- 이현근 님 PR #14(검색 resolver)를 검증 관점에서 읽고 코멘트를 남겼습니다: 성분 ID 대조표가 모두 `PENDING`이면 모든 성분 질문이 R1 보류가 되는 점, 미확정 언급을 `unmatched_mentions`로 넘길 것.
+
 ### 남은 일
-- CP1: 미결 사항(STATUS 4장) 협의, 골든셋 60문항 담당·기한 확정, RAGAS 판정 모델 확정.
+- CP1: 미결 사항(STATUS 4장) 협의, 골든셋 나머지 45문항 담당·기한 확정, RAGAS 판정 모델 확정(제안은 STATUS 4장).
 
 ---
 
