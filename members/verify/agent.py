@@ -78,6 +78,9 @@ def main(argv: list[str] | None = None) -> None:
     state = load_state(Path(args[0]) if args else DEFAULT_FIXTURE)
     verdict = verify_node(state)["verdict"]
     sys.stdout.reconfigure(encoding="utf-8")
+    if verdict is None:
+        print("verdict=None: 초안 전 Gate 1을 통과했습니다. Writer(추론 에이전트)로 넘어갑니다.")
+        return
     print(verdict.model_dump_json(indent=2))
 
 
