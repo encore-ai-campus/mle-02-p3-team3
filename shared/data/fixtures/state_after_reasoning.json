@@ -40,10 +40,10 @@
         "effective_date": "2023-07-03"
       },
       {
-        "evidence_id": "제44조의3①-2",
+        "evidence_id": "44조의3①-2",
         "source": "law_article",
         "text": "수입식품안전관리 특별법 시행규칙 제44조의3 제1항제2호 (가상 본문)",
-        "node_id": "제44조의3①-2"
+        "node_id": "44조의3①-2"
       },
       {
         "evidence_id": "LAW-S01-0002-00-20240101",
@@ -58,17 +58,18 @@
         "node_ids": [
           "MFDS-PRD-S001",
           "MFDS-BLK-S001",
-          "제44조의3①-2",
+          "44조의3①-2",
           "LAW-S01-0002-00-20240101",
           "DOC-MOLEG-s0c3d4-001"
         ],
         "edge": {
           "ingredient_id": "MFDS-BLK-S001",
-          "rule_id": "제44조의3①-2",
+          "rule_id": "44조의3①-2",
           "relation": "BLOCKED_BY",
           "valid_from": "2023-07-03",
           "valid_to": null,
-          "notice_no": "S-2023-001"
+          "notice_no": "S-2023-001",
+          "notice_doc_id": "DOC-MFDS-s0a1b2-001"
         },
         "condition_text": null,
         "product_registered_at": "2024-02-01"
@@ -101,7 +102,7 @@
         "text": "지정 근거는 제44조의3 제1항제2호다",
         "kind": "rule",
         "evidence_ids": [
-          "제44조의3①-2",
+          "44조의3①-2",
           "DOC-MFDS-s0a1b2-001"
         ]
       },
@@ -129,10 +130,10 @@
         "node_id": "MFDS-BLK-S001"
       },
       {
-        "evidence_id": "제44조의3①-2",
+        "evidence_id": "44조의3①-2",
         "source": "law_article",
         "text": "제44조의3 제1항제2호",
-        "node_id": "제44조의3①-2"
+        "node_id": "44조의3①-2"
       },
       {
         "evidence_id": "LAW-S01-0002-00-20240101",

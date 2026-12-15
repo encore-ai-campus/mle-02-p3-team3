@@ -42,6 +42,8 @@ class Evidence(BaseModel):
     text: str
     url: str | None = None
     effective_date: date | None = None
+    # 조문 버전의 시행 종료일(미포함). 없으면 현행입니다. 시행 기간은 effective_date <= 기준일 < effective_to로 봅니다.
+    effective_to: date | None = None
     node_id: str | None = None
     retrieved_at: date | None = None
     # 원천 자료의 최종 갱신일(예: 식품안전나라 I2715의 LAST_UPDT_DTM). retrieved_at은 우리가 받은 날이라 180일 경고에는 이 값을 씁니다.
@@ -59,6 +61,8 @@ class PathEdge(BaseModel):
     notice_no: str | None = None
     # 법령상의 호가 데이터의 호와 다를 때(예: 법 제6호, 데이터 제7호) 법 쪽 호를 보존합니다. R6 판정에 씁니다.
     legal_rule_id: str | None = None
+    # 이 지정 사건의 공고 원문 청크 ID(BLOCKED_BY.notice_doc_id). 인용한 공고가 이 성분의 것인지 대조하는 데 씁니다.
+    notice_doc_id: str | None = None
 
 
 class EvidencePath(BaseModel):

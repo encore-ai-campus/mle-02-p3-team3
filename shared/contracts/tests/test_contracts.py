@@ -10,6 +10,7 @@ from shared.contracts.schemas import (
     REASON_DEFINITIONS,
     Claim,
     Evidence,
+    PathEdge,
     ReasonCode,
     Verdict,
 )
@@ -63,3 +64,11 @@ def test_source_updated_at_and_warnings_are_optional_additions():
     assert Evidence(
         evidence_id="e1", source="notice", text="x", source_updated_at=date(2026, 1, 2)
     ).source_updated_at == date(2026, 1, 2)
+
+
+def test_effective_to_and_notice_doc_id_are_optional_additions():
+    evidence = Evidence(evidence_id="LAW-1", source="law_article", text="조문")
+    edge = PathEdge(ingredient_id="MFDS-BLK-1", rule_id="44조의3①-2", relation="BLOCKED_BY")
+
+    assert evidence.effective_to is None
+    assert edge.notice_doc_id is None

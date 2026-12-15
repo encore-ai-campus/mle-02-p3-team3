@@ -25,28 +25,28 @@
         "effective_date": "2024-04-15"
       },
       {
-        "evidence_id": "제44조의3①-X",
+        "evidence_id": "44조의3①-X",
         "source": "law_article",
         "text": "(가상) 지정 근거 호 (실제 호는 적재 후 확인)",
-        "node_id": "제44조의3①-X"
+        "node_id": "44조의3①-X"
       },
       {
-        "evidence_id": "제44조의3②-X",
+        "evidence_id": "44조의3②-X",
         "source": "law_article",
         "text": "(가상) 해제 근거 호 (실제 호는 적재 후 확인)",
-        "node_id": "제44조의3②-X"
+        "node_id": "44조의3②-X"
       }
     ],
     "paths": [
       {
         "node_ids": [
           "MFDS-BLK-S002",
-          "제44조의3①-X",
+          "44조의3①-X",
           "DOC-MFDS-s0e5f6-001"
         ],
         "edge": {
           "ingredient_id": "MFDS-BLK-S002",
-          "rule_id": "제44조의3①-X",
+          "rule_id": "44조의3①-X",
           "relation": "BLOCKED_BY",
           "valid_from": "2023-07-03",
           "valid_to": "2024-04-15",
@@ -56,12 +56,12 @@
       {
         "node_ids": [
           "MFDS-BLK-S002",
-          "제44조의3②-X",
+          "44조의3②-X",
           "DOC-MFDS-s0e5f6-001"
         ],
         "edge": {
           "ingredient_id": "MFDS-BLK-S002",
-          "rule_id": "제44조의3②-X",
+          "rule_id": "44조의3②-X",
           "relation": "RELEASED_BY",
           "valid_from": "2024-04-15",
           "valid_to": null,
@@ -90,10 +90,10 @@
         "node_id": "MFDS-BLK-S002"
       },
       {
-        "evidence_id": "제44조의3①-X",
+        "evidence_id": "44조의3①-X",
         "source": "law_article",
         "text": "(가상) 지정 근거 호",
-        "node_id": "제44조의3①-X"
+        "node_id": "44조의3①-X"
       }
     ],
     "as_of_used": "2026-12-14"
