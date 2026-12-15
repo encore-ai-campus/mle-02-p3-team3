@@ -1,0 +1,103 @@
+from members.search.tools.resolve_entity import EntityResolver
+
+
+def resolver():
+    ingredients = [
+        {
+            "APPN_RELS_DVS": "Y",
+            "RAW_IRDNT_NM": "에보디아민",
+            "RAW_IRDNT_ENG_NM": "Evodiamine",
+            "RAW_IRDNT_ETC_NM": "Evodiamine compound",
+            "APPN_DT": "2026-02-05",
+            "RELS_DT": None,
+        },
+        {
+            "APPN_RELS_DVS": "N",
+            "RAW_IRDNT_NM": "실버",
+            "RAW_IRDNT_ENG_NM": "Silver",
+            "RAW_IRDNT_ETC_NM": None,
+            "APPN_DT": "2020-01-01",
+            "RELS_DT": "2021-01-01",
+        },
+    ]
+    products = [
+        {
+            "SELF_IMPORT_SEQ": "20269931",
+            "PRDT_NM": "BLACKMARKET CUTS Pre Workout",
+            "INGR_NM_LST": "Evodiamine, Unmatched Compound",
+            "BARCD_CTN": "840191606595",
+            "STT_YMD": "20261112",
+            "LAST_UPDT_DTM": "20261112",
+        }
+    ]
+    id_map = {
+        "에보디아민": {
+            "canonical_id": "ING-000001",
+            "other_names_raw": "Evodiamine alias",
+            "review_status": "PENDING",
+        },
+        "실버": {
+            "canonical_id": "ING-000002",
+            "other_names_raw": "",
+            "review_status": "APPROVED",
+        },
+    }
+    return EntityResolver(ingredients, products, id_map)
+
+
+def test_exact_ingredient_match_uses_canonical_id_but_pending_id_is_unconfirmed():
+    result = resolver().resolve("에보디아민")
+
+    assert result[0]["id"] == "ING-000001"
+    assert result[0]["tier"] == 1
+    assert result[0]["review_status"] == "PENDING"
+    assert result[0]["confirmed"] is False
+
+
+def test_question_particle_after_ingredient_name_is_recognized():
+    result = resolver().resolve("에보디아민만으로도 차단되나요?")
+
+    assert [item["id"] for item in result] == ["ING-000001"]
+    assert result[0]["tier"] == 3
+
+
+def test_ingredient_prefix_inside_a_different_name_is_not_a_match():
+    exact = resolver().resolve("에보디아민")
+    result = resolver().resolve("에보디아민산이 든 제품은요?")
+
+    assert exact[0]["id"] == "ING-000001"
+    assert result == []
+
+
+def test_unreviewed_product_ingredient_link_is_exposed_only_as_candidate():
+    match = resolver().resolve("BLACKMARKET CUTS Pre Workout")[0]
+
+    assert match["id"] == "MFDS-PRD-20269931"
+    assert match["linked"] == ["ING-000001"]
+    assert match["unlinked"] == ["Unmatched Compound"]
+    assert match["links_reviewed"] is False
+
+
+def test_barcode_resolves_product_id():
+    result = resolver().resolve("840191606595")
+
+    assert result[0]["id"] == "MFDS-PRD-20269931"
+    assert result[0]["tier"] == 1
+
+
+def test_invisible_format_character_is_not_silently_removed():
+    exact = resolver().resolve("Evodiamine")
+    hidden = resolver().resolve("Evo\u200bdiamine")
+    underscored = resolver().resolve("Evodiamine_sulfate")
+
+    assert exact[0]["id"] == "ING-000001"
+    assert hidden == []
+    assert underscored == []
+
+
+def test_approved_released_ingredient_stays_a_candidate_not_a_block_decision():
+    result = resolver().resolve("Silver")
+
+    assert result[0]["id"] == "ING-000002"
+    assert result[0]["active"] is False
+    assert result[0]["confirmed"] is True
