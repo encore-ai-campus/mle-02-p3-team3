@@ -4,6 +4,7 @@ from pathlib import Path
 from integration.supervisor import build_graph, initial_state
 from members.reasoning.agent import reasoning_node
 from members.verify.agent import gate1_node, gate2_node, load_state
+from shared.answer import compose_answer
 from shared.contracts.schemas import Draft
 
 FIXTURE = Path(__file__).resolve().parents[3] / "shared/data/fixtures/state_after_search.json"
@@ -17,7 +18,7 @@ def test_fixture_produces_claims_and_passes_real_gate2():
 
     assert set(result) == {"draft"}
     assert draft.claims
-    assert draft.answer == "\n".join(f"{claim.text} [{claim.claim_id}]" for claim in draft.claims)
+    assert draft.answer == compose_answer(draft.claims)
     assert all(set(claim.evidence_ids) <= state["retrieval"].evidence_ids() for claim in draft.claims)
     state.update(result)
     assert gate2_node(state)["verdict"].status == "BLOCKED"

@@ -4,6 +4,7 @@ from datetime import date
 
 from members.reasoning.tools.assemble_path import AssembledPath
 from members.verify.tools.timeline import ingredient_statuses, is_active
+from shared.answer import compose_answer
 from shared.contracts.schemas import Claim, Draft, Evidence, RetrievalResult
 
 
@@ -53,5 +54,5 @@ def generate_answer(retrieval: RetrievalResult, paths: list[AssembledPath], as_o
             evidence_ids=[edge.ingredient_id, edge.rule_id],
         ))
 
-    answer = "\n".join(f"{claim.text} [{claim.claim_id}]" for claim in claims)
+    answer = compose_answer(claims)
     return Draft(answer=answer, claims=claims, evidence_path=list(evidence.values()), as_of_used=as_of)
