@@ -106,7 +106,7 @@ ING-000088,block_ingredient_2026-12-13,,NO_ID_FIELD,디클로페낙,Diclofenac,�
 ING-000089,block_ingredient_2026-12-13,,NO_ID_FIELD,디펜하이드라민,Diphenhydramine,디펜하이드라민,,Y,2026-12-13,PENDING
 ING-000090,block_ingredient_2026-12-13,,NO_ID_FIELD,디플로라손 디아세테이트,Diflorasone diacetate,디플로라손 디아세테이트,,Y,2026-12-13,PENDING
 ING-000091,block_ingredient_2026-12-13,,NO_ID_FIELD,디하이드로에피안드로스테론,Dehydroepiandrosterone,디하이드로에피안드로스테론,"DHEA, Epiandrosterone, 3b-Hydroxy-androst-5-ene-17-one, 3b-hydroxy-androst-4-ene-17-one, 3b-hydroxy-androst-1-ene-17-one, 4-androstene-3beta-ol, 17-one, 3Beta-hydroxy-5alpha-androstan-17-one, 7-keto-DHEA",Y,2026-12-13,PENDING
-ING-000092,block_ingredient_2026-12-13,,NO_ID_FIELD,라즈베리 케톤,Raspberry Ketone,라즈베리 케톤,,N,2026-12-13,PENDING
+ING-000092,block_ingredient_2026-12-13,,NO_ID_FIELD,라즈베리 케톤,Raspberry Ketone,라즈베리 케톤,,N,2026-12-13,APPROVED
 ING-000093,block_ingredient_2026-12-13,,NO_ID_FIELD,레드 루트,Red root bark,레드 루트,Ceanothus americanus,Y,2026-12-13,PENDING
 ING-000094,block_ingredient_2026-12-13,,NO_ID_FIELD,레보치록신,Levothyroxine,레보치록신,T4,Y,2026-12-13,PENDING
 ING-000095,block_ingredient_2026-12-13,,NO_ID_FIELD,로바스타틴,Lovastatin,로바스타틴,,Y,2026-12-13,PENDING
@@ -186,8 +186,8 @@ ING-000159,block_ingredient_2026-12-13,,NO_ID_FIELD,사일로신,Psilocyn,사일
 ING-000160,block_ingredient_2026-12-13,,NO_ID_FIELD,살모사,Mamushi,살모사,まむし,Y,2026-12-13,PENDING
 ING-000161,block_ingredient_2026-12-13,,NO_ID_FIELD,삼씨 * 식품의 기준 및 규격에 적합한 제품은 제외,Hemp,삼씨 * 식품의 기준 및 규격에 적합한 제품은 제외,,Y,2026-12-13,PENDING
 ING-000162,block_ingredient_2026-12-13,,NO_ID_FIELD,서양칠엽수,Horse Chestnut,서양칠엽수,,Y,2026-12-13,PENDING
-ING-000163,block_ingredient_2026-12-13,,NO_ID_FIELD,석류씨,Pomegranate Seed,석류씨,,N,2026-12-13,PENDING
-ING-000164,block_ingredient_2026-12-13,,NO_ID_FIELD,석류피,Pomegranate bark,석류피,,Y,2026-12-13,PENDING
+ING-000163,block_ingredient_2026-12-13,,NO_ID_FIELD,석류씨,Pomegranate Seed,석류씨,,N,2026-12-13,APPROVED
+ING-000164,block_ingredient_2026-12-13,,NO_ID_FIELD,석류피,Pomegranate bark,석류피,,Y,2026-12-13,APPROVED
 ING-000165,block_ingredient_2026-12-13,,NO_ID_FIELD,석송,Club moss,석송,"石松, Chinese Clubmoss",Y,2026-12-13,PENDING
 ING-000166,block_ingredient_2026-12-13,,NO_ID_FIELD,설포아일데나필,Sulfoaildenafil,설포아일데나필,,Y,2026-12-13,PENDING
 ING-000167,block_ingredient_2026-12-13,,NO_ID_FIELD,센노사이드,Sennoside,센노사이드,"센나, Senna, Senna alexandrina, Cassia acutifolia, Candle bush",Y,2026-12-13,PENDING
@@ -224,7 +224,7 @@ ING-000196,block_ingredient_2026-12-13,,NO_ID_FIELD,암시노나이드,Amcinonid
 ING-000197,block_ingredient_2026-12-13,,NO_ID_FIELD,암페타민,Amphetamine,암페타민,"베타-메틸페네틸아민·하이드로클로라이드(β-methylphenethylamine·Hydrochloride, β-MPEA·HCl), 베타-메틸페네틸아민(β-methylphenethylamine, β-MPEA)",Y,2026-12-13,PENDING
 ING-000198,block_ingredient_2026-12-13,,NO_ID_FIELD,"양귀비(「마약류 관리에 관한 법률」제2조제2호 가, 나, 라, 마, 바목에 해당되는 것)",Papaveris semen,"양귀비(「마약류 관리에 관한 법률」제2조제2호 가, 나, 라, 마, 바목에 해당되는 것)","Papaver somniferum L., Papaver setigerum DC., Papaver bracteatum",Y,2026-12-13,PENDING
 ING-000199,block_ingredient_2026-12-13,,NO_ID_FIELD,에보니,Ebony,에보니,"흑단, 검은나무",Y,2026-12-13,PENDING
-ING-000200,block_ingredient_2026-12-13,,NO_ID_FIELD,에보디아민,Evodiamine,에보디아민,,Y,2026-12-13,PENDING
+ING-000200,block_ingredient_2026-12-13,,NO_ID_FIELD,에보디아민,Evodiamine,에보디아민,,Y,2026-12-13,APPROVED
 ING-000201,block_ingredient_2026-12-13,,NO_ID_FIELD,에키네시아속,Echinacea spp.,에키네시아속,,Y,2026-12-13,PENDING
 ING-000202,block_ingredient_2026-12-13,,NO_ID_FIELD,에페드린,Ephedrine,에페드린,,Y,2026-12-13,PENDING
 ING-000203,block_ingredient_2026-12-13,,NO_ID_FIELD,엔아세틸시스테인,N-acetyl-cysteine,엔아세틸시스테인,"N-acetyl-L-cysteine, NAC",Y,2026-12-13,PENDING
