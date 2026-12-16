@@ -20,15 +20,25 @@ _MENTION_ENDING = r"(?:만으로도|으로|에서|은|는|이|가|을|를|의|�
 _NEGATED_MENTION = re.compile(
     r"""^[\s"'“”‘’()]*"""
     r"(?:전혀\s*)?(?:없|아니|아닌|제외|무첨가|미함유|불포함|"
-    r"(?:들어\s*있|(?:포함|함유)[하되]|들)지\s*않)"
+    r"안\s*(?:들어|(?:포함|함유)[하되])|"
+    r"(?:들어가|들어\s*있|(?:포함|함유)[하되]|들)지\s*않)"
+)
+_POSITIVE_MENTION_TAIL = re.compile(
+    r"""^[\s"'“”‘’\)\]]*"""
+    r"(?:[.!?]*\s*$|"
+    r"(?:(?:든|들어간|들어\s*있는|포함한|함유한|함유된|함유)\s+)?"
+    r"(?:제품|캡슐)(?:은|는|이|가|을|를|은요|이요)?(?=[\s.!?]|$)|"
+    r"(?:있나요|차단되나요|반입되나요)(?=[\s.!?]|$)|"
+    r"(?:\d{4}년\s+\d{1,2}월\s+\d{1,2}일\s+기준\s+)?반입차단\s+대상)"
 )
 
 
-def _positive_ingredient_mentions(question: str, resolver: EntityResolver) -> set[str]:
-    """Find locally bounded names before promoting embedded resolver candidates."""
+def _ingredient_mentions(question: str, resolver: EntityResolver) -> tuple[set[str], set[str]]:
+    """Return positive identities and candidates covered by longer registered names."""
     query = unicodedata.normalize("NFKC", question).casefold()
     compact_query = normalize_name(query)
-    matches: set[str] = set()
+    observed: dict[tuple[int, int], set[str]] = {}
+    positive: set[tuple[int, int]] = set()
     negated: set[str] = set()
     for index in (resolver.ingredient_names, resolver.ingredient_aliases):
         for name, ids in index.items():
@@ -40,21 +50,32 @@ def _positive_ingredient_mentions(question: str, resolver: EntityResolver) -> se
                 rf"(?=$|{_MENTION_BOUNDARY})"
             )
             for mention in re.finditer(pattern, query):
+                span = mention.span()
+                observed.setdefault(span, set()).update(ids)
                 before = query[:mention.start()]
                 after = query[mention.end():]
-                # Adjacent Latin words can be parts of an unlisted compound.
+                # A preceding Latin word can be part of an unlisted compound.
                 if re.match(r"[a-z]", name) and re.search(
                     rf"[a-z][a-z0-9]*{_NAME_SEPARATORS}$", before
                 ):
                     continue
-                if re.search(r"[a-z]$", name) and re.match(r"\s+[a-z]", after):
-                    continue
                 if _NEGATED_MENTION.match(after):
                     negated.update(ids)
-                else:
-                    matches.update(ids)
-    return matches - negated
+                elif _POSITIVE_MENTION_TAIL.match(after):
+                    positive.add(span)
 
+    matches: set[str] = set()
+    covered: set[str] = set()
+    remaining: set[str] = set()
+    for span, ids in observed.items():
+        start, end = span
+        if any(left <= start and end <= right and (left, right) != span for left, right in positive):
+            covered.update(ids)
+        else:
+            remaining.update(ids)
+            if span in positive:
+                matches.update(ids)
+    return matches - negated, covered - remaining
 
 
 def _as_date(value: Any) -> date | None:
@@ -127,9 +148,12 @@ def search_node(state) -> dict[str, RetrievalResult]:
         raise ValueError("Search Node requires a non-empty question")
 
     resolver = _resolver()
-    candidates = resolve_entity(question, resolver)
+    positive_ids, covered_ids = _ingredient_mentions(question, resolver)
+    candidates = [
+        item for item in resolve_entity(question, resolver)
+        if item["kind"] != "성분" or item["id"] not in covered_ids
+    ]
     ingredient_ids = {item["id"] for item in candidates if item["kind"] == "성분"}
-    positive_ids = _positive_ingredient_mentions(question, resolver)
     for entity_id in sorted(positive_ids - ingredient_ids):
         candidates.append({"kind": "성분", "id": entity_id, "tier": 3})
     unique_ingredient = len(ingredient_ids | positive_ids) == 1

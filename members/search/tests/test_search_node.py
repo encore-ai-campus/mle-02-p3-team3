@@ -27,6 +27,12 @@ def synthetic_resolver(monkeypatch):
             "RELS_DT": "2024-04-15",
         },
         {"RAW_IRDNT_NM": "미검수성분", "RAW_IRDNT_ETC_NM": "공유별칭"},
+        {
+            "RAW_IRDNT_NM": "에보디아민 초산염",
+            "RAW_IRDNT_ENG_NM": "Evodiamine 19-acetate",
+            "APPN_RELS_DVS": "Y",
+            "APPN_DT": "2026-02-05",
+        },
     ]
     id_map = {
         "에보디아민": {
@@ -36,6 +42,7 @@ def synthetic_resolver(monkeypatch):
         },
         "라즈베리케톤": {"canonical_id": "ING-000002", "review_status": "APPROVED"},
         "미검수성분": {"canonical_id": "ING-000003", "review_status": "PENDING"},
+        "에보디아민초산염": {"canonical_id": "ING-000004", "review_status": "APPROVED"},
     }
     products = [
         {
@@ -52,7 +59,11 @@ def synthetic_resolver(monkeypatch):
     [
         ("에보디아민", "ING-000001", 1),
         ("Evo Test", "ING-000001", 2),
+        ("Evodiamine 19-acetate", "ING-000004", 1),
+        ("에보디아민 초산염이 든 제품은요?", "ING-000004", 3),
+        ("Evodiamine 19-acetate 함유 캡슐 반입되나요?", "ING-000004", 3),
         ("에보디아민이 든 제품을 직구해도 되나요?", "ING-000001", 3),
+        ("에보디아민이 들어간 제품은요?", "ING-000001", 3),
         ("Evodiamine 함유 캡슐 반입되나요?", "ING-000001", 3),
         ("에보디아민만으로도 차단되나요?", "ING-000001", 3),
         ("에보디아민인 제품 반입되나요?", "ING-000001", 3),
@@ -90,6 +101,13 @@ def test_approved_mention_without_path_retries_then_holds_r2(question, entity_id
         "에보디아민은 포함되지 않았다",
         "에보디아민이 함유되지 않은 제품은요?",
         "Evodiamine sulfate 제품은요?",
+        "에보디아민이 아닌 다른 성분은요?",
+        "에보디아민이 안 들어간 제품은요?",
+        "에보디아민이 들어가지 않은 제품은요?",
+        "에보디아민 염산염이 든 제품은요?",
+        "Evodiamine 21-acetate 제품은요?",
+        "에보디아민 초산염이 든 제품은요? 에보디아민",
+        "에보디아민 초산염이 든 제품은요? 에보디아민이 안 들어간 제품은요?",
     ],
 )
 def test_unconfirmed_mention_stays_unmatched_and_holds_r1(question):
