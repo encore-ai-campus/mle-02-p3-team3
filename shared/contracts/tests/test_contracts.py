@@ -68,7 +68,33 @@ def test_source_updated_at_and_warnings_are_optional_additions():
 
 def test_effective_to_and_notice_doc_id_are_optional_additions():
     evidence = Evidence(evidence_id="LAW-1", source="law_article", text="조문")
-    edge = PathEdge(ingredient_id="MFDS-BLK-1", rule_id="44조의3①-2", relation="BLOCKED_BY")
+    edge = PathEdge(ingredient_id="ING-TEST-001", rule_id="44조의3①-2", relation="BLOCKED_BY")
 
     assert evidence.effective_to is None
     assert edge.notice_doc_id is None
+
+
+def test_normal_ingredient_fixtures_use_test_id_namespace():
+    filenames = [
+        FIXTURES / "state_after_search.json",
+        FIXTURES / "state_after_reasoning.json",
+        FIXTURES / "state_after_verify.json",
+        Path(__file__).resolve().parents[2] / ".." / "members" / "verify" / "tests" / "fixtures" / "state_hold_r4.json",
+    ]
+
+    for path in filenames:
+        fixture = json.loads(path.resolve().read_text(encoding="utf-8"))
+        retrieval = fixture["retrieval"]
+        ingredient_ids = {
+            node["evidence_id"]
+            for node in [*retrieval.get("nodes", []), *retrieval.get("chunks", [])]
+            if node.get("source") == "block_ingredient"
+        }
+        ingredient_ids.update(
+            edge["ingredient_id"]
+            for item in retrieval.get("paths", [])
+            if (edge := item.get("edge")) is not None
+        )
+
+        assert ingredient_ids
+        assert all(ingredient_id.startswith("ING-TEST-") for ingredient_id in ingredient_ids)

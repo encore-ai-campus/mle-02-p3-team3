@@ -4,7 +4,7 @@
   "retrieval": {
     "entities": [
       "MFDS-PRD-S001",
-      "MFDS-BLK-S001"
+      "ING-TEST-001"
     ],
     "match_tier": 1,
     "unmatched_mentions": [],
@@ -33,10 +33,10 @@
         "effective_date": "2024-02-01"
       },
       {
-        "evidence_id": "MFDS-BLK-S001",
+        "evidence_id": "ING-TEST-001",
         "source": "block_ingredient",
         "text": "샘플성분A, 상태: 차단, 지정일 2023-07-03",
-        "node_id": "MFDS-BLK-S001",
+        "node_id": "ING-TEST-001",
         "effective_date": "2023-07-03"
       },
       {
@@ -57,13 +57,13 @@
       {
         "node_ids": [
           "MFDS-PRD-S001",
-          "MFDS-BLK-S001",
+          "ING-TEST-001",
           "44조의3①-2",
           "LAW-S01-0002-00-20240101",
           "DOC-MOLEG-s0c3d4-001"
         ],
         "edge": {
-          "ingredient_id": "MFDS-BLK-S001",
+          "ingredient_id": "ING-TEST-001",
           "rule_id": "44조의3①-2",
           "relation": "BLOCKED_BY",
           "valid_from": "2023-07-03",
@@ -85,7 +85,7 @@
         "kind": "status",
         "evidence_ids": [
           "MFDS-PRD-S001",
-          "MFDS-BLK-S001"
+          "ING-TEST-001"
         ]
       },
       {
@@ -93,7 +93,7 @@
         "text": "샘플성분A는 2023-07-03에 반입차단 성분으로 지정됐다",
         "kind": "date",
         "evidence_ids": [
-          "MFDS-BLK-S001",
+          "ING-TEST-001",
           "DOC-MFDS-s0a1b2-001"
         ]
       },
@@ -124,10 +124,10 @@
         "node_id": "MFDS-PRD-S001"
       },
       {
-        "evidence_id": "MFDS-BLK-S001",
+        "evidence_id": "ING-TEST-001",
         "source": "block_ingredient",
         "text": "샘플성분A",
-        "node_id": "MFDS-BLK-S001"
+        "node_id": "ING-TEST-001"
       },
       {
         "evidence_id": "44조의3①-2",

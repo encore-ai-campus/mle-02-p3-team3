@@ -38,6 +38,7 @@ flowchart LR
 3. **제품은 등록 행 단위**다. 성분이 바뀌어 재등록된 제품은 행마다 따로 둔다. 서로 다른 행을 같은 제품으로 묶는 것은 제조사·제품명을 검수해 확인한 경우만.
 4. **검수되지 않은 후보 연결은 확정하지 않는다.** `CONTAINS.reviewed=false`는 Gate 1에서 미확인(R1)으로 취급한다.
    - **전달 방법**: State 계약에는 `reviewed` 칸이 없다. 검색 에이전트는 `reviewed=false`인 연결의 성분을 `RetrievalResult.entities`와 `paths`에 **넣지 않고** 그 표기를 `unmatched_mentions`에 넣는다. 검증은 `entities`가 비었거나 `unmatched_mentions`가 있으면 R1로 보류하며, `entities`에 있는 성분은 확인된 연결로 보고 답변한다.
+   - `ingredient_id_map.csv`에서 검수 상태가 `PENDING`인 매핑은 production Ingredient 노드와 확정 경로에 적재하지 않는다. 성분 매핑이 검수된 뒤에도 제품-성분 연결 검수가 별도로 끝나지 않았다면 해당 `CONTAINS`는 `reviewed=false`로만 보존한다.
 5. 지정 상태(차단/해제)는 Ingredient에 저장하지 않는다. 이력으로 계산한다.
 6. 모든 근거는 아래 ID로 인용하고, 검색되지 않은 ID는 인용할 수 없다(R5).
 
@@ -57,7 +58,10 @@ flowchart LR
 ### Ingredient
 | 속성 | 뜻 | 출처 |
 |---|---|---|
-| `canonical_id` | `MFDS-BLK-{성분 일련번호}` (유일) | 15132686 |
+| `canonical_id` | `ING-{6자리 순번}` 형식의 내부 고정 ID (유일, 재번호화·재사용 금지) | `ingredient_id_map.csv` |
+| `source_system` | ID 대조에 사용한 원천 스냅샷 | `ingredient_id_map.csv` |
+| `source_id` | 원천이 발급한 ID. 확인한 원천에 ID 필드가 없으면 비움 | 원천 |
+| `source_id_status` | `HAS_ID` / `NO_ID_FIELD` / `NOT_CHECKED`; 검수 상태와 별도 | 원천 스냅샷 확인 |
 | `name_ko`, `name_en` | 한글명, 영문명 | 15132686 |
 | `category` | 분류코드 | 15132686 |
 | `condition_text` | 조건부 성분의 예외 문구. 없으면 null (R3 판정 근거) | 15132686 |
@@ -116,7 +120,7 @@ flowchart LR
 
 | 대상 | ID 형식 | `Evidence.source` |
 |---|---|---|
-| 반입차단 성분 | `MFDS-BLK-{성분 일련번호}` | `block_ingredient` |
+| 반입차단 성분 | `ING-{6자리 순번}` | `block_ingredient` |
 | 차단 제품 | `MFDS-PRD-{SELF_IMPORT_SEQ}` | `block_product` |
 | 조문 버전 | `LAW-{법령ID}-{조문번호}-{항·호}-{시행일자}` | `law_article` |
 | 근거 청크 (공고 원문, `BLOCKED_BY.notice_doc_id`가 가리킴) | `DOC-{기관}-{문서 해시}-{청크 번호}` | `notice` (12/14 병합) |
@@ -199,7 +203,7 @@ OPTIONS {indexConfig: {`vector.dimensions`: <DIM>, `vector.similarity_function`:
 ### 미결
 
 1. **Article(Work) 키**: ID 형식에는 시행일이 붙은 버전 ID만 있다. Article을 유일하게 식별할 `work_id`(= 버전 ID에서 시행일을 뺀 값)를 추가할지.
-2. **목록 밖 물질의 ID**: `MFDS-BLK-…`은 차단 성분 전용이다. I1020 원재료 등 목록 밖 물질(`in_block_list=false`)의 ID 형식을 정해야 한다. 적재 담당(오너 1)과 협의.
+2. **목록 밖 물질의 ID**: Ingredient 내부 ID는 `ING-{6자리 순번}`을 사용한다. I1020 등 목록 밖 물질(`in_block_list=false`)을 ID 대조표에 추가할 때의 검수·출처 추적 절차를 적재 담당(오너 1)과 협의.
 3. **벡터 차원**: 임베딩 모델 확정 후 7절의 `<DIM>`을 채운다. 12/15 벡터 저장소 확정 전에 결정.
 4. **R7의 결과 상태**: 지금 구현은 R7이 걸리면 HOLD다. 본안은 "현재 기준만 안내하는 답변"에 가깝다. 상태를 정해야 한다(`members/verify/STATUS.md` 참고). 골든셋 기대값과 함께 확정.
 5. **원천 갱신일 저장 위치**: 180일 자료 기준일 경고는 `Evidence.source_updated_at`(원천 자료의 최종 갱신일, 예: I2715의 `LAST_UPDT_DTM`)을 쓴다. 그래프에는 `observed_at`(우리가 받은 날)만 있어서 `Product`(필요하면 `Ingredient`)에 `source_updated_at` 속성을 추가할지 정해야 한다. 속성 추가라 호환된다.
