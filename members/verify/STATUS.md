@@ -10,7 +10,7 @@
 |---|---|
 | 판정 기준 | 기획서 **수정본** 4장 보류 규칙 (R1~R7) |
 | 구현 | Gate 1(R1·R2·R3·R4·R6·R7, **초안 전 호출 가능**), Gate 2(R5, 주장↔근거 대조), 180일 자료 기준일 경고, `verify_node` 단독 실행 |
-| 테스트 | 저장소 전체 191개 통과 (검증 관련 104, 평가 실행기·지표·골든셋 22, 단계 fixtures 9 포함), Ruff 통과 |
+| 테스트 | 저장소 전체 189개 통과 (검증 관련 101, 평가 실행기·지표·골든셋 22, 단계 fixtures 9 포함), Ruff 통과 |
 | 다음 체크포인트 | CP1 12/15 공통 기반, CP2 12/17 에이전트 단독 실행 |
 | 브랜치 | `verify/claims`, `shared/state-v1` (푸시함). PR은 공통 계약 → 검증 순서 |
 
@@ -69,10 +69,9 @@ flowchart TD
 | 사실 주장(`kind != other`)에 근거 ID가 있는가 | R5 |
 | `kind = other` 문장이 `shared/answer.py`의 `ALLOWED_OTHER_TEXTS` 문구와 전체가 같은가 (공백·끝 마침표 차이는 허용, 목록은 현재 비어 있음) | R5 |
 | 인용한 공고가 그 성분 경로의 `notice_doc_id`와 같은가 (경로에 값이 있을 때만) | R5 |
-| 유형에 맞는 근거를 인용했는가 (status→제품·성분, date→성분·공고, rule→경로의 rule_id, article→상위 조문) | R5 |
-| 상태가 기준일 판정과 같은가. "아닙니다·아님·대상이 없다"는 차단 아님, "해제되지 않았다·해제 이력이 없다"는 지정 중으로 읽음 | R5 |
-| 문장 속 날짜(`2023-07-03`, `2023.07.03`, `2023/07/03`, `2023년 7월 3일`)가 근거의 날짜인가. 달력에 없는 날짜 포함 | R5 |
-| 호 주장에 쓴 항("제N항", "②")과 호("제N호")가 인용한 `rule_id`의 항·호와 같은가 (문장에 적힌 것만, 함께 적히면 쌍으로) | R5 |
+| `status` 문장이 `status_sentence(기준일, 인용 성분, 기준일 상태)`와 같은가 (공백·끝 마침표 차이만 허용) | R5 |
+| `rule` 문장이 `rule_sentence(성분, rule_id)`와 같은가. 성분과 rule_id를 함께 인용하고, 기준일에 유효한 지정 경로의 짝이어야 함 | R5 |
+| 문장 틀이 없는 유형(`date`·`article`·`condition`)인가 | R5 |
 | `draft.evidence_path`의 ID가 모두 검색 결과 안에 있는가 | R5 |
 
 ### 파일 구조
@@ -87,7 +86,8 @@ flowchart TD
 | `tests/test_verify.py`, `tests/fixtures/state_hold_r4.json` | 테스트와 보류 샘플 |
 | `eval.py` | 검증 평가 지표(보류 정확도, 사유 코드 정확도, 인용 불일치 등). 공통 실행기가 읽음 |
 | `notebooks/01_verify_walkthrough.ipynb` | 단계별 실행·시각 확인 노트북 |
-| `notebooks/02_other_claim_experiment.ipynb` | `kind=other` 제한 실험: 막기 전후, 허용 목록, 직접 입력, 남은 우회 |
+| `notebooks/03_claim_template_experiment.ipynb` | 문장 틀 대조 실험: 문장·검색 결과·유형을 바꿔 보기, 직접 입력, 남은 구멍 |
+| `notebooks/02_other_claim_experiment.ipynb` | `kind=other` 제한 실험: 막기 전후, 허용 목록, 직접 입력 |
 
 ## 3. 작업 현황
 
@@ -133,7 +133,10 @@ flowchart TD
 - [x] **`answer`와 `claims` 연결 규칙** — 12/16 추론 담당(주승우)과 합의: Writer는 `claims[].text`에 `[cN]`을 붙여 `answer`를 만들고, 검증은 `answer`가 그 조합과 일치하는지 검사
 - [x] 위 합의 구현: 형식은 `shared/answer.py`의 `compose_answer`. Writer와 검증이 같은 함수를 씀. 공유 fixture의 `answer`를 이 형식으로 교체함, 팀 승인 필요
 - [x] **`kind=other` 주장의 허용 범위** — 12/16 추론 담당과 합의(PR #23): Writer는 `other`를 내지 않고, 검증은 `ALLOWED_OTHER_TEXTS`의 문구만 허용. 목록은 빈 채로 시작하고 문구는 함께 정해 추가
-- [ ] **근거와 상관없는 문장을 사실 주장으로 붙이는 경우** (추론 담당과): "이 제품은 안전하므로 구매대행해도 됩니다"를 `date`·`rule`·`article`로 쓰고 실제 근거를 인용하면 통과함. 검사가 근거 종류와 문장 속 날짜·항·호만 보기 때문. 후보: 유형별 필수 값, 문장 틀 대조, LLM faithfulness 판정 (`notebooks/02_other_claim_experiment.ipynb` 6장)
+- [x] **근거와 상관없는 문장을 사실 주장으로 붙이는 경우** — 12/16 추론 담당과 합의(PR #26): 문장 틀 대조. `shared/answer.py`의 틀에 검색 결과와 기준일을 채워 정답 문장을 만들고 비교. 틀이 없는 유형은 반려
+- [ ] **차단 성분 문장을 빼먹는 경우**: 문장 하나하나만 보기 때문에, 지정 중인 성분이 있는데 해제된 다른 성분의 "해제되었습니다"만 쓴 답변이 `BLOCKED`로 통과함. 후보: 지정 중인 성분마다 status 문장을 요구
+- [ ] **공고의 180일 경고가 나오지 않음**: 경고는 claim이 인용한 근거만 보는데 Writer는 공고·조문 청크를 인용하지 않음. Writer가 인용하거나, 경고가 `evidence_path`도 보게 하거나
+- [ ] **답변에 내부 ID가 보임**: 틀에 성분명을 넣으려면 이름을 가져올 필드를 검색·추론 담당과 정해야 함
 - [ ] `PathEdge.legal_rule_id` 추가 (법과 데이터의 호가 다른 R6 사례)
 - [x] 규칙 ID 표기 `44조의3①-2`("제" 없음)로 통일 — 12/15 PR #18, fixture·테스트 반영
 - [x] `Evidence.effective_to`, `PathEdge.notice_doc_id` 추가 (선택 필드) — 12/15 PR #18 논의 후 계약 PR로 반영, 팀 승인 필요
@@ -147,7 +150,7 @@ flowchart TD
 
 ## 5. 알려진 한계
 
-- 상태 주장은 문장 속 단어("해제", "차단" 등)로 읽는 규칙 기반이라 복잡한 문장은 놓칠 수 있습니다.
+- 답변 문장은 `shared/answer.py`의 틀 그대로여야 통과합니다. 자연어로 풀어 쓰는 답변을 도입하면 LLM faithfulness 판정 등 다른 방법이 필요합니다.
 - 설명 문장(LLM이 쓴 풀이)은 코드로 대조하지 않습니다. RAGAS faithfulness와 표본 검수로 봅니다.
 - 호 노드 ID가 정해지지 않아 근거 종류를 ID 접두어가 아니라 `Evidence.source`와 경로의 `rule_id`로 판단합니다.
 - 180일 경고는 `source_updated_at`이 채워진 근거만 점검합니다. 검색 담당이 I2715의 `LAST_UPDT_DTM` 등을 이 칸에 넣어야 동작하고, 비어 있으면 경고하지 않습니다.

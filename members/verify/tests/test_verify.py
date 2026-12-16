@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from members.reasoning.agent import reasoning_node
 from members.verify.agent import (
     DEFAULT_FIXTURE,
     gate1_node,
@@ -72,7 +73,7 @@ def test_supported_draft_passes_and_writes_only_verdict(state):
     assert verdict.status == "BLOCKED"
     assert verdict.hold_reasons == []
     assert verdict.unsupported_claims == []
-    assert [c.claim_id for c in verdict.claim_checks] == ["c1", "c2", "c3", "c4"]
+    assert [c.claim_id for c in verdict.claim_checks] == ["c1", "c2"]
     assert all(c.supported for c in verdict.claim_checks)
     assert verdict.message is None
 
@@ -104,7 +105,7 @@ def _revoked_state_with_claim(text, as_of=None):
 
 def test_correct_answer_for_revoked_ingredient_is_answered_not_held():
     """수정본 10쪽 시점별 정답률: 해제 사실을 맞게 쓴 초안은 R4 보류가 아니라 답변입니다."""
-    state = _revoked_state_with_claim("라즈베리 케톤은 2024-04-15에 해제되어 현재는 반입차단 대상이 아니다")
+    state = _revoked_state_with_claim("2026-12-14 기준 성분 ING-TEST-002은 반입차단 성분 지정이 해제되었습니다.")
 
     verdict = _verdict(state)
 
@@ -116,7 +117,7 @@ def test_correct_answer_for_revoked_ingredient_is_answered_not_held():
 
 def test_correct_answer_before_designation_is_answered():
     """지정 전 날짜의 질문(제도 이전 문항)도 "그때는 차단 대상 아님"을 맞게 쓰면 답변입니다."""
-    state = _revoked_state_with_claim("라즈베리 케톤은 2023-07-03 지정 전이라 반입차단 대상이 아니었다", D("2023-07-02"))
+    state = _revoked_state_with_claim("2023-07-02 기준 성분 ING-TEST-002은 아직 반입차단 성분으로 지정되지 않았습니다.", D("2023-07-02"))
 
     verdict = _verdict(state)
 
@@ -281,7 +282,7 @@ def test_registered_on_designation_day_is_not_r7(state):
 
 def test_gate1_hold_wins_over_bad_claims_but_reports_them(state):
     _with_paths(state, [_edge(state, condition_text="예시 조건")])
-    _with_claim(state, text="샘플성분A는 2023-07-04에 지정됐다")
+    _with_claim(state, text="성분 ING-TEST-001의 지정 근거 규칙은 44조의3①-6입니다.")
 
     verdict = _verdict(state)
 
@@ -293,7 +294,7 @@ def test_gate1_hold_wins_over_bad_claims_but_reports_them(state):
 
 
 def test_citation_outside_retrieval_retries_then_holds_with_r5(state):
-    _with_claim(state, evidence_ids=["ING-TEST-001", "DOC-EX-999"])
+    _with_claim(state, evidence_ids=["ING-TEST-001", "44조의3①-2", "DOC-EX-999"])
 
     first = _verdict(state)
     state["rewrites"] = 1
@@ -317,14 +318,14 @@ def test_evidence_path_outside_retrieval_fails(state):
 
 def test_marker_without_claim_and_claim_without_marker_fail(state):
     draft = state["draft"]
-    state["draft"] = draft.model_copy(update={"answer": draft.answer.replace("[c4]", "[c9]")})
+    state["draft"] = draft.model_copy(update={"answer": draft.answer.replace("[c2]", "[c9]")})
 
     report = check_claims(state["draft"], state["retrieval"], state["as_of"])
     verdict = _verdict(state)
 
     notes = {c.claim_id: c.note for c in report.checks if not c.supported}
-    assert set(notes) == {"c4", "c9"}
-    assert verdict.unsupported_claims == ["c4", "c9"]
+    assert set(notes) == {"c2", "c9"}
+    assert verdict.unsupported_claims == ["c2", "c9"]
     assert verdict.hold_reasons == [ReasonCode.R5]
 
 
@@ -392,25 +393,175 @@ def test_disallowed_other_text_holds_after_one_rewrite(state):
     assert (verdict.status, verdict.hold_reasons) == ("HOLD", [ReasonCode.R5])
 
 
-def test_wrong_date_in_claim_is_unsupported(state):
-    _with_claim(state, text="샘플성분A는 2023-07-04에 반입차단 성분으로 지정됐다")
+# --- Gate 2: 문장 틀 대조 --------------------------------------------------------
+# status·rule 문장은 검색 결과와 기준일로 만든 정답 문장과 같아야 합니다. 틀이 없는 유형은 반려합니다.
+
+
+ING, RULE = "ING-TEST-001", "44조의3①-2"
+DESIGNATED = f"2026-12-14 기준 성분 {ING}은 반입차단 성분으로 지정되어 있습니다."
+RULE_TEXT = f"성분 {ING}의 지정 근거 규칙은 {RULE}입니다."
+
+
+def _check(state, claim_id):
+    report = check_claims(state["draft"], state["retrieval"], state["as_of"])
+    return next(c for c in report.checks if c.claim_id == claim_id)
+
+
+@pytest.mark.parametrize(
+    ("kind", "evidence_ids"),
+    [("status", [ING]), ("rule", [ING, RULE]), ("date", [ING]),
+     ("article", ["LAW-S01-0002-00-20240101"]), ("condition", [ING])],
+)
+def test_unrelated_sentence_is_unsupported_whatever_its_kind(state, kind, evidence_ids):
+    """PR #26에서 남은 우회: 진짜 근거를 인용하고 유형 이름표만 바꿔 붙인 문장입니다."""
+    extra = Claim(claim_id="c3", text="이 제품은 안전하므로 구매대행해도 됩니다", kind=kind, evidence_ids=evidence_ids)
+    claims = [*state["draft"].claims, extra]
+    state["draft"] = state["draft"].model_copy(update={"claims": claims, "answer": compose_answer(claims)})
 
     verdict = _verdict(state)
 
-    assert verdict.unsupported_claims == ["c2"]
-    assert "날짜 불일치: 2023-07-04" in verdict.claim_checks[1].note
+    assert (verdict.status, verdict.hold_reasons) == ("RETRY", [ReasonCode.R5])
+    assert verdict.unsupported_claims == ["c3"]
+
+
+@pytest.mark.parametrize("kind", ["date", "article", "condition"])
+def test_kind_without_template_is_unsupported_even_with_a_true_sentence(state, kind):
+    _with_claim(state, claim_id="c1", kind=kind)
+
+    assert "문장 틀이 없는 유형" in _check(state, "c1").note
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        DESIGNATED.replace("2026-12-14", "2026-12-13"),
+        DESIGNATED.replace(ING, "ING-TEST-999"),
+        DESIGNATED + " 그래도 구매대행해도 됩니다.",
+        "다만 " + DESIGNATED,
+        DESIGNATED.replace("지정되어 있습니다", "지정되어 있지 않습니다"),
+        "샘플성분A는 반입차단 대상이 아닙니다",
+    ],
+    ids=["wrong-date", "wrong-ingredient", "appended", "prepended", "negated", "free-text"],
+)
+def test_status_sentence_must_match_the_template_and_its_values(state, text):
+    _with_claim(state, claim_id="c1", text=text)
+
+    check = _check(state, "c1")
+
+    assert not check.supported
+    assert "문장이 틀과 다름" in check.note
+
+
+@pytest.mark.parametrize(
+    ("phrase", "claimed"),
+    [("반입차단 성분 지정이 해제되었습니다", "REVOKED"), ("아직 반입차단 성분으로 지정되지 않았습니다", "NOT_YET_DESIGNATED")],
+)
+def test_template_sentence_for_another_status_is_named_as_a_status_mismatch(state, phrase, claimed):
+    _with_claim(state, claim_id="c1", text=f"2026-12-14 기준 성분 {ING}은 {phrase}.")
+
+    assert _check(state, "c1").note == f"상태 불일치: 주장 {claimed}, 기준일 판정 DESIGNATED"
+
+
+def test_status_expectation_follows_the_search_result(state):
+    """같은 문장도 검색 결과의 해제일이 달라지면 틀린 문장이 됩니다."""
+    assert _check(state, "c1").supported
+
+    _with_paths(state, [_edge(state, valid_to=D("2025-01-01"))])
+
+    assert "기준일 판정 REVOKED" in _check(state, "c1").note
+
+
+def test_status_claim_must_cite_the_ingredient(state):
+    _with_claim(state, claim_id="c1", evidence_ids=["MFDS-PRD-S001"])
+
+    assert "성분 근거가 없음" in _check(state, "c1").note
+
+
+@pytest.mark.parametrize("text", [DESIGNATED.rstrip("."), f"  {DESIGNATED.replace(' ', '  ')}  "])
+def test_period_and_spacing_do_not_matter(state, text):
+    _with_claim(state, claim_id="c1", text=text)
+
+    assert _verdict(state).status == "BLOCKED"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        RULE_TEXT.replace("①-2", "①-6"),
+        RULE_TEXT.replace("①-2", "②-2"),
+        RULE_TEXT.replace(RULE, "제44조의3 제2항 제2호"),
+        RULE_TEXT.replace(ING, "ING-TEST-999"),
+        RULE_TEXT + " 따라서 소량은 반입할 수 있습니다.",
+    ],
+    ids=["wrong-item", "wrong-paragraph", "other-notation", "wrong-ingredient", "appended"],
+)
+def test_rule_sentence_must_match_the_template_and_its_values(state, text):
+    _with_claim(state, text=text)
+
+    check = _check(state, "c2")
+
+    assert not check.supported
+    assert check.note == f"문장이 틀과 다름: 기대 '{RULE_TEXT}'"
+
+
+@pytest.mark.parametrize("evidence_ids", [[ING], [RULE], ["DOC-MFDS-s0a1b2-001"]])
+def test_rule_claim_must_cite_both_the_ingredient_and_its_rule(state, evidence_ids):
+    _with_claim(state, evidence_ids=evidence_ids)
+
+    assert "rule_id 근거가 없음" in _check(state, "c2").note
+
+
+def test_rule_of_an_ended_designation_cannot_be_given_as_the_basis(state):
+    _with_paths(state, [_edge(state, valid_to=D("2025-01-01"))])
+
+    assert "기준일에 유효한 지정 경로" in _check(state, "c2").note
+
+
+def test_rule_sentence_cannot_borrow_another_ingredients_rule(state):
+    """두 성분의 ID와 규칙을 모두 인용해도, 문장 안의 짝이 경로의 짝과 같아야 합니다."""
+    other = {"ingredient_id": "ING-TEST-003", "rule_id": "44조의3①-7"}
+    retrieval = state["retrieval"]
+    nodes = [*retrieval.nodes]
+    for node_id, source in [(other["ingredient_id"], "block_ingredient"), (other["rule_id"], "law_article")]:
+        nodes.append(retrieval.nodes[0].model_copy(update={"evidence_id": node_id, "node_id": node_id, "source": source}))
+    state["retrieval"] = retrieval.model_copy(update={"nodes": nodes, "paths": [retrieval.paths[0], _edge(state, **other)]})
+    cited = [ING, RULE, *other.values()]
+
+    _with_claim(state, text=f"성분 {ING}의 지정 근거 규칙은 44조의3①-7입니다.", evidence_ids=cited)
+    assert not _check(state, "c2").supported
+
+    _with_claim(state, text=RULE_TEXT, evidence_ids=cited)
+    assert _check(state, "c2").supported
+
+
+@pytest.mark.parametrize(
+    ("changes", "kinds"),
+    [({}, ["status", "rule"]),
+     ({"valid_to": D("2025-01-01")}, ["status"]),
+     ({"valid_from": D("2027-01-01")}, ["status"])],
+    ids=["designated", "revoked", "not-yet"],
+)
+def test_every_sentence_the_writer_produces_is_supported(state, changes, kinds):
+    """Writer와 shared/answer.py의 틀이 어긋나면 여기서 먼저 깨집니다."""
+    _with_paths(state, [_edge(state, product_registered_at=None, **changes)])
+    state.update(reasoning_node(state))
+
+    report = check_claims(state["draft"], state["retrieval"], state["as_of"])
+
+    assert [c.kind for c in state["draft"].claims] == kinds
+    assert report.passed, report.checks
 
 
 def test_notice_of_another_ingredient_is_unsupported_when_path_knows_its_notice(state):
     """경로가 공고 ID를 알려 주면 다른 공고를 인용한 주장은 R5 대상입니다."""
     other = state["retrieval"].chunks[0].model_copy(update={"evidence_id": "DOC-MFDS-other-001"})
     state["retrieval"] = state["retrieval"].model_copy(update={"chunks": [*state["retrieval"].chunks, other]})
-    _with_claim(state, claim_id="c3", evidence_ids=["44조의3①-2", "DOC-MFDS-other-001"])
+    _with_claim(state, evidence_ids=[ING, RULE, "DOC-MFDS-other-001"])
 
     verdict = _verdict(state)
 
-    assert verdict.unsupported_claims == ["c3"]
-    assert "지정 공고가 아님" in verdict.claim_checks[2].note
+    assert verdict.unsupported_claims == ["c2"]
+    assert "지정 공고가 아님" in verdict.claim_checks[1].note
 
 
 def test_notice_is_not_checked_when_path_has_no_notice_doc_id(state):
@@ -421,28 +572,9 @@ def test_notice_is_not_checked_when_path_has_no_notice_doc_id(state):
     state["retrieval"] = state["retrieval"].model_copy(
         update={"paths": [path.model_copy(update={"edge": edge})], "chunks": [*state["retrieval"].chunks, other]}
     )
-    _with_claim(state, claim_id="c3", evidence_ids=["44조의3①-2", "DOC-MFDS-other-001"])
+    _with_claim(state, evidence_ids=[ING, RULE, "DOC-MFDS-other-001"])
 
     assert _verdict(state).status == "BLOCKED"
-
-
-def test_rule_claim_must_cite_a_rule_node(state):
-    """호 주장이 공고 청크만 인용하면 근거 종류가 맞지 않습니다."""
-    _with_claim(state, claim_id="c3", evidence_ids=["DOC-MFDS-s0a1b2-001"])
-
-    verdict = _verdict(state)
-
-    assert verdict.unsupported_claims == ["c3"]
-    assert "rule_id" in verdict.claim_checks[2].note
-
-
-def test_status_claim_must_match_status_at_as_of(state):
-    _with_claim(state, claim_id="c1", text="샘플제품A는 반입차단 대상이 아니다")
-
-    verdict = _verdict(state)
-
-    assert verdict.unsupported_claims == ["c1"]
-    assert "상태 불일치" in verdict.claim_checks[0].note
 
 
 def test_draft_without_claims_is_not_passed(state):
@@ -457,118 +589,6 @@ def test_gate2_without_draft_is_not_passed(state):
     state["draft"] = None
 
     assert gate2_node(state)["verdict"].hold_reasons == [ReasonCode.R5]
-
-
-@pytest.mark.parametrize(
-    "text",
-    ["반입차단 대상이 아닙니다", "반입차단 대상 아님", "반입차단 대상이 아닌 제품이다", "차단 대상이 없다", "지정된 적이 없다"],
-)
-def test_negated_status_forms_are_read_as_not_blocked(state, text):
-    """지정 중인 제품을 어떤 부정 표현으로든 차단 아님이라고 쓰면 통과시키지 않습니다."""
-    _with_claim(state, claim_id="c1", text=f"샘플제품A는 {text}")
-
-    verdict = _verdict(state)
-
-    assert verdict.unsupported_claims == ["c1"]
-    assert "주장 NOT_BLOCKED" in verdict.claim_checks[0].note
-
-
-@pytest.mark.parametrize(
-    "text",
-    ["해제되지 않아 현재도 반입차단 제품이다", "해제 이력이 없는 반입차단 제품이다", "해제된 적 없다", "지정이 해제되지 않았다"],
-)
-def test_negated_release_is_read_as_designated(state, text):
-    """"해제"라는 낱말이 있어도 해제되지 않았다는 문장은 지정 중 주장입니다."""
-    _with_claim(state, claim_id="c1", text=f"샘플제품A는 {text}")
-
-    assert _verdict(state).status == "BLOCKED"
-
-
-@pytest.mark.parametrize("written", ["2023년 7월 4일", "2023.07.04", "2023. 7. 4.", "2023/07/04"])
-def test_wrong_date_is_unsupported_in_any_common_notation(state, written):
-    _with_claim(state, text=f"샘플성분A는 {written}에 반입차단 성분으로 지정됐다")
-
-    verdict = _verdict(state)
-
-    assert verdict.unsupported_claims == ["c2"]
-    assert "날짜 불일치" in verdict.claim_checks[1].note
-
-
-@pytest.mark.parametrize("written", ["2023년 7월 3일", "2023.07.03", "2023. 7. 3.", "2023/07/03"])
-def test_right_date_passes_in_any_common_notation(state, written):
-    _with_claim(state, text=f"샘플성분A는 {written}에 반입차단 성분으로 지정됐다")
-
-    assert _verdict(state).status == "BLOCKED"
-
-
-@pytest.mark.parametrize("written", ["2023-02-30", "2023년 13월 1일"])
-def test_impossible_date_is_unsupported_instead_of_crashing(state, written):
-    _with_claim(state, text=f"샘플성분A는 {written}에 반입차단 성분으로 지정됐다")
-
-    verdict = _verdict(state)
-
-    assert verdict.unsupported_claims == ["c2"]
-    assert "없는 날짜" in verdict.claim_checks[1].note
-
-
-@pytest.mark.parametrize("text", ["지정 근거는 제44조의3 제1항제6호다", "지정 근거는 제2호와 제6호다"])
-def test_rule_claim_with_wrong_item_number_is_unsupported(state, text):
-    """맞는 호 노드를 인용해도 문장에 쓴 호 번호가 다르면 통과시키지 않습니다."""
-    _with_claim(state, claim_id="c3", text=text)
-
-    verdict = _verdict(state)
-
-    assert verdict.unsupported_claims == ["c3"]
-    assert "호 불일치" in verdict.claim_checks[2].note
-
-
-@pytest.mark.parametrize("text", ["지정 근거는 제44조의3 제1항 제 2 호다", "지정 근거는 시행규칙의 해당 호다"])
-def test_rule_claim_with_right_or_no_item_number_passes(state, text):
-    _with_claim(state, claim_id="c3", text=text)
-
-    assert _verdict(state).status == "BLOCKED"
-
-
-@pytest.mark.parametrize(
-    "text",
-    ["지정 근거는 제44조의3 제2항 제2호다", "지정 근거는 44조의3②-2다", "지정 근거는 제44조의3 제2항이다",
-     "지정 근거는 제1항제2호와 제2항제2호다"],
-)
-def test_rule_claim_with_wrong_paragraph_is_unsupported(state, text):
-    """호 번호가 같아도 문장에 적은 항이 인용한 rule_id의 항과 다르면 통과시키지 않습니다."""
-    _with_claim(state, claim_id="c3", text=text)
-
-    verdict = _verdict(state)
-
-    assert verdict.unsupported_claims == ["c3"]
-    assert "항 불일치" in verdict.claim_checks[2].note
-
-
-@pytest.mark.parametrize(
-    "text",
-    ["지정 근거는 44조의3①-2다", "지정 근거는 제44조의3 제 1 항의 제 2 호다", "지정 근거는 제44조의3 제1항이다", "지정 근거는 제2호다"],
-)
-def test_rule_claim_with_right_or_no_paragraph_passes(state, text):
-    _with_claim(state, claim_id="c3", text=text)
-
-    assert _verdict(state).status == "BLOCKED"
-
-
-@pytest.mark.parametrize(("text", "supported"), [("제1항제2호와 제2항제3호", True), ("제1항제3호", False)])
-def test_paragraph_and_item_are_compared_as_a_pair(state, text, supported):
-    """호 노드를 둘 인용했을 때, 한쪽의 항과 다른 쪽의 호를 섞어 쓴 문장은 막습니다."""
-    retrieval = state["retrieval"]
-    other = next(n for n in retrieval.nodes if n.evidence_id == "44조의3①-2").model_copy(
-        update={"evidence_id": "44조의3②-3", "node_id": "44조의3②-3"}
-    )
-    state["retrieval"] = retrieval.model_copy(
-        update={"nodes": [*retrieval.nodes, other], "paths": [retrieval.paths[0], _edge(state, rule_id="44조의3②-3")]}
-    )
-    _with_claim(state, claim_id="c3", text=text, evidence_ids=["44조의3①-2", "44조의3②-3"])
-
-    report = check_claims(state["draft"], state["retrieval"], state["as_of"])
-
-    assert report.checks[2].supported is supported
 
 
 # --- Gate 2: answer와 claims 일치 -------------------------------------------------
@@ -586,7 +606,7 @@ def test_compose_answer_puts_mark_before_period_and_joins_in_claim_order():
 def test_answer_saying_the_opposite_of_its_claim_is_unsupported(state):
     """claims는 맞고 사용자에게 보이는 문장만 반대로 쓴 초안입니다."""
     claim = state["draft"].claims[0]
-    _with_answer(state, state["draft"].answer.replace(claim.text, "샘플제품A는 반입차단 대상이 아니다"))
+    _with_answer(state, state["draft"].answer.replace(claim.text.rstrip("."), "샘플제품A는 반입차단 대상이 아니다"))
 
     verdict = _verdict(state)
 
@@ -687,8 +707,7 @@ def _with_source_date(state, source_updated_at):
 
 def test_source_older_than_180_days_adds_reference_date_warning(state):
     state, evidence_id = _with_source_date(state, D("2026-06-01"))
-    cited = {i for c in state["draft"].claims for i in c.evidence_ids}
-    assert evidence_id in cited  # 초안이 인용한 근거여야 경고 대상입니다
+    _with_claim(state, evidence_ids=[ING, RULE, evidence_id])  # 초안이 인용한 근거만 경고 대상입니다
 
     verdict = verify_node(state, today=D("2026-12-14"))["verdict"]
 

@@ -2,9 +2,13 @@
 
 추론(Writer)은 이 함수로 Draft.answer를 만들고, 검증(Gate 2)은 answer가 이 결과와 같은지 검사합니다.
 claim.text는 그대로 사용자에게 보이므로 완성된 문장 하나로 씁니다.
+
+status·rule claim의 문장 틀도 여기에 있습니다. 검증은 검색 결과와 기준일로 이 함수를 불러 정답 문장을 만들고
+claim.text와 비교합니다. 문구를 바꾸려면 Writer와 함께 바꿉니다.
 """
 
 from collections.abc import Iterable
+from datetime import date
 
 from shared.contracts.schemas import Claim
 
@@ -13,13 +17,35 @@ from shared.contracts.schemas import Claim
 ALLOWED_OTHER_TEXTS: frozenset[str] = frozenset()
 
 
-def _other_key(text: str) -> str:
+STATUS_PHRASES = {
+    "DESIGNATED": "반입차단 성분으로 지정되어 있습니다",
+    "REVOKED": "반입차단 성분 지정이 해제되었습니다",
+    "NOT_YET_DESIGNATED": "아직 반입차단 성분으로 지정되지 않았습니다",
+}
+
+
+def status_sentence(as_of: date, ingredient_id: str, status: str) -> str:
+    """kind="status" 문장 틀입니다. status는 STATUS_PHRASES의 키입니다."""
+    return f"{as_of.isoformat()} 기준 성분 {ingredient_id}은 {STATUS_PHRASES[status]}."
+
+
+def rule_sentence(ingredient_id: str, rule_id: str) -> str:
+    """kind="rule" 문장 틀입니다."""
+    return f"성분 {ingredient_id}의 지정 근거 규칙은 {rule_id}입니다."
+
+
+def _sentence_key(text: str) -> str:
     return " ".join(text.split()).rstrip(".").rstrip()
+
+
+def same_sentence(a: str, b: str) -> bool:
+    """공백과 끝 마침표 차이를 무시하고 두 문장이 같은지 봅니다."""
+    return _sentence_key(a) == _sentence_key(b)
 
 
 def is_allowed_other_text(text: str) -> bool:
     """text 전체가 허용 문구 하나와 같은지 봅니다. 공백과 끝 마침표 차이는 무시합니다."""
-    return _other_key(text) in {_other_key(allowed) for allowed in ALLOWED_OTHER_TEXTS}
+    return any(same_sentence(text, allowed) for allowed in ALLOWED_OTHER_TEXTS)
 
 
 def claim_sentence(claim: Claim) -> str:
