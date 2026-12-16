@@ -13,7 +13,13 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import Literal
 
-from shared.contracts.schemas import Evidence, ReasonCode, RetrievalResult, Verdict
+from shared.contracts.schemas import (
+    Evidence,
+    EvidencePath,
+    ReasonCode,
+    RetrievalResult,
+    Verdict,
+)
 
 from .check_claims import ClaimReport
 from .timeline import blocking_paths, ingredient_statuses, is_active
@@ -36,6 +42,9 @@ MESSAGES = {
     R6: "두 공식 자료가 다르게 적혀 있어 확정하지 않습니다. ({detail})",
     R7: "이 제품은 현행 성분 지정 전에 차단됐습니다. 현재 기준으로 안내합니다.",
 }
+
+# 성분은 반입차단 목록에 있는데 지정 경로를 받지 못한 R2입니다. 이때 위의 "목록에는 없지만"은 사실이 아닙니다.
+R2_HISTORY_NOT_FOUND = "반입차단 성분의 지정 이력을 확인하지 못해 확정하지 않습니다. 반입할 수 있다는 뜻이 아닙니다."
 
 # 기준일에 지정 중인 성분이 없고 초안이 그 사실을 맞게 쓴 경우의 답변 안내입니다.
 NOT_BLOCKED_MESSAGES = {
@@ -65,22 +74,37 @@ def _law_in_force(law: Evidence | None, as_of: date) -> bool:
     return not (law.effective_to and as_of >= law.effective_to)
 
 
+def _ingredients_without_path(retrieval: RetrievalResult, paths: list[EvidencePath]) -> set[str]:
+    """entities의 성분 중 BLOCKED_BY 경로가 하나도 오지 않은 것. 제품 ID는 성분이 아니므로 세지 않습니다."""
+    ingredient_nodes = {e.evidence_id for e in retrieval.nodes if e.source == "block_ingredient"}
+    ingredients = {i for i in retrieval.entities if i.startswith("ING-") or i in ingredient_nodes}
+    return ingredients - {p.edge.ingredient_id for p in paths}
+
+
+def _r2_only(missing: set[str], retries: int, statuses: dict[str, str] | None = None) -> Gate1Result:
+    outcome = "RETRY" if retries < MAX_RETRIES else "HOLD"
+    message = R2_HISTORY_NOT_FOUND if missing else _message(R2)
+    return Gate1Result(outcome, [R2], message, statuses or {})
+
+
 def decide_gate1(retrieval: RetrievalResult | None, as_of: date, retries: int = 0) -> Gate1Result:
     """검색 결과만으로 R1·R2·R3·R4·R6·R7을 판정합니다."""
     if retrieval is None or not retrieval.entities or retrieval.unmatched_mentions:
         return Gate1Result("HOLD", [R1], _message(R1))
 
+    # R2는 성분마다 봅니다. 한 성분의 경로라도 왔다고 넘어가면, 경로가 빠진 차단 성분을 "대상 아님"으로 답하게 됩니다.
     paths = blocking_paths(retrieval)
+    missing = _ingredients_without_path(retrieval, paths)
     if not paths:
-        outcome = "RETRY" if retries < MAX_RETRIES else "HOLD"
-        return Gate1Result(outcome, [R2], _message(R2))
+        return _r2_only(missing, retries)
 
     if any(p.edge.valid_from is None for p in paths):
-        return Gate1Result("HOLD", [R4], _message(R4))  # 지정일을 몰라 기준일 상태를 정할 수 없음
+        # 지정일을 몰라 기준일 상태를 정할 수 없음
+        return Gate1Result("HOLD", [R4, R2] if missing else [R4], _message(R4))
 
     statuses = ingredient_statuses(retrieval, as_of)
     active = [p for p in paths if is_active(p.edge, as_of)]
-    reasons: set[ReasonCode] = set()
+    reasons: set[ReasonCode] = {R2} if missing else set()
     details: dict[ReasonCode, str] = {}
 
     if active:
@@ -122,6 +146,8 @@ def decide_gate1(retrieval: RetrievalResult | None, as_of: date, retries: int = 
     ordered = [code for code in PRIORITY if code in reasons]
     if not ordered:
         return Gate1Result("PASS", statuses=statuses)
+    if ordered == [R2]:
+        return _r2_only(missing, retries, statuses)  # 다른 사유가 없으면 재검색으로 경로를 찾아볼 수 있음
     top = ordered[0]
     text = _message(top, condition=details.get(R3, ""), detail=details.get(R6, ""))
     return Gate1Result("HOLD", ordered, text, statuses)

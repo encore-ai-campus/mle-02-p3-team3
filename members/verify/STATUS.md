@@ -10,7 +10,7 @@
 |---|---|
 | 판정 기준 | 기획서 **수정본** 4장 보류 규칙 (R1~R7) |
 | 구현 | Gate 1(R1·R2·R3·R4·R6·R7, **초안 전 호출 가능**), Gate 2(R5, 주장↔근거 대조), 180일 자료 기준일 경고, `verify_node` 단독 실행 |
-| 테스트 | 저장소 전체 201개 통과 (검증 관련 113, 평가 실행기·지표·골든셋 22, 단계 fixtures 9 포함), Ruff 통과 |
+| 테스트 | 저장소 전체 218개 통과 (검증 관련 130, 평가 실행기·지표·골든셋 22, 단계 fixtures 9 포함), Ruff 통과 |
 | 다음 체크포인트 | CP1 12/15 공통 기반, CP2 12/17 에이전트 단독 실행 |
 | 브랜치 | `verify/claims`, `shared/state-v1` (푸시함). PR은 공통 계약 → 검증 순서 |
 
@@ -46,7 +46,7 @@ flowchart TD
 | 코드 | 조건 | 행동 | 코드 위치 |
 |---|---|---|---|
 | R1 성분 미확인 | 대표 ID 매칭 실패(`entities` 비어 있음 또는 `unmatched_mentions`) | 즉시 보류 | `decide_gate1` |
-| R2 경로 없음 | 성분은 있으나 `BLOCKED_BY` 경로 없음 | 재검색 2회 뒤 보류 | `decide_gate1` |
+| R2 경로 없음 | `entities`의 성분 중 하나라도 `BLOCKED_BY` 경로 없음 (**성분마다** 판정. 다른 성분의 경로가 와도 걸림) | 재검색 2회 뒤 보류. 문구는 "지정 이력을 확인하지 못해…"(성분 없이 제품만 있으면 "목록에는 없지만…") | `decide_gate1` |
 | R3 조건부 성분 | 지정 중인 경로에 `condition_text` 있음 | 보류, 조건 문구 그대로 제시 | `decide_gate1` |
 | R4 시점 판정 불가 | 지정일이 비어 있음, 또는 지정 기간 안이어도 경로 위 법 조문 버전이 기준일에 시행 전이거나 이미 종료(`effective_date <= 기준일 < effective_to`) | 보류, 해당 시점 기준 안내 | `decide_gate1` |
 | R5 인용 불일치 | 검색에 없는 ID 인용, 표시·근거 불일치 | 재작성 1회, 다시 실패하면 보류 | `check_claims` + `decide_hold` |
@@ -89,7 +89,8 @@ flowchart TD
 | `notebooks/01_verify_walkthrough.ipynb` | 단계별 실행·시각 확인 노트북 |
 | `notebooks/03_claim_template_experiment.ipynb` | 문장 틀 대조 실험: 문장·검색 결과·유형을 바꿔 보기, 직접 입력 |
 | `notebooks/02_other_claim_experiment.ipynb` | `kind=other` 제한 실험: 막기 전후, 허용 목록, 직접 입력 |
-| `notebooks/04_required_sentence_experiment.ipynb` | 차단 성분 문장 빼먹기 실험: 성분 두 개의 상태 조합, 직접 입력, 남은 구멍 |
+| `notebooks/04_required_sentence_experiment.ipynb` | 차단 성분 문장 빼먹기 실험: 성분 두 개의 상태 조합, 직접 입력 |
+| `notebooks/05_missing_path_experiment.ipynb` | 경로 누락 실험: 실제 Supervisor로 재검색까지 실행, 직접 입력, 남은 구멍 |
 
 ## 3. 작업 현황
 
@@ -137,7 +138,9 @@ flowchart TD
 - [x] **`kind=other` 주장의 허용 범위** — 12/16 추론 담당과 합의(PR #23): Writer는 `other`를 내지 않고, 검증은 `ALLOWED_OTHER_TEXTS`의 문구만 허용. 목록은 빈 채로 시작하고 문구는 함께 정해 추가
 - [x] **근거와 상관없는 문장을 사실 주장으로 붙이는 경우** — 12/16 추론 담당과 합의(PR #26): 문장 틀 대조. `shared/answer.py`의 틀에 검색 결과와 기준일을 채워 정답 문장을 만들고 비교. 틀이 없는 유형은 반려
 - [x] **차단 성분 문장을 빼먹는 경우** — 12/16 반영: 지정 중인 성분마다 status 문장을 요구. Writer는 이미 성분마다 만들어서 추론 코드는 그대로
-- [ ] **차단 성분의 지정 경로만 검색에서 빠지는 경우**: R2는 경로가 하나도 없을 때만 걸림. 성분 둘 중 차단 성분의 경로가 안 오고 해제된 성분의 경로만 오면 `NOT_LISTED` "반입차단 대상이 아닙니다"로 답함. 후보: R2를 `entities`의 성분마다 판정
+- [x] **차단 성분의 지정 경로만 검색에서 빠지는 경우** — 12/16 반영: R2를 `entities`의 성분마다 판정
+- [ ] **재지정 이력만 검색에서 빠지는 경우**: 지정 → 해제 → 재지정된 성분에서 옛 이력만 오면 `NOT_LISTED`로 답함. 검증은 받은 결과만 봐서 알 수 없음. 검색 담당과 "성분의 `BLOCKED_BY` 이력은 기간과 상관없이 전부 반환"을 계약으로 정해야 함 (노트북 05의 7장)
+- [ ] **목록 밖 물질에 `ING-` ID를 줄 때**: 지금 R2는 `entities`의 `ING-`를 모두 반입차단 성분으로 봄. `in_block_list=false` 물질이 `entities`에 들어오기 시작하면 경로가 없는 게 정상이라 R2 대상에서 빼야 함
 - [ ] **공고의 180일 경고가 나오지 않음**: 경고는 claim이 인용한 근거만 보는데 Writer는 공고·조문 청크를 인용하지 않음. Writer가 인용하거나, 경고가 `evidence_path`도 보게 하거나
 - [ ] **답변에 내부 ID가 보임**: 틀에 성분명을 넣으려면 이름을 가져올 필드를 검색·추론 담당과 정해야 함
 - [ ] `PathEdge.legal_rule_id` 추가 (법과 데이터의 호가 다른 R6 사례)
