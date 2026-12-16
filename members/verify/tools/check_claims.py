@@ -8,7 +8,7 @@ import re
 from dataclasses import dataclass, field
 from datetime import date
 
-from shared.answer import claim_sentence
+from shared.answer import claim_sentence, is_allowed_other_text
 from shared.contracts.schemas import (
     Claim,
     ClaimCheck,
@@ -209,12 +209,14 @@ def check_claims(draft: Draft, retrieval: RetrievalResult, as_of: date) -> Claim
             problems.append("답변에 [claim_id] 표시가 없음")
         elif sentence not in answer:
             problems.append(f"답변 문장이 claim 문장과 다름: 기대 {sentence}")
-        if claim.kind != "other":
-            if not claim.evidence_ids:
-                problems.append("근거 ID가 없음")
-            else:
-                cited = [evidence[i] for i in claim.evidence_ids if i in evidence]
-                problems += _check_kind(claim, cited, retrieval, as_of)
+        if claim.kind == "other":
+            if not is_allowed_other_text(claim.text):
+                problems.append("허용되지 않은 other 문구: shared/answer.py의 ALLOWED_OTHER_TEXTS에 있는 안내 문구만 쓸 수 있음")
+        elif not claim.evidence_ids:
+            problems.append("근거 ID가 없음")
+        else:
+            cited = [evidence[i] for i in claim.evidence_ids if i in evidence]
+            problems += _check_kind(claim, cited, retrieval, as_of)
         checks.append(ClaimCheck(
             claim_id=claim.claim_id, supported=not problems, missing_ids=missing,
             note="; ".join(problems) or None,

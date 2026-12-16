@@ -8,6 +8,19 @@ from collections.abc import Iterable
 
 from shared.contracts.schemas import Claim
 
+# kind="other" claim으로 답변에 넣을 수 있는 안내 문구입니다. other는 근거와 대조할 수 없어서 문장 자체를 제한합니다.
+# 문구는 추론·검증 담당이 함께 정해 PR로 추가합니다. 비어 있으면 other claim은 모두 반려됩니다(R5).
+ALLOWED_OTHER_TEXTS: frozenset[str] = frozenset()
+
+
+def _other_key(text: str) -> str:
+    return " ".join(text.split()).rstrip(".").rstrip()
+
+
+def is_allowed_other_text(text: str) -> bool:
+    """text 전체가 허용 문구 하나와 같은지 봅니다. 공백과 끝 마침표 차이는 무시합니다."""
+    return _other_key(text) in {_other_key(allowed) for allowed in ALLOWED_OTHER_TEXTS}
+
 
 def claim_sentence(claim: Claim) -> str:
     """claim 하나의 답변 문장: "{text} [{claim_id}]." (text 끝의 마침표는 표시 뒤로 옮깁니다)"""
