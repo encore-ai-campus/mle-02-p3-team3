@@ -1,4 +1,4 @@
-"""주장↔근거 대조(Gate 2): 답변의 [cN] 표시, 인용 ID, 주장 유형별 근거와 값 일치를 검사합니다.
+"""주장↔근거 대조(Gate 2): answer와 claims의 일치, 인용 ID, 주장 유형별 근거와 값 일치를 검사합니다.
 
 판정(통과·재검색·보류)은 하지 않고 주장별 결과만 돌려줍니다. 판정은 decide_hold가 맡습니다.
 근거 종류는 ID 접두어가 아니라 Evidence.source와 경로의 rule_id로 판단합니다(호 노드 ID 형식이 미정이라).
@@ -8,6 +8,7 @@ import re
 from dataclasses import dataclass, field
 from datetime import date
 
+from shared.answer import claim_sentence
 from shared.contracts.schemas import (
     Claim,
     ClaimCheck,
@@ -174,19 +175,40 @@ def _check_kind(claim: Claim, cited: list[Evidence], retrieval: RetrievalResult,
     return problems + _check_dates(claim.text, allowed)
 
 
+def _normalize(text: str) -> str:
+    """줄바꿈과 연속 공백을 공백 하나로 봅니다."""
+    return " ".join(text.split())
+
+
+def _answer_mismatch(answer: str, sentences: list[str]) -> str | None:
+    """claim 문장이 모두 답변에 있을 때, 답변이 그 문장들로만 순서대로 되어 있는지 봅니다."""
+    if answer == " ".join(sentences):
+        return None
+    rest = answer
+    for sentence in sentences:
+        rest = rest.replace(sentence, " ", 1)
+    if rest := _normalize(rest):
+        return f"claims에 없는 내용이 답변에 있음: {rest}"
+    return "답변 문장의 순서가 claims 순서와 다름"
+
+
 def check_claims(draft: Draft, retrieval: RetrievalResult, as_of: date) -> ClaimReport:
     """초안의 주장마다 인용 ID가 검색 결과에 있는지, 유형에 맞는 근거를 인용했는지, 값이 맞는지 확인합니다."""
     evidence = {e.evidence_id: e for e in [*retrieval.chunks, *retrieval.nodes]}
     marks = set(MARK_PATTERN.findall(draft.answer))
+    answer = _normalize(draft.answer)
+    sentences = [_normalize(claim_sentence(claim)) for claim in draft.claims]
 
     checks = []
-    for claim in draft.claims:
+    for claim, sentence in zip(draft.claims, sentences, strict=True):
         missing = [i for i in claim.evidence_ids if i not in evidence]
         problems = []
         if missing:
             problems.append(f"검색에 없는 인용: {', '.join(missing)}")
         if claim.claim_id not in marks:
             problems.append("답변에 [claim_id] 표시가 없음")
+        elif sentence not in answer:
+            problems.append(f"답변 문장이 claim 문장과 다름: 기대 {sentence}")
         if claim.kind != "other":
             if not claim.evidence_ids:
                 problems.append("근거 ID가 없음")
@@ -203,5 +225,8 @@ def check_claims(draft: Draft, retrieval: RetrievalResult, as_of: date) -> Claim
         ClaimCheck(claim_id=mark, supported=False, note="claims에 없는 표시(근거 없는 주장)")
         for mark in sorted(marks - known)
     ]
+    # 문장이 빠지거나 바뀐 claim은 위에서 표시했습니다. 여기서는 그 밖의 차이(덧붙인 말, 순서, 중복)를 봅니다.
+    if sentences and all(s in answer for s in sentences) and (note := _answer_mismatch(answer, sentences)):
+        checks.append(ClaimCheck(claim_id="answer", supported=False, note=note))
     outside = [e.evidence_id for e in draft.evidence_path if e.evidence_id not in evidence]
     return ClaimReport(checks=checks, outside_path_ids=outside)
