@@ -25,6 +25,10 @@ DATE_PATTERN = re.compile(
     r"(?<!\d)(\d{4})\s*(?:[-./]|년)\s*(\d{1,2})\s*(?:[-./]|월)\s*(\d{1,2})(?!\d)(?!\s*호)"
 )
 ITEM_PATTERN = re.compile(r"제\s*(\d+)\s*호")
+_PARAGRAPH = r"(?:제?\s*(\d+)\s*항|([①-⑳]))"  # "제2항" 또는 "②"
+PARAGRAPH_PATTERN = re.compile(_PARAGRAPH)
+PARAGRAPH_ITEM_PATTERN = re.compile(_PARAGRAPH + r"\s*(?:의\s*)?(?:제\s*(\d+)\s*호|-\s*(\d+))")
+RULE_ID_PATTERN = re.compile(r"([①-⑳])-(\d+)$")  # 44조의3①-2 → (①, 2)
 NEGATION_PATTERN = re.compile(r"아니|아닌|아님|아닙|않|(?:대상|이력|내역|기록|적)(?:이|은|도|에)?\s*없")
 NOT_REVOKED_PATTERN = re.compile(
     r"해제(?:되지|하지)\s*(?:는|도)?\s*(?:않|아니)|해제(?:된|한)?\s*(?:적|이력|기록|내역)(?:이|은|도)?\s*없"
@@ -83,6 +87,27 @@ def _check_item_numbers(text: str, cited_rule_ids: set[str]) -> list[str]:
     return [f"호 불일치: 주장 {show(written)}, 인용 근거 {show(cited)}"]
 
 
+def _paragraph_number(arabic: str | None, circled: str | None) -> int:
+    return int(arabic) if arabic else ord(circled) - ord("①") + 1
+
+
+def _check_paragraphs(text: str, cited_rule_ids: set[str]) -> list[str]:
+    """문장에 항이 적혀 있으면 인용한 rule_id의 항과, 항·호가 함께 적혀 있으면 그 쌍과 같은지 봅니다."""
+    cited = {
+        (_paragraph_number(None, m[1]), int(m[2])) for i in cited_rule_ids if (m := RULE_ID_PATTERN.search(i))
+    }
+    if not cited:
+        return []
+    written = {_paragraph_number(m[1], m[2]) for m in PARAGRAPH_PATTERN.finditer(text)}
+    pairs = {(_paragraph_number(m[1], m[2]), int(m[3] or m[4])) for m in PARAGRAPH_ITEM_PATTERN.finditer(text)}
+    if written <= {paragraph for paragraph, _ in cited} and pairs <= cited:
+        return []
+    paired = {paragraph for paragraph, _ in pairs}
+    claimed = [f"제{p}항 제{i}호" for p, i in sorted(pairs)] + [f"제{p}항" for p in sorted(written - paired)]
+    evidence = [f"제{p}항 제{i}호" for p, i in sorted(cited)]
+    return [f"항 불일치: 주장 {', '.join(claimed)}, 인용 근거 {', '.join(evidence)}"]
+
+
 def _check_dates(text: str, allowed: set[date]) -> list[str]:
     problems = []
     for found in DATE_PATTERN.finditer(text):
@@ -121,6 +146,7 @@ def _check_kind(claim: Claim, cited: list[Evidence], retrieval: RetrievalResult,
     elif claim.kind == "rule":
         if cited_ids & rule_ids:
             problems += _check_item_numbers(claim.text, cited_ids & rule_ids)
+            problems += _check_paragraphs(claim.text, cited_ids & rule_ids)
         else:
             problems.append("호 주장에 경로의 rule_id 근거가 없음")
     elif claim.kind == "article" and not any(

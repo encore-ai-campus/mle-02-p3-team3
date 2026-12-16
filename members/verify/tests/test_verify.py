@@ -472,6 +472,48 @@ def test_rule_claim_with_right_or_no_item_number_passes(state, text):
     assert _verdict(state).status == "BLOCKED"
 
 
+@pytest.mark.parametrize(
+    "text",
+    ["지정 근거는 제44조의3 제2항 제2호다", "지정 근거는 44조의3②-2다", "지정 근거는 제44조의3 제2항이다",
+     "지정 근거는 제1항제2호와 제2항제2호다"],
+)
+def test_rule_claim_with_wrong_paragraph_is_unsupported(state, text):
+    """호 번호가 같아도 문장에 적은 항이 인용한 rule_id의 항과 다르면 통과시키지 않습니다."""
+    _with_claim(state, claim_id="c3", text=text)
+
+    verdict = _verdict(state)
+
+    assert verdict.unsupported_claims == ["c3"]
+    assert "항 불일치" in verdict.claim_checks[2].note
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["지정 근거는 44조의3①-2다", "지정 근거는 제44조의3 제 1 항의 제 2 호다", "지정 근거는 제44조의3 제1항이다", "지정 근거는 제2호다"],
+)
+def test_rule_claim_with_right_or_no_paragraph_passes(state, text):
+    _with_claim(state, claim_id="c3", text=text)
+
+    assert _verdict(state).status == "BLOCKED"
+
+
+@pytest.mark.parametrize(("text", "supported"), [("제1항제2호와 제2항제3호", True), ("제1항제3호", False)])
+def test_paragraph_and_item_are_compared_as_a_pair(state, text, supported):
+    """호 노드를 둘 인용했을 때, 한쪽의 항과 다른 쪽의 호를 섞어 쓴 문장은 막습니다."""
+    retrieval = state["retrieval"]
+    other = next(n for n in retrieval.nodes if n.evidence_id == "44조의3①-2").model_copy(
+        update={"evidence_id": "44조의3②-3", "node_id": "44조의3②-3"}
+    )
+    state["retrieval"] = retrieval.model_copy(
+        update={"nodes": [*retrieval.nodes, other], "paths": [retrieval.paths[0], _edge(state, rule_id="44조의3②-3")]}
+    )
+    _with_claim(state, claim_id="c3", text=text, evidence_ids=["44조의3①-2", "44조의3②-3"])
+
+    report = check_claims(state["draft"], state["retrieval"], state["as_of"])
+
+    assert report.checks[2].supported is supported
+
+
 # --- 초안 전 판정(수정본 흐름: Verifier → Writer) ---------------------------------
 
 
