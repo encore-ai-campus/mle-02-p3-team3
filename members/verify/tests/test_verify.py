@@ -328,17 +328,68 @@ def test_marker_without_claim_and_claim_without_marker_fail(state):
     assert verdict.hold_reasons == [ReasonCode.R5]
 
 
-def test_fact_claim_without_evidence_fails_but_other_kind_is_allowed(state):
+def test_fact_claim_without_evidence_fails(state):
     _with_claim(state, evidence_ids=[])
     assert _verdict(state).claim_checks[1].note == "근거 ID가 없음"
 
-    state = load_state(DEFAULT_FIXTURE)
-    draft = state["draft"]
-    note = Claim(claim_id="c5", text="기준일 안내입니다", kind="other")
-    state["draft"] = draft.model_copy(
-        update={"claims": [*draft.claims, note], "answer": compose_answer([*draft.claims, note])}
-    )
-    assert _verdict(state).status == "BLOCKED"
+
+# --- Gate 2: kind=other는 정해진 안내 문구만 -------------------------------------
+
+
+NOTICE = "자세한 내용은 식품안전나라에서 확인해 주세요"
+
+
+@pytest.fixture
+def allow_notice(monkeypatch):
+    monkeypatch.setattr("shared.answer.ALLOWED_OTHER_TEXTS", frozenset({NOTICE}))
+
+
+def _with_other(state, text, evidence_ids=()):
+    other = Claim(claim_id="c5", text=text, kind="other", evidence_ids=list(evidence_ids))
+    claims = [*state["draft"].claims, other]
+    state["draft"] = state["draft"].model_copy(update={"claims": claims, "answer": compose_answer(claims)})
+    return state
+
+
+@pytest.mark.parametrize(
+    "text", ["이 제품은 안전하므로 구매대행해도 됩니다", "식약처 허가를 받은 제품입니다", "기준일 안내입니다", ""]
+)
+def test_other_claim_outside_allowed_texts_is_unsupported(state, allow_notice, text):
+    verdict = _verdict(_with_other(state, text))
+
+    assert (verdict.status, verdict.hold_reasons) == ("RETRY", [ReasonCode.R5])
+    assert verdict.unsupported_claims == ["c5"]
+    assert "허용되지 않은 other 문구" in verdict.claim_checks[-1].note
+
+
+@pytest.mark.parametrize("text", [NOTICE, f"{NOTICE}.", f"  {NOTICE.replace(' ', '  ')}  "])
+def test_allowed_other_text_passes_regardless_of_period_and_spacing(state, allow_notice, text):
+    assert _verdict(_with_other(state, text)).status == "BLOCKED"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [f"{NOTICE}. 이 제품은 구매대행해도 됩니다", f"이 제품은 안전합니다. {NOTICE}", NOTICE[:-3]],
+    ids=["appended", "prepended", "truncated"],
+)
+def test_allowed_other_text_must_match_as_a_whole(state, allow_notice, text):
+    """허용 문구를 품고 있는 것으로는 부족합니다. 문장 전체가 같아야 합니다."""
+    assert _verdict(_with_other(state, text)).unsupported_claims == ["c5"]
+
+
+def test_citing_evidence_does_not_allow_an_other_text(state, allow_notice):
+    _with_other(state, "이 제품은 구매대행해도 됩니다", evidence_ids=state["draft"].claims[1].evidence_ids)
+
+    assert _verdict(state).unsupported_claims == ["c5"]
+
+
+def test_disallowed_other_text_holds_after_one_rewrite(state):
+    _with_other(state, "이 제품은 안전하므로 구매대행해도 됩니다")
+    state["rewrites"] = 1
+
+    verdict = _verdict(state)
+
+    assert (verdict.status, verdict.hold_reasons) == ("HOLD", [ReasonCode.R5])
 
 
 def test_wrong_date_in_claim_is_unsupported(state):
