@@ -87,6 +87,8 @@ def test_approved_mention_without_path_retries_then_holds_r2(question, entity_id
         "Dehydro evodiamine 제품은요?",
         "에보디아민은 없고 다른 성분이 든 제품은요?",
         "에보디아민을 함유하지 않은 제품은요?",
+        "에보디아민은 포함되지 않았다",
+        "에보디아민이 함유되지 않은 제품은요?",
         "Evodiamine sulfate 제품은요?",
     ],
 )
