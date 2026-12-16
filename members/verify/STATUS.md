@@ -10,7 +10,7 @@
 |---|---|
 | 판정 기준 | 기획서 **수정본** 4장 보류 규칙 (R1~R7) |
 | 구현 | Gate 1(R1·R2·R3·R4·R6·R7, **초안 전 호출 가능**), Gate 2(R5, 주장↔근거 대조), 180일 자료 기준일 경고, `verify_node` 단독 실행 |
-| 테스트 | 저장소 전체 189개 통과 (검증 관련 101, 평가 실행기·지표·골든셋 22, 단계 fixtures 9 포함), Ruff 통과 |
+| 테스트 | 저장소 전체 201개 통과 (검증 관련 113, 평가 실행기·지표·골든셋 22, 단계 fixtures 9 포함), Ruff 통과 |
 | 다음 체크포인트 | CP1 12/15 공통 기반, CP2 12/17 에이전트 단독 실행 |
 | 브랜치 | `verify/claims`, `shared/state-v1` (푸시함). PR은 공통 계약 → 검증 순서 |
 
@@ -72,6 +72,7 @@ flowchart TD
 | `status` 문장이 `status_sentence(기준일, 인용 성분, 기준일 상태)`와 같은가 (공백·끝 마침표 차이만 허용) | R5 |
 | `rule` 문장이 `rule_sentence(성분, rule_id)`와 같은가. 성분과 rule_id를 함께 인용하고, 기준일에 유효한 지정 경로의 짝이어야 함 | R5 |
 | 문장 틀이 없는 유형(`date`·`article`·`condition`)인가 | R5 |
+| 기준일에 **지정 중인 성분마다** 그 성분을 인용한 `status` 주장이 있는가 (해제·지정 전 성분은 생략 가능). 없으면 `answer`로 표시하고 빠진 문장을 비고에 적음 | R5 |
 | `draft.evidence_path`의 ID가 모두 검색 결과 안에 있는가 | R5 |
 
 ### 파일 구조
@@ -86,8 +87,9 @@ flowchart TD
 | `tests/test_verify.py`, `tests/fixtures/state_hold_r4.json` | 테스트와 보류 샘플 |
 | `eval.py` | 검증 평가 지표(보류 정확도, 사유 코드 정확도, 인용 불일치 등). 공통 실행기가 읽음 |
 | `notebooks/01_verify_walkthrough.ipynb` | 단계별 실행·시각 확인 노트북 |
-| `notebooks/03_claim_template_experiment.ipynb` | 문장 틀 대조 실험: 문장·검색 결과·유형을 바꿔 보기, 직접 입력, 남은 구멍 |
+| `notebooks/03_claim_template_experiment.ipynb` | 문장 틀 대조 실험: 문장·검색 결과·유형을 바꿔 보기, 직접 입력 |
 | `notebooks/02_other_claim_experiment.ipynb` | `kind=other` 제한 실험: 막기 전후, 허용 목록, 직접 입력 |
+| `notebooks/04_required_sentence_experiment.ipynb` | 차단 성분 문장 빼먹기 실험: 성분 두 개의 상태 조합, 직접 입력, 남은 구멍 |
 
 ## 3. 작업 현황
 
@@ -134,7 +136,8 @@ flowchart TD
 - [x] 위 합의 구현: 형식은 `shared/answer.py`의 `compose_answer`. Writer와 검증이 같은 함수를 씀. 공유 fixture의 `answer`를 이 형식으로 교체함, 팀 승인 필요
 - [x] **`kind=other` 주장의 허용 범위** — 12/16 추론 담당과 합의(PR #23): Writer는 `other`를 내지 않고, 검증은 `ALLOWED_OTHER_TEXTS`의 문구만 허용. 목록은 빈 채로 시작하고 문구는 함께 정해 추가
 - [x] **근거와 상관없는 문장을 사실 주장으로 붙이는 경우** — 12/16 추론 담당과 합의(PR #26): 문장 틀 대조. `shared/answer.py`의 틀에 검색 결과와 기준일을 채워 정답 문장을 만들고 비교. 틀이 없는 유형은 반려
-- [ ] **차단 성분 문장을 빼먹는 경우**: 문장 하나하나만 보기 때문에, 지정 중인 성분이 있는데 해제된 다른 성분의 "해제되었습니다"만 쓴 답변이 `BLOCKED`로 통과함. 후보: 지정 중인 성분마다 status 문장을 요구
+- [x] **차단 성분 문장을 빼먹는 경우** — 12/16 반영: 지정 중인 성분마다 status 문장을 요구. Writer는 이미 성분마다 만들어서 추론 코드는 그대로
+- [ ] **차단 성분의 지정 경로만 검색에서 빠지는 경우**: R2는 경로가 하나도 없을 때만 걸림. 성분 둘 중 차단 성분의 경로가 안 오고 해제된 성분의 경로만 오면 `NOT_LISTED` "반입차단 대상이 아닙니다"로 답함. 후보: R2를 `entities`의 성분마다 판정
 - [ ] **공고의 180일 경고가 나오지 않음**: 경고는 claim이 인용한 근거만 보는데 Writer는 공고·조문 청크를 인용하지 않음. Writer가 인용하거나, 경고가 `evidence_path`도 보게 하거나
 - [ ] **답변에 내부 ID가 보임**: 틀에 성분명을 넣으려면 이름을 가져올 필드를 검색·추론 담당과 정해야 함
 - [ ] `PathEdge.legal_rule_id` 추가 (법과 데이터의 호가 다른 R6 사례)
