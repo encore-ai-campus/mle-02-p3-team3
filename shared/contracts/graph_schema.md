@@ -38,6 +38,7 @@ flowchart LR
 3. **제품은 등록 행 단위**다. 성분이 바뀌어 재등록된 제품은 행마다 따로 둔다. 서로 다른 행을 같은 제품으로 묶는 것은 제조사·제품명을 검수해 확인한 경우만.
 4. **검수되지 않은 후보 연결은 확정하지 않는다.** `CONTAINS.reviewed=false`는 Gate 1에서 미확인(R1)으로 취급한다.
    - **전달 방법**: State 계약에는 `reviewed` 칸이 없다. 검색 에이전트는 `reviewed=false`인 연결의 성분을 `RetrievalResult.entities`와 `paths`에 **넣지 않고** 그 표기를 `unmatched_mentions`에 넣는다. 검증은 `entities`가 비었거나 `unmatched_mentions`가 있으면 R1로 보류하며, `entities`에 있는 성분은 확인된 연결로 보고 답변한다.
+   - `ingredient_id_map.csv`에서 검수 상태가 `PENDING`인 매핑은 production Ingredient 노드와 확정 경로에 적재하지 않는다. 성분 매핑이 검수된 뒤에도 제품-성분 연결 검수가 별도로 끝나지 않았다면 해당 `CONTAINS`는 `reviewed=false`로만 보존한다.
 5. 지정 상태(차단/해제)는 Ingredient에 저장하지 않는다. 이력으로 계산한다.
 6. 모든 근거는 아래 ID로 인용하고, 검색되지 않은 ID는 인용할 수 없다(R5).
 
