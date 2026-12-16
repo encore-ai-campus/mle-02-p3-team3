@@ -2,6 +2,7 @@
 
 status·rule 문장은 해석하지 않습니다. 검색 결과와 기준일로 shared/answer.py의 문장 틀을 채워 정답 문장을 만들고,
 claim.text가 그 문장과 같은지 봅니다. 틀이 없는 유형은 통과시키지 않습니다.
+쓴 문장이 모두 맞아도 기준일에 지정 중인 성분의 status 문장이 빠지면 통과시키지 않습니다.
 판정(통과·재검색·보류)은 하지 않고 주장별 결과만 돌려줍니다. 판정은 decide_hold가 맡습니다.
 """
 
@@ -112,6 +113,22 @@ def _answer_mismatch(answer: str, sentences: list[str]) -> str | None:
     return "답변 문장의 순서가 claims 순서와 다름"
 
 
+def _unstated_designations(claims: list[Claim], retrieval: RetrievalResult, as_of: date) -> str | None:
+    """기준일에 지정 중인데 status 주장이 하나도 없는 성분을 찾습니다.
+
+    문장을 썼는데 내용이 틀린 경우는 그 claim에서 이미 표시하므로 여기서는 빠진 것만 봅니다.
+    """
+    stated = {i for claim in claims if claim.kind == "status" for i in claim.evidence_ids}
+    missing = sorted(
+        ing for ing, status in ingredient_statuses(retrieval, as_of).items()
+        if status == "DESIGNATED" and ing not in stated
+    )
+    if not missing:
+        return None
+    needed = ", ".join(f"'{status_sentence(as_of, ing, 'DESIGNATED')}'" for ing in missing)
+    return f"지정 중인 성분의 상태 문장이 없음: 필요 {needed}"
+
+
 def check_claims(draft: Draft, retrieval: RetrievalResult, as_of: date) -> ClaimReport:
     """초안의 주장마다 인용 ID가 검색 결과에 있는지, 유형에 맞는 근거를 인용했는지, 값이 맞는지 확인합니다."""
     evidence = {e.evidence_id: e for e in [*retrieval.chunks, *retrieval.nodes]}
@@ -147,8 +164,14 @@ def check_claims(draft: Draft, retrieval: RetrievalResult, as_of: date) -> Claim
         ClaimCheck(claim_id=mark, supported=False, note="claims에 없는 표시(근거 없는 주장)")
         for mark in sorted(marks - known)
     ]
-    # 문장이 빠지거나 바뀐 claim은 위에서 표시했습니다. 여기서는 그 밖의 차이(덧붙인 말, 순서, 중복)를 봅니다.
+    # 답변 전체의 문제는 "answer" 하나로 모읍니다.
+    # 문장이 빠지거나 바뀐 claim은 위에서 표시했으므로, 그 밖의 차이(덧붙인 말, 순서, 중복)만 봅니다.
+    answer_problems = []
     if sentences and all(s in answer for s in sentences) and (note := _answer_mismatch(answer, sentences)):
-        checks.append(ClaimCheck(claim_id="answer", supported=False, note=note))
+        answer_problems.append(note)
+    if draft.claims and (note := _unstated_designations(draft.claims, retrieval, as_of)):
+        answer_problems.append(note)
+    if answer_problems:
+        checks.append(ClaimCheck(claim_id="answer", supported=False, note="; ".join(answer_problems)))
     outside = [e.evidence_id for e in draft.evidence_path if e.evidence_id not in evidence]
     return ClaimReport(checks=checks, outside_path_ids=outside)

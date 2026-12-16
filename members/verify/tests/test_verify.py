@@ -19,7 +19,7 @@ from members.verify.agent import (
 )
 from members.verify.tools.check_claims import check_claims
 from members.verify.tools.decide_hold import MAX_RETRIES, decide_gate1
-from shared.answer import compose_answer
+from shared.answer import compose_answer, status_sentence
 from shared.contracts.schemas import Claim, EvidencePath, PathEdge, ReasonCode
 
 HOLD_R4 = Path(__file__).parent / "fixtures" / "state_hold_r4.json"
@@ -671,6 +671,125 @@ def test_answer_mismatch_holds_after_one_rewrite(state):
     verdict = _verdict(state)
 
     assert (verdict.status, verdict.hold_reasons) == ("HOLD", [ReasonCode.R5])
+
+
+# --- Gate 2: 지정 중인 성분은 빠짐없이 말하기 -------------------------------------
+# 문장 하나하나가 참이어도, 차단 성분을 빼고 해제된 성분만 말하면 읽는 사람은 사도 된다고 이해합니다.
+
+
+B, RULE_B = "ING-TEST-009", "44조의3①-7"
+ACTIVE = {"valid_from": D("2023-07-03"), "valid_to": None}
+ENDED = {"valid_from": D("2023-07-03"), "valid_to": D("2025-01-01")}
+FUTURE = {"valid_from": D("2027-01-01"), "valid_to": None}
+
+
+def _with_two_ingredients(state, a, b):
+    """fixture의 성분(ING)에 둘째 성분(B)을 더하고, 두 성분의 지정 기간을 a·b로 둡니다."""
+    retrieval = state["retrieval"]
+    nodes = [*retrieval.nodes]
+    for node_id, original in [(B, ING), (RULE_B, RULE)]:
+        node = next(n for n in retrieval.nodes if n.evidence_id == original)
+        nodes.append(node.model_copy(update={"evidence_id": node_id, "node_id": node_id}))
+    first = _edge(state, product_registered_at=None, **a)
+    second = _edge(state, product_registered_at=None, ingredient_id=B, rule_id=RULE_B, **b)
+    swap = {ING: B, RULE: RULE_B}
+    second = second.model_copy(update={"node_ids": [swap.get(i, i) for i in second.node_ids]})
+    state["retrieval"] = retrieval.model_copy(
+        update={"entities": [*retrieval.entities, B], "nodes": nodes, "paths": [first, second]}
+    )
+    return state
+
+
+def _say(state, *statements):
+    """(성분 ID, 상태) 목록대로 status 문장만 있는 초안을 만듭니다."""
+    claims = [
+        Claim(claim_id=f"c{n}", text=status_sentence(state["as_of"], ing, status), kind="status", evidence_ids=[ing])
+        for n, (ing, status) in enumerate(statements, 1)
+    ]
+    state["draft"] = state["draft"].model_copy(update={"claims": claims, "answer": compose_answer(claims)})
+    return state
+
+
+def test_saying_only_the_revoked_ingredient_hides_a_blocked_one(state):
+    _say(_with_two_ingredients(state, ACTIVE, ENDED), (B, "REVOKED"))
+
+    verdict = _verdict(state)
+
+    assert (verdict.status, verdict.hold_reasons) == ("RETRY", [ReasonCode.R5])
+    assert verdict.unsupported_claims == ["answer"]
+    assert verdict.claim_checks[0].supported  # 쓴 문장 자체는 참입니다
+    assert verdict.claim_checks[-1].note == f"지정 중인 성분의 상태 문장이 없음: 필요 '{DESIGNATED}'"
+
+
+def test_missing_blocked_ingredient_holds_after_one_rewrite(state):
+    _say(_with_two_ingredients(state, ACTIVE, ENDED), (B, "REVOKED"))
+    state["rewrites"] = 1
+
+    verdict = _verdict(state)
+
+    assert (verdict.status, verdict.hold_reasons) == ("HOLD", [ReasonCode.R5])
+
+
+@pytest.mark.parametrize(("said", "missing"), [(ING, B), (B, ING)], ids=["second-missing", "first-missing"])
+def test_every_blocked_ingredient_needs_its_own_sentence(state, said, missing):
+    _say(_with_two_ingredients(state, ACTIVE, ACTIVE), (said, "DESIGNATED"))
+
+    note = _check(state, "answer").note
+
+    assert status_sentence(state["as_of"], missing, "DESIGNATED") in note
+    assert status_sentence(state["as_of"], said, "DESIGNATED") not in note
+
+
+def test_rule_sentence_alone_does_not_count_as_saying_it_is_blocked(state):
+    claims = [state["draft"].claims[1].model_copy(update={"claim_id": "c1"})]
+    state["draft"] = state["draft"].model_copy(update={"claims": claims, "answer": compose_answer(claims)})
+
+    verdict = _verdict(state)
+
+    assert verdict.unsupported_claims == ["answer"]
+
+
+@pytest.mark.parametrize(("other", "status"), [(ENDED, "REVOKED"), (FUTURE, "NOT_YET_DESIGNATED")], ids=["revoked", "not-yet"])
+def test_ingredient_that_is_not_blocked_may_be_left_out(state, other, status):
+    _say(_with_two_ingredients(state, ACTIVE, other), (ING, "DESIGNATED"))
+
+    assert _verdict(state).status == "BLOCKED"
+
+
+@pytest.mark.parametrize("order", [1, -1], ids=["blocked-first", "blocked-last"])
+def test_saying_both_passes_in_either_order(state, order):
+    _say(_with_two_ingredients(state, ACTIVE, ENDED), *[(ING, "DESIGNATED"), (B, "REVOKED")][::order])
+
+    assert _verdict(state).status == "BLOCKED"
+
+
+def test_redesignated_ingredient_needs_one_sentence(state):
+    _with_paths(state, [_edge(state, **ENDED), _edge(state, valid_from=D("2026-01-01"), valid_to=None)])
+    _say(state, (ING, "DESIGNATED"))
+
+    assert _verdict(state).status == "BLOCKED"
+
+
+def test_missing_sentence_and_added_text_are_reported_together(state):
+    _say(_with_two_ingredients(state, ACTIVE, ENDED), (B, "REVOKED"))
+    _with_answer(state, state["draft"].answer + " 안심하고 구매하세요.")
+
+    verdict = _verdict(state)
+
+    assert verdict.unsupported_claims == ["answer"]
+    assert "안심하고 구매하세요" in verdict.claim_checks[-1].note
+    assert "지정 중인 성분의 상태 문장이 없음" in verdict.claim_checks[-1].note
+
+
+def test_writer_states_every_blocked_ingredient(state):
+    """Writer는 성분마다 status 문장을 만들므로, 이 규칙 때문에 막히지 않아야 합니다."""
+    _with_two_ingredients(state, ACTIVE, ENDED)
+    state.update(reasoning_node(state))
+
+    report = check_claims(state["draft"], state["retrieval"], state["as_of"])
+
+    assert [c.kind for c in state["draft"].claims].count("status") == 2
+    assert report.passed, report.checks
 
 
 # --- 초안 전 판정(수정본 흐름: Verifier → Writer) ---------------------------------
