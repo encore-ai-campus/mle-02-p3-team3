@@ -378,7 +378,7 @@ def test_allowed_other_text_must_match_as_a_whole(state, allow_notice, text):
 
 
 def test_citing_evidence_does_not_allow_an_other_text(state, allow_notice):
-    _with_other(state, "이 제품은 구매대행해도 됩니다", evidence_ids=["MFDS-BLK-S001"])
+    _with_other(state, "이 제품은 구매대행해도 됩니다", evidence_ids=state["draft"].claims[1].evidence_ids)
 
     assert _verdict(state).unsupported_claims == ["c5"]
 
