@@ -20,7 +20,15 @@ from shared.contracts.schemas import (
 from .timeline import ingredient_statuses
 
 MARK_PATTERN = re.compile(r"\[(c\d+)\]")
-DATE_PATTERN = re.compile(r"\d{4}-\d{2}-\d{2}")
+# 2023-07-03, 2023.07.03, 2023. 7. 3., 2023/07/03, 2023년 7월 3일. "제2023-45-1호" 같은 공고 번호는 날짜로 읽지 않습니다.
+DATE_PATTERN = re.compile(
+    r"(?<!\d)(\d{4})\s*(?:[-./]|년)\s*(\d{1,2})\s*(?:[-./]|월)\s*(\d{1,2})(?!\d)(?!\s*호)"
+)
+ITEM_PATTERN = re.compile(r"제\s*(\d+)\s*호")
+NEGATION_PATTERN = re.compile(r"아니|아닌|아님|아닙|않|(?:대상|이력|내역|기록|적)(?:이|은|도|에)?\s*없")
+NOT_REVOKED_PATTERN = re.compile(
+    r"해제(?:되지|하지)\s*(?:는|도)?\s*(?:않|아니)|해제(?:된|한)?\s*(?:적|이력|기록|내역)(?:이|은|도)?\s*없"
+)
 
 STATUS_SOURCES = {"block_product", "block_ingredient"}
 DATE_SOURCES = {"block_ingredient", "notice"}
@@ -44,7 +52,10 @@ class ClaimReport:
 
 
 def _claimed_status(text: str) -> str | None:
-    negated = "아니" in text or "않" in text
+    rest, not_revoked = NOT_REVOKED_PATTERN.subn("", text)
+    if not_revoked:  # "해제되지 않았다"는 해제 주장이 아니라 지정 중 주장입니다
+        return _claimed_status(rest) or "DESIGNATED"
+    negated = bool(NEGATION_PATTERN.search(text))
     if "해제" in text:
         return "REVOKED"
     if "지정 전" in text or "지정되지" in text:
@@ -58,6 +69,31 @@ def _status_matches(claimed: str, actual: str) -> bool:
     if claimed == "NOT_BLOCKED":
         return actual in ("REVOKED", "NOT_YET_DESIGNATED")
     return claimed == actual
+
+
+def _check_item_numbers(text: str, cited_rule_ids: set[str]) -> list[str]:
+    """문장에 쓴 "제N호"가 인용한 호 노드(rule_id 끝의 -N)와 같은지 봅니다."""
+    cited = {tail for i in cited_rule_ids if (tail := i.rpartition("-")[2]).isdigit()}
+    written = set(ITEM_PATTERN.findall(text))
+    if not cited or written <= cited:
+        return []
+    def show(numbers: set[str]) -> str:
+        return ", ".join(f"제{n}호" for n in sorted(numbers, key=int))
+
+    return [f"호 불일치: 주장 {show(written)}, 인용 근거 {show(cited)}"]
+
+
+def _check_dates(text: str, allowed: set[date]) -> list[str]:
+    problems = []
+    for found in DATE_PATTERN.finditer(text):
+        try:
+            written = date(*map(int, found.groups()))
+        except ValueError:
+            problems.append(f"없는 날짜: {found.group()}")
+            continue
+        if written not in allowed:
+            problems.append(f"날짜 불일치: {written}")
+    return problems
 
 
 def _check_kind(claim: Claim, cited: list[Evidence], retrieval: RetrievalResult, as_of: date) -> list[str]:
@@ -82,8 +118,11 @@ def _check_kind(claim: Claim, cited: list[Evidence], retrieval: RetrievalResult,
             problems.append(f"상태 불일치: 주장 {claimed}, 기준일 판정 {', '.join(sorted(actual))}")
     elif claim.kind == "date" and not sources & DATE_SOURCES:
         problems.append("날짜 주장에 지정·해제일을 가진 성분 근거나 공고가 없음")
-    elif claim.kind == "rule" and not cited_ids & rule_ids:
-        problems.append("호 주장에 경로의 rule_id 근거가 없음")
+    elif claim.kind == "rule":
+        if cited_ids & rule_ids:
+            problems += _check_item_numbers(claim.text, cited_ids & rule_ids)
+        else:
+            problems.append("호 주장에 경로의 rule_id 근거가 없음")
     elif claim.kind == "article" and not any(
         e.source == "law_article" and e.evidence_id not in rule_ids for e in cited
     ):
@@ -106,10 +145,7 @@ def _check_kind(claim: Claim, cited: list[Evidence], retrieval: RetrievalResult,
     allowed |= {d for e in edges for d in (e.valid_from, e.valid_to) if d}
     allowed |= {p.product_registered_at for p in scope if p.product_registered_at}
     allowed |= {d for e in cited for d in (e.effective_date, e.effective_to) if d}
-    for written in DATE_PATTERN.findall(claim.text):
-        if date.fromisoformat(written) not in allowed:
-            problems.append(f"날짜 불일치: {written}")
-    return problems
+    return problems + _check_dates(claim.text, allowed)
 
 
 def check_claims(draft: Draft, retrieval: RetrievalResult, as_of: date) -> ClaimReport:

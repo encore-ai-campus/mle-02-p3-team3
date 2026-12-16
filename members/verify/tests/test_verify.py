@@ -402,6 +402,76 @@ def test_gate2_without_draft_is_not_passed(state):
     assert gate2_node(state)["verdict"].hold_reasons == [ReasonCode.R5]
 
 
+@pytest.mark.parametrize(
+    "text",
+    ["반입차단 대상이 아닙니다", "반입차단 대상 아님", "반입차단 대상이 아닌 제품이다", "차단 대상이 없다", "지정된 적이 없다"],
+)
+def test_negated_status_forms_are_read_as_not_blocked(state, text):
+    """지정 중인 제품을 어떤 부정 표현으로든 차단 아님이라고 쓰면 통과시키지 않습니다."""
+    _with_claim(state, claim_id="c1", text=f"샘플제품A는 {text}")
+
+    verdict = _verdict(state)
+
+    assert verdict.unsupported_claims == ["c1"]
+    assert "주장 NOT_BLOCKED" in verdict.claim_checks[0].note
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["해제되지 않아 현재도 반입차단 제품이다", "해제 이력이 없는 반입차단 제품이다", "해제된 적 없다", "지정이 해제되지 않았다"],
+)
+def test_negated_release_is_read_as_designated(state, text):
+    """"해제"라는 낱말이 있어도 해제되지 않았다는 문장은 지정 중 주장입니다."""
+    _with_claim(state, claim_id="c1", text=f"샘플제품A는 {text}")
+
+    assert _verdict(state).status == "BLOCKED"
+
+
+@pytest.mark.parametrize("written", ["2023년 7월 4일", "2023.07.04", "2023. 7. 4.", "2023/07/04"])
+def test_wrong_date_is_unsupported_in_any_common_notation(state, written):
+    _with_claim(state, text=f"샘플성분A는 {written}에 반입차단 성분으로 지정됐다")
+
+    verdict = _verdict(state)
+
+    assert verdict.unsupported_claims == ["c2"]
+    assert "날짜 불일치" in verdict.claim_checks[1].note
+
+
+@pytest.mark.parametrize("written", ["2023년 7월 3일", "2023.07.03", "2023. 7. 3.", "2023/07/03"])
+def test_right_date_passes_in_any_common_notation(state, written):
+    _with_claim(state, text=f"샘플성분A는 {written}에 반입차단 성분으로 지정됐다")
+
+    assert _verdict(state).status == "BLOCKED"
+
+
+@pytest.mark.parametrize("written", ["2023-02-30", "2023년 13월 1일"])
+def test_impossible_date_is_unsupported_instead_of_crashing(state, written):
+    _with_claim(state, text=f"샘플성분A는 {written}에 반입차단 성분으로 지정됐다")
+
+    verdict = _verdict(state)
+
+    assert verdict.unsupported_claims == ["c2"]
+    assert "없는 날짜" in verdict.claim_checks[1].note
+
+
+@pytest.mark.parametrize("text", ["지정 근거는 제44조의3 제1항제6호다", "지정 근거는 제2호와 제6호다"])
+def test_rule_claim_with_wrong_item_number_is_unsupported(state, text):
+    """맞는 호 노드를 인용해도 문장에 쓴 호 번호가 다르면 통과시키지 않습니다."""
+    _with_claim(state, claim_id="c3", text=text)
+
+    verdict = _verdict(state)
+
+    assert verdict.unsupported_claims == ["c3"]
+    assert "호 불일치" in verdict.claim_checks[2].note
+
+
+@pytest.mark.parametrize("text", ["지정 근거는 제44조의3 제1항 제 2 호다", "지정 근거는 시행규칙의 해당 호다"])
+def test_rule_claim_with_right_or_no_item_number_passes(state, text):
+    _with_claim(state, claim_id="c3", text=text)
+
+    assert _verdict(state).status == "BLOCKED"
+
+
 # --- 초안 전 판정(수정본 흐름: Verifier → Writer) ---------------------------------
 
 
