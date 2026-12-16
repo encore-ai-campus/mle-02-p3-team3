@@ -2,15 +2,59 @@
 
 from __future__ import annotations
 
+import re
+import unicodedata
 from datetime import date, datetime
 from typing import Any
 
 from shared.contracts.schemas import Evidence, RetrievalResult
 
-from .tools.resolve_entity import EntityResolver, resolve_entity
+from .tools.resolve_entity import EntityResolver, normalize_name, resolve_entity
 
 _SNAPSHOT_DATE = date(2026, 12, 13)
 _RESOLVER: EntityResolver | None = None
+
+_MENTION_BOUNDARY = r"""[\s,.;:!?()\[\]{}<>"'“”‘’|/\\]"""
+_NAME_SEPARATORS = r"[\s\-‐‑‒–—―−·ㆍ]*"
+_MENTION_ENDING = r"(?:만으로도|으로|에서|은|는|이|가|을|를|의|도|만|과|와|로|에|인)?"
+_NEGATED_MENTION = re.compile(
+    r"""^[\s"'“”‘’()]*"""
+    r"(?:전혀\s*)?(?:없|아니|아닌|제외|무첨가|미함유|불포함|"
+    r"(?:들어\s*있|포함하|함유하|들)지\s*않)"
+)
+
+
+def _positive_ingredient_mentions(question: str, resolver: EntityResolver) -> set[str]:
+    """Find locally bounded names before promoting embedded resolver candidates."""
+    query = unicodedata.normalize("NFKC", question).casefold()
+    compact_query = normalize_name(query)
+    matches: set[str] = set()
+    negated: set[str] = set()
+    for index in (resolver.ingredient_names, resolver.ingredient_aliases):
+        for name, ids in index.items():
+            if not name or name not in compact_query:
+                continue
+            spelling = _NAME_SEPARATORS.join(map(re.escape, name))
+            pattern = (
+                rf"(?:^|(?<={_MENTION_BOUNDARY})){spelling}{_MENTION_ENDING}"
+                rf"(?=$|{_MENTION_BOUNDARY})"
+            )
+            for mention in re.finditer(pattern, query):
+                before = query[:mention.start()]
+                after = query[mention.end():]
+                # Adjacent Latin words can be parts of an unlisted compound.
+                if re.match(r"[a-z]", name) and re.search(
+                    rf"[a-z][a-z0-9]*{_NAME_SEPARATORS}$", before
+                ):
+                    continue
+                if re.search(r"[a-z]$", name) and re.match(r"\s+[a-z]", after):
+                    continue
+                if _NEGATED_MENTION.match(after):
+                    negated.update(ids)
+                else:
+                    matches.update(ids)
+    return matches - negated
+
 
 
 def _as_date(value: Any) -> date | None:
@@ -84,10 +128,18 @@ def search_node(state) -> dict[str, RetrievalResult]:
 
     resolver = _resolver()
     candidates = resolve_entity(question, resolver)
+    ingredient_ids = {item["id"] for item in candidates if item["kind"] == "성분"}
+    positive_ids = _positive_ingredient_mentions(question, resolver)
+    for entity_id in sorted(positive_ids - ingredient_ids):
+        candidates.append({"kind": "성분", "id": entity_id, "tier": 3})
+    unique_ingredient = len(ingredient_ids | positive_ids) == 1
     entities: list[str] = []
     unmatched: list[str] = []
     nodes: dict[str, Evidence] = {}
-    match_tiers = [item["tier"] for item in candidates if isinstance(item.get("tier"), int)]
+    match_tiers = [
+        min(item["tier"], 3) if item["id"] in positive_ids else item["tier"]
+        for item in candidates
+    ]
 
     for candidate in candidates:
         entity_id = str(candidate.get("id") or "")
@@ -99,7 +151,14 @@ def search_node(state) -> dict[str, RetrievalResult]:
             and len(entity_id) == len("ING-") + 6
             and entity_id[4:].isdigit()
         )
-        if candidate.get("confirmed") and is_contract_id:
+        confirmed = candidate.get("confirmed")
+        if candidate["kind"] == "성분":
+            confirmed = (
+                unique_ingredient
+                and entity_id in positive_ids
+                and resolver.ingredients[entity_id]["review_status"] in {"APPROVED", "VERIFIED", "REVIEWED"}
+            )
+        if confirmed and is_contract_id:
             evidence = _evidence(candidate, resolver)
             if evidence is not None:
                 entities.append(entity_id)
