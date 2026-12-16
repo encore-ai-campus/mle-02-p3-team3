@@ -293,7 +293,7 @@ def test_gate1_hold_wins_over_bad_claims_but_reports_them(state):
 
 
 def test_citation_outside_retrieval_retries_then_holds_with_r5(state):
-    _with_claim(state, evidence_ids=["MFDS-BLK-S001", "DOC-EX-999"])
+    _with_claim(state, evidence_ids=["ING-TEST-001", "DOC-EX-999"])
 
     first = _verdict(state)
     state["rewrites"] = 1

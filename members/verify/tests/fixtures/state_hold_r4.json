@@ -3,7 +3,7 @@
   "as_of": "2026-12-14",
   "retrieval": {
     "entities": [
-      "MFDS-BLK-S002"
+      "ING-TEST-002"
     ],
     "match_tier": 1,
     "unmatched_mentions": [],
@@ -18,10 +18,10 @@
     ],
     "nodes": [
       {
-        "evidence_id": "MFDS-BLK-S002",
+        "evidence_id": "ING-TEST-002",
         "source": "block_ingredient",
         "text": "라즈베리 케톤, 상태: 해제, 지정일 2023-07-03, 해제일 2024-04-15",
-        "node_id": "MFDS-BLK-S002",
+        "node_id": "ING-TEST-002",
         "effective_date": "2024-04-15"
       },
       {
@@ -40,12 +40,12 @@
     "paths": [
       {
         "node_ids": [
-          "MFDS-BLK-S002",
+          "ING-TEST-002",
           "44조의3①-X",
           "DOC-MFDS-s0e5f6-001"
         ],
         "edge": {
-          "ingredient_id": "MFDS-BLK-S002",
+          "ingredient_id": "ING-TEST-002",
           "rule_id": "44조의3①-X",
           "relation": "BLOCKED_BY",
           "valid_from": "2023-07-03",
@@ -55,12 +55,12 @@
       },
       {
         "node_ids": [
-          "MFDS-BLK-S002",
+          "ING-TEST-002",
           "44조의3②-X",
           "DOC-MFDS-s0e5f6-001"
         ],
         "edge": {
-          "ingredient_id": "MFDS-BLK-S002",
+          "ingredient_id": "ING-TEST-002",
           "rule_id": "44조의3②-X",
           "relation": "RELEASED_BY",
           "valid_from": "2024-04-15",
@@ -78,16 +78,16 @@
         "text": "라즈베리 케톤은 2026-12-14 현재 반입차단 성분이다",
         "kind": "status",
         "evidence_ids": [
-          "MFDS-BLK-S002"
+          "ING-TEST-002"
         ]
       }
     ],
     "evidence_path": [
       {
-        "evidence_id": "MFDS-BLK-S002",
+        "evidence_id": "ING-TEST-002",
         "source": "block_ingredient",
         "text": "라즈베리 케톤",
-        "node_id": "MFDS-BLK-S002"
+        "node_id": "ING-TEST-002"
       },
       {
         "evidence_id": "44조의3①-X",
