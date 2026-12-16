@@ -18,6 +18,7 @@ from members.verify.agent import (
 )
 from members.verify.tools.check_claims import check_claims
 from members.verify.tools.decide_hold import MAX_RETRIES, decide_gate1
+from shared.answer import compose_answer
 from shared.contracts.schemas import Claim, EvidencePath, PathEdge, ReasonCode
 
 HOLD_R4 = Path(__file__).parent / "fixtures" / "state_hold_r4.json"
@@ -47,7 +48,12 @@ def _with_paths(state, paths):
 def _with_claim(state, claim_id="c2", **changes):
     draft = state["draft"]
     claims = [c.model_copy(update=changes) if c.claim_id == claim_id else c for c in draft.claims]
-    state["draft"] = draft.model_copy(update={"claims": claims})
+    state["draft"] = draft.model_copy(update={"claims": claims, "answer": compose_answer(claims)})
+    return state
+
+
+def _with_answer(state, answer):
+    state["draft"] = state["draft"].model_copy(update={"answer": answer})
     return state
 
 
@@ -89,7 +95,7 @@ def _revoked_state_with_claim(text, as_of=None):
     state = load_state(HOLD_R4)
     claims = [state["draft"].claims[0].model_copy(update={"text": text})]
     state["draft"] = state["draft"].model_copy(
-        update={"claims": claims, "answer": "라즈베리 케톤은 해제되었습니다 [c1]."}
+        update={"claims": claims, "answer": compose_answer(claims)}
     )
     if as_of:
         state["as_of"] = as_of
@@ -330,7 +336,7 @@ def test_fact_claim_without_evidence_fails_but_other_kind_is_allowed(state):
     draft = state["draft"]
     note = Claim(claim_id="c5", text="기준일 안내입니다", kind="other")
     state["draft"] = draft.model_copy(
-        update={"claims": [*draft.claims, note], "answer": draft.answer + " 기준일 안내입니다 [c5]"}
+        update={"claims": [*draft.claims, note], "answer": compose_answer([*draft.claims, note])}
     )
     assert _verdict(state).status == "BLOCKED"
 
@@ -400,6 +406,200 @@ def test_gate2_without_draft_is_not_passed(state):
     state["draft"] = None
 
     assert gate2_node(state)["verdict"].hold_reasons == [ReasonCode.R5]
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["반입차단 대상이 아닙니다", "반입차단 대상 아님", "반입차단 대상이 아닌 제품이다", "차단 대상이 없다", "지정된 적이 없다"],
+)
+def test_negated_status_forms_are_read_as_not_blocked(state, text):
+    """지정 중인 제품을 어떤 부정 표현으로든 차단 아님이라고 쓰면 통과시키지 않습니다."""
+    _with_claim(state, claim_id="c1", text=f"샘플제품A는 {text}")
+
+    verdict = _verdict(state)
+
+    assert verdict.unsupported_claims == ["c1"]
+    assert "주장 NOT_BLOCKED" in verdict.claim_checks[0].note
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["해제되지 않아 현재도 반입차단 제품이다", "해제 이력이 없는 반입차단 제품이다", "해제된 적 없다", "지정이 해제되지 않았다"],
+)
+def test_negated_release_is_read_as_designated(state, text):
+    """"해제"라는 낱말이 있어도 해제되지 않았다는 문장은 지정 중 주장입니다."""
+    _with_claim(state, claim_id="c1", text=f"샘플제품A는 {text}")
+
+    assert _verdict(state).status == "BLOCKED"
+
+
+@pytest.mark.parametrize("written", ["2023년 7월 4일", "2023.07.04", "2023. 7. 4.", "2023/07/04"])
+def test_wrong_date_is_unsupported_in_any_common_notation(state, written):
+    _with_claim(state, text=f"샘플성분A는 {written}에 반입차단 성분으로 지정됐다")
+
+    verdict = _verdict(state)
+
+    assert verdict.unsupported_claims == ["c2"]
+    assert "날짜 불일치" in verdict.claim_checks[1].note
+
+
+@pytest.mark.parametrize("written", ["2023년 7월 3일", "2023.07.03", "2023. 7. 3.", "2023/07/03"])
+def test_right_date_passes_in_any_common_notation(state, written):
+    _with_claim(state, text=f"샘플성분A는 {written}에 반입차단 성분으로 지정됐다")
+
+    assert _verdict(state).status == "BLOCKED"
+
+
+@pytest.mark.parametrize("written", ["2023-02-30", "2023년 13월 1일"])
+def test_impossible_date_is_unsupported_instead_of_crashing(state, written):
+    _with_claim(state, text=f"샘플성분A는 {written}에 반입차단 성분으로 지정됐다")
+
+    verdict = _verdict(state)
+
+    assert verdict.unsupported_claims == ["c2"]
+    assert "없는 날짜" in verdict.claim_checks[1].note
+
+
+@pytest.mark.parametrize("text", ["지정 근거는 제44조의3 제1항제6호다", "지정 근거는 제2호와 제6호다"])
+def test_rule_claim_with_wrong_item_number_is_unsupported(state, text):
+    """맞는 호 노드를 인용해도 문장에 쓴 호 번호가 다르면 통과시키지 않습니다."""
+    _with_claim(state, claim_id="c3", text=text)
+
+    verdict = _verdict(state)
+
+    assert verdict.unsupported_claims == ["c3"]
+    assert "호 불일치" in verdict.claim_checks[2].note
+
+
+@pytest.mark.parametrize("text", ["지정 근거는 제44조의3 제1항 제 2 호다", "지정 근거는 시행규칙의 해당 호다"])
+def test_rule_claim_with_right_or_no_item_number_passes(state, text):
+    _with_claim(state, claim_id="c3", text=text)
+
+    assert _verdict(state).status == "BLOCKED"
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["지정 근거는 제44조의3 제2항 제2호다", "지정 근거는 44조의3②-2다", "지정 근거는 제44조의3 제2항이다",
+     "지정 근거는 제1항제2호와 제2항제2호다"],
+)
+def test_rule_claim_with_wrong_paragraph_is_unsupported(state, text):
+    """호 번호가 같아도 문장에 적은 항이 인용한 rule_id의 항과 다르면 통과시키지 않습니다."""
+    _with_claim(state, claim_id="c3", text=text)
+
+    verdict = _verdict(state)
+
+    assert verdict.unsupported_claims == ["c3"]
+    assert "항 불일치" in verdict.claim_checks[2].note
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["지정 근거는 44조의3①-2다", "지정 근거는 제44조의3 제 1 항의 제 2 호다", "지정 근거는 제44조의3 제1항이다", "지정 근거는 제2호다"],
+)
+def test_rule_claim_with_right_or_no_paragraph_passes(state, text):
+    _with_claim(state, claim_id="c3", text=text)
+
+    assert _verdict(state).status == "BLOCKED"
+
+
+@pytest.mark.parametrize(("text", "supported"), [("제1항제2호와 제2항제3호", True), ("제1항제3호", False)])
+def test_paragraph_and_item_are_compared_as_a_pair(state, text, supported):
+    """호 노드를 둘 인용했을 때, 한쪽의 항과 다른 쪽의 호를 섞어 쓴 문장은 막습니다."""
+    retrieval = state["retrieval"]
+    other = next(n for n in retrieval.nodes if n.evidence_id == "44조의3①-2").model_copy(
+        update={"evidence_id": "44조의3②-3", "node_id": "44조의3②-3"}
+    )
+    state["retrieval"] = retrieval.model_copy(
+        update={"nodes": [*retrieval.nodes, other], "paths": [retrieval.paths[0], _edge(state, rule_id="44조의3②-3")]}
+    )
+    _with_claim(state, claim_id="c3", text=text, evidence_ids=["44조의3①-2", "44조의3②-3"])
+
+    report = check_claims(state["draft"], state["retrieval"], state["as_of"])
+
+    assert report.checks[2].supported is supported
+
+
+# --- Gate 2: answer와 claims 일치 -------------------------------------------------
+
+
+def test_compose_answer_puts_mark_before_period_and_joins_in_claim_order():
+    claims = [
+        Claim(claim_id="c1", text="첫 문장이다", kind="other"),
+        Claim(claim_id="c2", text=" 둘째 문장이다. ", kind="other"),
+    ]
+
+    assert compose_answer(claims) == "첫 문장이다 [c1]. 둘째 문장이다 [c2]."
+
+
+def test_answer_saying_the_opposite_of_its_claim_is_unsupported(state):
+    """claims는 맞고 사용자에게 보이는 문장만 반대로 쓴 초안입니다."""
+    claim = state["draft"].claims[0]
+    _with_answer(state, state["draft"].answer.replace(claim.text, "샘플제품A는 반입차단 대상이 아니다"))
+
+    verdict = _verdict(state)
+
+    assert (verdict.status, verdict.hold_reasons) == ("RETRY", [ReasonCode.R5])
+    assert verdict.unsupported_claims == ["c1"]
+    assert "답변 문장이 claim 문장과 다름" in verdict.claim_checks[0].note
+
+
+@pytest.mark.parametrize("where", ["before", "between", "after"])
+def test_unmarked_sentence_in_answer_is_unsupported(state, where):
+    extra = "이 제품은 안전하므로 구매대행해도 됩니다."
+    answer = state["draft"].answer
+    answer = {
+        "before": f"{extra} {answer}",
+        "between": answer.replace("[c1].", f"[c1]. {extra}"),
+        "after": f"{answer} {extra}",
+    }[where]
+    _with_answer(state, answer)
+
+    verdict = _verdict(state)
+
+    assert (verdict.status, verdict.hold_reasons) == ("RETRY", [ReasonCode.R5])
+    assert verdict.unsupported_claims == ["answer"]
+    assert extra in verdict.claim_checks[-1].note
+
+
+def test_words_inserted_in_front_of_a_claim_sentence_are_unsupported(state):
+    """claim 문장을 그대로 품고 있어도 앞에 말을 붙이면 뜻이 달라질 수 있습니다."""
+    _with_answer(state, "다음은 사실이 아닙니다: " + state["draft"].answer)
+
+    assert _verdict(state).unsupported_claims == ["answer"]
+
+
+def test_sentences_out_of_claim_order_are_unsupported(state):
+    _with_answer(state, compose_answer(list(reversed(state["draft"].claims))))
+
+    verdict = _verdict(state)
+
+    assert verdict.unsupported_claims == ["answer"]
+    assert "순서" in verdict.claim_checks[-1].note
+
+
+def test_repeated_claim_sentence_is_unsupported(state):
+    first = compose_answer(state["draft"].claims[:1])
+    _with_answer(state, f"{state['draft'].answer} {first}")
+
+    assert _verdict(state).unsupported_claims == ["answer"]
+
+
+@pytest.mark.parametrize("separator", ["\n", "\n\n", "  "])
+def test_line_breaks_and_extra_spaces_between_sentences_pass(state, separator):
+    """줄바꿈·공백 차이는 문장을 바꾸지 않으므로 재작성 사유가 아닙니다."""
+    _with_answer(state, state["draft"].answer.replace("]. ", f"].{separator}"))
+
+    assert _verdict(state).status == "BLOCKED"
+
+
+def test_answer_mismatch_holds_after_one_rewrite(state):
+    _with_answer(state, state["draft"].answer + " 안심하고 구매하세요.")
+    state["rewrites"] = 1
+
+    verdict = _verdict(state)
+
+    assert (verdict.status, verdict.hold_reasons) == ("HOLD", [ReasonCode.R5])
 
 
 # --- 초안 전 판정(수정본 흐름: Verifier → Writer) ---------------------------------
