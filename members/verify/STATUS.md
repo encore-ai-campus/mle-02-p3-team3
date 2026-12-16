@@ -10,7 +10,7 @@
 |---|---|
 | 판정 기준 | 기획서 **수정본** 4장 보류 규칙 (R1~R7) |
 | 구현 | Gate 1(R1·R2·R3·R4·R6·R7, **초안 전 호출 가능**), Gate 2(R5, 주장↔근거 대조), 180일 자료 기준일 경고, `verify_node` 단독 실행 |
-| 테스트 | 저장소 전체 141개 통과 (검증 관련 79, 평가 실행기·지표·골든셋 22, 단계 fixtures 9 포함), Ruff 통과 |
+| 테스트 | 저장소 전체 163개 통과 (검증 관련 92, 평가 실행기·지표·골든셋 22, 단계 fixtures 9 포함), Ruff 통과 |
 | 다음 체크포인트 | CP1 12/15 공통 기반, CP2 12/17 에이전트 단독 실행 |
 | 브랜치 | `verify/claims`, `shared/state-v1` (푸시함). PR은 공통 계약 → 검증 순서 |
 
@@ -65,6 +65,7 @@ flowchart TD
 |---|---|
 | 주장이 인용한 ID가 `retrieval.evidence_ids()` 안에 있는가 | R5 |
 | 답변의 `[cN]` 표시와 `claims`의 `claim_id`가 같은가 | R5 |
+| `answer`가 `shared.answer.compose_answer(claims)`와 같은가: `{text} [c1].`를 claims 순서대로 이은 문장 (줄바꿈·연속 공백 차이는 허용). 바뀐 문장은 그 claim, 덧붙인 말·순서·중복은 `answer`로 표시 | R5 |
 | 사실 주장(`kind != other`)에 근거 ID가 있는가 | R5 |
 | 인용한 공고가 그 성분 경로의 `notice_doc_id`와 같은가 (경로에 값이 있을 때만) | R5 |
 | 유형에 맞는 근거를 인용했는가 (status→제품·성분, date→성분·공고, rule→경로의 rule_id, article→상위 조문) | R5 |
@@ -128,7 +129,8 @@ flowchart TD
 - [ ] `as_of` 의미: 질문 속 날짜와 사용자 지정 날짜를 나눌지(본안의 `query_as_of`/`data_as_of`). 지금은 `as_of` → `draft.as_of_used` → 오늘 순
 - [ ] R5 재작성이 되돌아갈 곳 (검색인지 추론인지). 지금은 `RETRY` + `R5`로만 표시
 - [x] **`answer`와 `claims` 연결 규칙** — 12/16 추론 담당(주승우)과 합의: Writer는 `claims[].text`에 `[cN]`을 붙여 `answer`를 만들고, 검증은 `answer`가 그 조합과 일치하는지 검사
-- [ ] 위 합의 구현 (별도 PR): 조합 형식(구분자·문장부호)을 정하고 `answer` 일치 검사 추가, 공유 fixture의 `answer`를 그 형식으로 교체. 지금은 `answer`를 대조하지 않음
+- [x] 위 합의 구현: 형식은 `shared/answer.py`의 `compose_answer`. Writer와 검증이 같은 함수를 씀. 공유 fixture의 `answer`를 이 형식으로 교체함, 팀 승인 필요
+- [ ] **`kind=other` 주장의 허용 범위** (추론 담당과): `other`는 근거 검사를 하지 않아, "이 제품은 안전하므로 구매대행해도 됩니다"를 `other` 주장으로 넣으면 `answer` 일치 검사까지 통과해 `BLOCKED`로 나감. 후보: `other`를 코드가 정한 안내 문구로만 제한하거나, Writer가 `other`를 내지 않기
 - [ ] `PathEdge.legal_rule_id` 추가 (법과 데이터의 호가 다른 R6 사례)
 - [x] 규칙 ID 표기 `44조의3①-2`("제" 없음)로 통일 — 12/15 PR #18, fixture·테스트 반영
 - [x] `Evidence.effective_to`, `PathEdge.notice_doc_id` 추가 (선택 필드) — 12/15 PR #18 논의 후 계약 PR로 반영, 팀 승인 필요
