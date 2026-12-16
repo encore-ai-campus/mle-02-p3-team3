@@ -3,7 +3,7 @@ ING-000007,1,4-PrO DMT,4-PrO DMT,4-PrO DMT,4-PrO DMT,,,Y,Y,2026-11-05,,「수입
 ING-000115,2,메트암페타민,메트암페타민,Methamphetamine,Methamphetamine,"메트암페타민의 이성체( N,N-Dimethyl phenethylamine 등) ","메트암페타민의 이성체( N,N-Dimethyl phenethylamine 등) ",Y,Y,2026-11-05,,「수입식품안전관리 특별법」 제25조의3제1항 및 같은 법 시행규칙 제44조의3제1항제1호,,NO,,NO_ID_FIELD,PENDING,,,,,
 ING-000024,3,N-데스메틸실데나필,N-데스메틸실데나필,N-desmethylsildenafil,N-desmethylsildenafil,,,Y,Y,2026-08-27,,「수입식품안전관리 특별법」 제25조의3제1항 및 같은 법 시행규칙 제44조의3제1항제3호,,NO,,NO_ID_FIELD,PENDING,,,,,
 ING-000256,4,타펜타돌,타펜타돌,Tapentadol,Tapentadol,,,Y,Y,2026-07-31,,「수입식품안전관리 특별법」제25조의3제1항 및 같은 법 시행규칙 제44조의3제1항제1호,,NO,,NO_ID_FIELD,PENDING,,,,,
-ING-000200,5,에보디아민,에보디아민,Evodiamine,Evodiamine,,,Y,Y,2026-02-05,,「수입식품안전관리 특별법」 제25조의3제1항 및 같은 법 시행규칙 제44조의3제1항제2호,,NO,,NO_ID_FIELD,PENDING,,,,,
+ING-000200,5,에보디아민,에보디아민,Evodiamine,Evodiamine,,,Y,Y,2026-02-05,,「수입식품안전관리 특별법」 제25조의3제1항 및 같은 법 시행규칙 제44조의3제1항제2호,,NO,,NO_ID_FIELD,PENDING,,,유종혁,APPROVE,"2026-12-16 data.go.kr 15132686 재조회. 한글명·영문명·별칭·상태·지정일·해제일·사유 원천과 일치. ID 중복 없음, 조건 문구 없음."
 ING-000285,6,프로메타진,프로메타진,Promethazine,Promethazine,,,Y,Y,2026-02-05,,「수입식품안전관리 특별법」 제25조의3제1항 및 같은 법 시행규칙 제44조의3제1항제2호,,NO,,NO_ID_FIELD,PENDING,,,,,
 ING-000008,7,4-아미노안티피린,4-아미노안티피린,4-Aminoantipyrine,4-Aminoantipyrine,,,Y,Y,2026-02-05,,「수입식품안전관리 특별법」 제25조의3제1항 및 같은 법 시행규칙 제44조의3제1항제2호,,NO,,NO_ID_FIELD,PENDING,,,,,
 ING-000144,8,벤프로페린,벤프로페린,Benproperine,Benproperine,,,Y,Y,2026-02-05,,「수입식품안전관리 특별법」 제25조의3제1항 및 같은 법 시행규칙 제44조의3제1항제2호,,NO,,NO_ID_FIELD,PENDING,,,,,
@@ -36,8 +36,8 @@ ING-000018,33,HHCP,HHCP,HHCP,HHCP,Hexahydrocannabiphorol,Hexahydrocannabiphorol,
 ING-000261,34,테오브로민,테오브로민,Theobromine,Theobromine,,,Y,Y,2023-12-05,,"「수입식품안전관리 특별법」 제25조의3제1항 및 같은 법 시행규칙 제44조의3제1항제2호
 ",,NO,,NO_ID_FIELD,PENDING,,,,,
 ING-000155,35,비스프레노르타다라필,비스프레노르타다라필,Bisprenortadalafil,Bisprenortadalafil,,,Y,Y,2023-09-21,,「수입식품안전관리 특별법」 제25조의3제1항 및 같은 법 시행규칙 제44조의3제1항제3호,,NO,,NO_ID_FIELD,PENDING,,,,,
-ING-000092,36,라즈베리 케톤,라즈베리 케톤,Raspberry Ketone,Raspberry Ketone,,,N,N,2023-07-03,2024-04-15,「수입식품안전관리 특별법」 제25조의3제1항 및 같은 법 시행규칙 제44조의3제1항제3호,「수입식품안전관리 특별법」 제25조의3제2항 및 같은 법 시행규칙 제44조의3제2항제1호,NO,,NO_ID_FIELD,PENDING,,KEEP_ROW; source/map names and N status match; do not delete as a mapping error,,,
-ING-000163,37,석류씨,석류씨,Pomegranate Seed,Pomegranate Seed,,,N,N,2023-07-03,2024-04-15,「수입식품안전관리 특별법」 제25조의3제1항 및 같은 법 시행규칙 제44조의3제1항제2호,「수입식품안전관리 특별법」 제25조의3제2항 및 같은 법 시행규칙 제44조의3제2항제1호,NO,,NO_ID_FIELD,PENDING,,KEEP_ROW; source/map names and N status match; do not delete as a mapping error,,,
+ING-000092,36,라즈베리 케톤,라즈베리 케톤,Raspberry Ketone,Raspberry Ketone,,,N,N,2023-07-03,2024-04-15,「수입식품안전관리 특별법」 제25조의3제1항 및 같은 법 시행규칙 제44조의3제1항제3호,「수입식품안전관리 특별법」 제25조의3제2항 및 같은 법 시행규칙 제44조의3제2항제1호,NO,,NO_ID_FIELD,PENDING,,KEEP_ROW; source/map names and N status match; do not delete as a mapping error,유종혁,APPROVE,"2026-12-16 data.go.kr 15132686 재조회. 한글명·영문명·별칭·상태·지정일·해제일·사유 원천과 일치. ID 중복 없음, 조건 문구 없음."
+ING-000163,37,석류씨,석류씨,Pomegranate Seed,Pomegranate Seed,,,N,N,2023-07-03,2024-04-15,「수입식품안전관리 특별법」 제25조의3제1항 및 같은 법 시행규칙 제44조의3제1항제2호,「수입식품안전관리 특별법」 제25조의3제2항 및 같은 법 시행규칙 제44조의3제2항제1호,NO,,NO_ID_FIELD,PENDING,,KEEP_ROW; source/map names and N status match; do not delete as a mapping error,유종혁,APPROVE,"2026-12-16 data.go.kr 15132686 재조회. 한글명·영문명·별칭·상태·지정일·해제일·사유 원천과 일치. ID 중복 없음, 조건 문구 없음."
 ING-000076,38,드로스타놀론 프로피오네이트 ,드로스타놀론 프로피오네이트 ,Drostanolone propionate,Drostanolone propionate,,,Y,Y,2023-07-03,,「수입식품안전관리 특별법」 제25조의3제1항 및 같은 법 시행규칙 제44조의3제1항제2호,,NO,,NO_ID_FIELD,PENDING,,,,,
 ING-000229,39,지모,지모,Anemarrhennae asphodelides,Anemarrhennae asphodelides,"Rhizoma Anemarrhenae, Anemarrhena asphodeloides","Rhizoma Anemarrhenae, Anemarrhena asphodeloides",Y,Y,2023-07-03,,「수입식품안전관리 특별법」 제25조의3제1항 및 같은 법 시행규칙 제44조의3제1항제2호,,NO,,NO_ID_FIELD,PENDING,,,,,
 ING-000306,40,하이드록시클로로데나필,하이드록시클로로데나필,Hydroxychlorodenafil,Hydroxychlorodenafil,,,Y,Y,2023-07-03,,「수입식품안전관리 특별법」 제25조의3제1항 및 같은 법 시행규칙 제44조의3제1항제3호,,NO,,NO_ID_FIELD,PENDING,,,,,
@@ -208,7 +208,7 @@ ING-000103,154,마랄 루트,마랄 루트,Maral root,Maral root,"Rhaponticum Ca
 ING-000138,155,베라트룸,베라트룸,Veratrum,Veratrum,"White Hellebore, Veratri Rhizoma et Radix","White Hellebore, Veratri Rhizoma et Radix",Y,Y,2023-07-03,,「수입식품안전관리 특별법」 제25조의3제1항 및 같은 법 시행규칙 제44조의3제1항제3호,,NO,,NO_ID_FIELD,PENDING,,,,,
 ING-000046,156,난드롤론 대사체2,난드롤론 대사체2,Nandrolone(M2),Nandrolone(M2),,,Y,Y,2023-07-03,,「수입식품안전관리 특별법」 제25조의3제1항 및 같은 법 시행규칙 제44조의3제1항제2호,,NO,,NO_ID_FIELD,PENDING,,,,,
 ING-000249,157,클로로시펜트라민,클로로시펜트라민,Chlorosipentramine,Chlorosipentramine,,,Y,Y,2023-07-03,,「수입식품안전관리 특별법」 제25조의3제1항 및 같은 법 시행규칙 제44조의3제1항제3호,,NO,,NO_ID_FIELD,PENDING,,,,,
-ING-000164,158,석류피,석류피,Pomegranate bark,Pomegranate bark,,,Y,Y,2023-07-03,,「수입식품안전관리 특별법」 제25조의3제1항 및 같은 법 시행규칙 제44조의3제1항제2호,,NO,,NO_ID_FIELD,PENDING,,,,,
+ING-000164,158,석류피,석류피,Pomegranate bark,Pomegranate bark,,,Y,Y,2023-07-03,,「수입식품안전관리 특별법」 제25조의3제1항 및 같은 법 시행규칙 제44조의3제1항제2호,,NO,,NO_ID_FIELD,PENDING,,,유종혁,APPROVE,"2026-12-16 data.go.kr 15132686 재조회. 한글명·영문명·별칭·상태·지정일·해제일·사유 원천과 일치. ID 중복 없음, 조건 문구 없음."
 ING-000230,159,차드부그레,차드부그레,Cha De bugre,Cha De bugre,Cordia Salicifolia,Cordia Salicifolia,Y,Y,2023-07-03,,「수입식품안전관리 특별법」 제25조의3제1항 및 같은 법 시행규칙 제44조의3제1항제3호,,NO,,NO_ID_FIELD,PENDING,,,,,
 ING-000239,160,카스카로사이드,카스카로사이드,Cascaroside,Cascaroside,카스카라사그라다(Cascara sagrada),카스카라사그라다(Cascara sagrada),Y,Y,2023-07-03,,「수입식품안전관리 특별법」 제25조의3제1항 및 같은 법 시행규칙 제44조의3제1항제3호,,NO,,NO_ID_FIELD,PENDING,,,,,
 ING-000162,161,서양칠엽수,서양칠엽수,Horse Chestnut,Horse Chestnut,,,Y,Y,2023-07-03,,「수입식품안전관리 특별법」 제25조의3제1항 및 같은 법 시행규칙 제44조의3제1항제2호,,NO,,NO_ID_FIELD,PENDING,,,,,
