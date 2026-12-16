@@ -18,6 +18,7 @@ def test_fixture_produces_claims_and_passes_real_gate2():
 
     assert set(result) == {"draft"}
     assert draft.claims
+    assert all(claim.kind != "other" for claim in draft.claims)
     assert draft.answer == compose_answer(draft.claims)
     assert all(set(claim.evidence_ids) <= state["retrieval"].evidence_ids() for claim in draft.claims)
     state.update(result)
