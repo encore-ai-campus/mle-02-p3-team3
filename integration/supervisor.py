@@ -20,6 +20,7 @@ from collections.abc import Callable, Mapping
 from datetime import date
 from typing import Any, Literal
 
+from members.reasoning.tools.resolve_as_of import resolve_as_of
 from shared.contracts.schemas import ReasonCode, Verdict
 from shared.contracts.state import GraphState
 
@@ -34,10 +35,13 @@ NodeFn = Callable[[Any], dict]
 
 
 def initial_state(question: str, as_of: date | None = None) -> GraphState:
-    """그래프를 시작할 State입니다. 카운터를 0으로 두는 책임은 Supervisor에 있습니다."""
+    """그래프를 시작할 State입니다. 카운터를 0으로 두는 책임은 Supervisor에 있습니다.
+
+    as_of를 주지 않으면 질문에 적힌 날짜, 그것도 없으면 오늘을 기준일로 씁니다.
+    """
     return {
         "question": question,
-        "as_of": as_of,
+        "as_of": resolve_as_of(question, as_of),
         "retrieval": None,
         "draft": None,
         "verdict": None,
