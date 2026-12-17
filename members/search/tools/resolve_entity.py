@@ -198,7 +198,11 @@ class EntityResolver:
                 "name": name,
                 "ingredients_raw": str(row.get("INGR_NM_LST") or ""),
                 "barcode": str(row.get("BARCD_CTN") or "").strip(),
-                "registered_at": row.get("STT_YMD"),
+                # I2715 CRET_DTM is the block-list registration date. Keep the
+                # legacy key because the search agent renders it as such.
+                "registered_at": row.get("CRET_DTM"),
+                # STT_YMD is the separate application start date and may be blank.
+                "effective_from": row.get("STT_YMD") or None,
                 "source_updated_at": row.get("LAST_UPDT_DTM"),
             }
             self.products[entity_id] = product
