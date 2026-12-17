@@ -1,0 +1,9 @@
+node.Article        { caption: "{title}"; }
+node.ArticleVersion { caption: "{title}"; }
+node.Rule           { caption: "{title}"; }
+node.Ingredient     { caption: "{name_ko}"; }
+node.Product        { caption: "{name}"; }
+relationship.BASED_ON    { caption: "{label_ko}"; }
+relationship.HAS_VERSION { caption: "{label_ko}"; }
+relationship.BLOCKED_BY  { caption: "{label_ko}"; }
+relationship.RELEASED_BY { caption: "{label_ko}"; }
