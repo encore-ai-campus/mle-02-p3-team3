@@ -1,7 +1,6 @@
 import pytest
 
 from shared.graph import law_load
-from shared.graph.law import build_law
 
 
 class _Result:
@@ -40,8 +39,8 @@ class FakeDriver:
         return _Result()
 
 
-def test_load_law_counts_and_captions():
-    arts, vers, based = build_law()
+def test_load_law_counts_and_captions(law_data):
+    arts, vers, based = law_data
     d = FakeDriver()
     result = law_load.load_law(d, arts, vers, based)
     assert result == {
@@ -52,20 +51,20 @@ def test_load_law_counts_and_captions():
     assert any("CONTAINS" in q for q, _ in d.queries)
 
 
-def test_missing_rules_are_reported_not_hidden():
-    arts, vers, based = build_law()
+def test_missing_rules_are_reported_not_hidden(law_data):
+    arts, vers, based = law_data
     result = law_load.load_law(FakeDriver(based_on_processed=7), arts, vers, based)
     assert result["BASED_ON"] == 7 and result["BASED_ON_skipped"] == 3
 
 
-def test_require_all_fails_when_rules_are_missing():
-    arts, vers, based = build_law()
+def test_require_all_fails_when_rules_are_missing(law_data):
+    arts, vers, based = law_data
     with pytest.raises(RuntimeError, match="3건"):
         law_load.load_law(FakeDriver(based_on_processed=7), arts, vers, based, require_all=True)
 
 
-def test_node_count_mismatch_fails():
-    arts, vers, based = build_law()
+def test_node_count_mismatch_fails(law_data):
+    arts, vers, based = law_data
 
     class Short(FakeDriver):
         def run(self, query, **params):
@@ -87,7 +86,7 @@ def test_label_query_rejects_unknown_relationship():
         law_load._label_query("BASED_ON]->() DETACH DELETE n //")
 
 
-def test_law_keys_are_unique_and_follow_contract_shape():
-    arts, vers, _ = build_law()
+def test_law_keys_are_unique_and_follow_contract_shape(law_data):
+    arts, vers, _ = law_data
     assert len({a.work_id for a in arts}) == len(arts)
     assert all(v.version_id.startswith(v.work_id + "-") for v in vers)

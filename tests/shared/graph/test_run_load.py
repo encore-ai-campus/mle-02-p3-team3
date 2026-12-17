@@ -158,7 +158,8 @@ def test_with_law_is_off_by_default(stub_bundle, monkeypatch, capsys):
     assert "조문 드라이런" not in capsys.readouterr().out
 
 
-def test_with_law_dry_run_reports_skipped_rules_without_driver(monkeypatch, capsys):
+def test_with_law_dry_run_reports_skipped_rules_without_driver(monkeypatch, capsys, law_data):
+    monkeypatch.setattr(run_load, "build_law", lambda: law_data)
     monkeypatch.setattr(run_load, "build_bundle", lambda *a, **k: _Bundle())
     monkeypatch.setattr(
         run_load, "load_bundle",
@@ -170,7 +171,8 @@ def test_with_law_dry_run_reports_skipped_rules_without_driver(monkeypatch, caps
     assert run_load.main(["--with-law", "--require-all-rules"], driver_factory=_fail_factory) == 2
 
 
-def test_with_law_write_runs_law_after_bundle_and_counts(stub_bundle, monkeypatch, capsys):
+def test_with_law_write_runs_law_after_bundle_and_counts(stub_bundle, monkeypatch, capsys, law_data):
+    monkeypatch.setattr(run_load, "build_law", lambda: law_data)
     order = []
     driver = FakeDriver()
     monkeypatch.setattr(
@@ -197,7 +199,8 @@ def test_with_law_write_runs_law_after_bundle_and_counts(stub_bundle, monkeypatc
     assert driver.closed
 
 
-def test_with_law_failure_returns_nonzero_and_closes_driver(stub_bundle, monkeypatch, capsys):
+def test_with_law_failure_returns_nonzero_and_closes_driver(stub_bundle, monkeypatch, capsys, law_data):
+    monkeypatch.setattr(run_load, "build_law", lambda: law_data)
     driver = FakeDriver()
     monkeypatch.setattr(
         run_load, "load_bundle",
