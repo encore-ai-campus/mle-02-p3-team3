@@ -6,10 +6,14 @@
 """
 
 import re
-from datetime import date
+from datetime import date, timedelta
+from itertools import pairwise
+
+from members.verify.tools.timeline import ingredient_statuses
+from shared.contracts.schemas import RetrievalResult
 
 # 읽는 형식: "2024년 4월 14일", "2024-04-14", "2024.4.14", "2024/04/14". 연·월·일이 모두 있어야 합니다.
-# "2026년 1월"처럼 일이 없으면 날짜를 임의로 정하지 않고 되묻습니다.
+# "2026년 1월", "2024년"처럼 기간으로 말하면 그 기간 안에 기준이 바뀌었을 때만 되묻습니다.
 _DATE_PATTERN = (
     r"(?<!\d)(?:"
     r"(?P<ky>(?:19|20)\d{2})\s*년\s*(?P<km>\d{1,2})\s*월\s*(?P<kd>\d{1,2})\s*일"
@@ -17,6 +21,11 @@ _DATE_PATTERN = (
     r")(?!\d)"
 )
 _DATE = re.compile(_DATE_PATTERN)
+# 연도 또는 연·월만 말한 기간. "부터·이후"처럼 범위가 열린 말과 "2024년산"은 기간 하나로 보지 않습니다.
+_PERIOD = re.compile(
+    r"(?<!\d)(?P<year>(?:19|20)\d{2})\s*년(?:\s*(?P<month>\d{1,2})\s*월)?"
+    r"(?!\s*(?:\d|산|형|전|부터|까지|이후|이전))"
+)
 # 제품에 적힌 날짜는 질문의 기준일이 아닙니다.
 _PRODUCT_DATE = re.compile(r"(?:유통\s*기한|소비\s*기한|제조\s*일자?)\s*(?:은|는|이|가|:)?\s*" + _DATE_PATTERN)
 # 시점을 말하는 표현. 위 형식으로 날짜를 확정하지 못했는데 이것이 있으면 기준일을 모르는 것입니다.
@@ -54,6 +63,48 @@ def date_in_question(question: str) -> date | None:
 def has_unresolved_date(question: str) -> bool:
     """시점을 말했지만 날짜 하나로 확정할 수 없는 질문인지 봅니다."""
     return date_in_question(question) is None and bool(_TIME_CUE.search(_PRODUCT_DATE.sub(" ", question)))
+
+
+def period_in_question(question: str, today: date | None = None) -> tuple[date, date] | None:
+    """질문이 말한 기간(한 달 또는 한 해)의 첫날과 마지막 날입니다. 기간 하나로 정할 수 없으면 None입니다.
+
+    아직 지나지 않은 날은 빼서, 진행 중인 달·해는 오늘까지로 봅니다.
+    """
+    text = _PRODUCT_DATE.sub(" ", question)
+    matches = list(_PERIOD.finditer(text))
+    if date_in_question(question) or len(matches) != 1:
+        return None
+    match = matches[0]
+    if _TIME_CUE.search(text[: match.start()] + " " + text[match.end() :]):
+        return None
+    year, month = int(match["year"]), match["month"]
+    try:
+        start = date(year, int(month or 1), 1)
+    except ValueError:  # 13월처럼 없는 달
+        return None
+    if month is None:
+        end = date(year, 12, 31)
+    else:
+        end = date(year + (start.month == 12), start.month % 12 + 1, 1) - timedelta(days=1)
+    today = today or date.today()
+    return start, min(end, today) if start <= today else end
+
+
+def change_days(retrieval: RetrievalResult, start: date, end: date) -> list[date]:
+    """기간 안에서 판정 기준(성분 상태, 시행 중인 조문)이 달라진 날을 돌려줍니다. 비어 있으면 내내 같습니다."""
+
+    def basis(day: date):
+        laws = frozenset(
+            item.evidence_id
+            for item in [*retrieval.nodes, *retrieval.chunks]
+            if item.source == "law_article"
+            and (item.effective_date is None or item.effective_date <= day)
+            and (item.effective_to is None or day < item.effective_to)
+        )
+        return ingredient_statuses(retrieval, day), laws
+
+    days = [start + timedelta(days=n) for n in range((end - start).days + 1)]
+    return [day for previous, day in pairwise(days) if basis(day) != basis(previous)]
 
 
 def resolve_as_of(question: str, as_of: date | None = None, today: date | None = None) -> date | None:

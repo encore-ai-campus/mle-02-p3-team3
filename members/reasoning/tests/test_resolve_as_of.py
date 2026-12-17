@@ -6,11 +6,15 @@ import pytest
 
 from eval.golden import load_golden
 from integration.supervisor import build_graph, initial_state
+from members.reasoning.agent import reasoning_node
 from members.reasoning.tools.resolve_as_of import (
     date_in_question,
     has_unresolved_date,
+    period_in_question,
     resolve_as_of,
 )
+from members.verify.agent import gate1_node, gate2_node
+from shared.contracts.schemas import Evidence, EvidencePath, PathEdge, RetrievalResult
 
 TODAY = date(2026, 12, 17)
 
@@ -83,7 +87,7 @@ def test_graph_holds_without_calling_workers_when_date_is_unknown():
     calls = []
     nodes = {name: lambda s, n=name: calls.append(n) or {} for name in ("search", "gate1", "reasoning", "gate2")}
 
-    verdict = build_graph(nodes).invoke(initial_state("2024년에는 에보디아민 반입이 됐나요?"))["verdict"]
+    verdict = build_graph(nodes).invoke(initial_state("작년에는 에보디아민 반입이 됐나요?"))["verdict"]
 
     assert calls == []
     assert (verdict.status, verdict.hold_reasons) == ("HOLD", ["R4"])
@@ -117,3 +121,73 @@ def test_golden_temporal_questions_resolve_to_their_as_of():
     assert temporal
     for item in temporal:
         assert date_in_question(item.question) == item.as_of, item.id
+
+
+@pytest.mark.parametrize(
+    ("question", "period"),
+    [
+        ("2026년 1월에 들여올 수 있었나요?", (date(2026, 1, 1), date(2026, 1, 31))),
+        ("2024년에는요?", (date(2024, 1, 1), date(2024, 12, 31))),
+        ("2025년 12월은요?", (date(2025, 12, 1), date(2025, 12, 31))),
+        ("2026년 12월은요?", (date(2026, 12, 1), TODAY)),
+        ("2024년 4월 14일 기준", None),
+        ("2024년 2월 30일 기준", None),
+        ("2024년 4월이랑 6월 중에요?", None),
+        ("2024년 4월부터는요?", None),
+        ("2024년산 제품인데요", None),
+        ("작년에는요?", None),
+    ],
+)
+def test_period_in_question(question, period):
+    assert period_in_question(question, TODAY) == period
+
+
+def _raspberry(state):
+    """라즈베리 케톤: 2023-07-03 지정, 2024-04-15 해제."""
+    ingredient, rule, law = "ING-000092", "44조의3①-3", "LAW-TEST-20230611"
+    nodes = [
+        Evidence(evidence_id=ingredient, source="block_ingredient", text="성분", node_id=ingredient),
+        Evidence(evidence_id=rule, source="law_article", text="규칙", node_id=rule),
+        Evidence(evidence_id=law, source="law_article", text="조문", node_id=law, effective_date=date(2023, 6, 11)),
+    ]
+    edge = PathEdge(
+        ingredient_id=ingredient, rule_id=rule, relation="BLOCKED_BY",
+        valid_from=date(2023, 7, 3), valid_to=date(2024, 4, 15),
+    )
+    paths = [EvidencePath(node_ids=[ingredient, rule, law], edge=edge)]
+    return {"retrieval": RetrievalResult(entities=[ingredient], match_tier=1, nodes=nodes, chunks=[], paths=paths)}
+
+
+def _ask(question):
+    graph = build_graph({"search": _raspberry, "gate1": gate1_node, "reasoning": reasoning_node, "gate2": gate2_node})
+    return graph.invoke(initial_state(question))
+
+
+@pytest.mark.parametrize(
+    ("question", "status", "as_of"),
+    [
+        ("2024년 3월에 라즈베리 케톤은요?", "BLOCKED", date(2024, 3, 31)),
+        ("2024년 6월에 라즈베리 케톤은요?", "NOT_LISTED", date(2024, 6, 30)),
+        ("2025년에 라즈베리 케톤은요?", "NOT_LISTED", date(2025, 12, 31)),
+    ],
+)
+def test_period_without_change_is_answered(question, status, as_of):
+    result = _ask(question)
+    assert (result["verdict"].status, result["as_of"]) == (status, as_of)
+
+
+@pytest.mark.parametrize(
+    ("question", "changed"),
+    [
+        ("2024년 4월에 라즈베리 케톤은요?", "2024-04-16"),
+        ("2023년 7월에 라즈베리 케톤은요?", "2023-07-03"),
+        ("2023년 6월에 라즈베리 케톤은요?", "2023-06-11"),
+        ("2024년에 라즈베리 케톤은요?", "2024-04-16"),
+    ],
+)
+def test_period_with_change_asks_for_the_day(question, changed):
+    result = _ask(question)
+    assert (result["verdict"].status, result["verdict"].hold_reasons) == ("HOLD", ["R4"])
+    assert changed in result["verdict"].message
+    assert result["as_of"] is None
+
