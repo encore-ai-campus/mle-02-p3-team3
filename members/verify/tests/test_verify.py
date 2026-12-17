@@ -205,7 +205,7 @@ def test_no_path_retries_twice_then_holds_with_r2(state, retries, status):
     verdict = _verdict(state)
 
     assert (verdict.status, verdict.hold_reasons) == (status, [ReasonCode.R2])
-    assert "보장되지는 않습니다" in verdict.message
+    assert "지정 이력을 확인하지 못해" in verdict.message
 
 
 def test_released_only_path_is_not_a_block_record(state):
@@ -790,6 +790,120 @@ def test_writer_states_every_blocked_ingredient(state):
 
     assert [c.kind for c in state["draft"].claims].count("status") == 2
     assert report.passed, report.checks
+
+
+# --- Gate 1: R2는 성분마다 ------------------------------------------------------
+# 차단 성분의 경로만 검색에서 빠지고 해제된 성분의 경로만 오면, 경로가 '있기는 해서' 대상 아님으로 답할 수 있습니다.
+
+
+def _without_path_of(state, ingredient):
+    return _with_paths(state, [p for p in state["retrieval"].paths if p.edge.ingredient_id != ingredient])
+
+
+@pytest.mark.parametrize(("retries", "status"), [(0, "RETRY"), (MAX_RETRIES - 1, "RETRY"), (MAX_RETRIES, "HOLD")])
+def test_blocked_ingredient_without_path_is_not_answered_as_not_blocked(state, retries, status):
+    _without_path_of(_with_two_ingredients(state, ACTIVE, ENDED), ING)
+    _say(state, (B, "REVOKED"))
+    state["retries"] = retries
+
+    verdict = _verdict(state)
+
+    assert (verdict.status, verdict.hold_reasons) == (status, [ReasonCode.R2])
+    assert "대상이 아닙니다" not in verdict.message
+
+
+def test_ingredient_without_path_stops_before_the_writer(state):
+    _without_path_of(_with_two_ingredients(state, ACTIVE, ENDED), ING)
+    state["draft"] = None
+
+    verdict = gate1_node(state)["verdict"]
+
+    assert (verdict.status, verdict.hold_reasons) == ("RETRY", [ReasonCode.R2])
+
+
+@pytest.mark.parametrize("found", [ACTIVE, ENDED, FUTURE], ids=["designated", "revoked", "not-yet"])
+def test_missing_path_is_r2_whatever_the_other_ingredient_says(state, found):
+    """수정본에는 일부 답변이 없어서, 찾은 성분이 차단 중이어도 나머지를 모르면 확정하지 않습니다."""
+    _without_path_of(_with_two_ingredients(state, found, ACTIVE), B)
+
+    result = decide_gate1(state["retrieval"], state["as_of"])
+
+    assert (result.outcome, result.reasons) == ("RETRY", [ReasonCode.R2])
+
+
+def test_released_only_path_of_one_ingredient_is_r2(state):
+    _with_two_ingredients(state, ACTIVE, ENDED)
+    first, second = state["retrieval"].paths
+    released = second.model_copy(update={"edge": second.edge.model_copy(update={"relation": "RELEASED_BY"})})
+    _with_paths(state, [first, released])
+
+    assert decide_gate1(state["retrieval"], state["as_of"]).reasons == [ReasonCode.R2]
+
+
+def test_ingredient_is_recognised_by_its_evidence_source_too(state):
+    """ID 형식이 달라도 근거 종류가 반입차단 성분이면 성분으로 봅니다."""
+    retrieval = state["retrieval"]
+    node = next(n for n in retrieval.nodes if n.evidence_id == ING)
+    other = node.model_copy(update={"evidence_id": "OTHER-1", "node_id": "OTHER-1"})
+    state["retrieval"] = retrieval.model_copy(
+        update={"entities": [*retrieval.entities, "OTHER-1"], "nodes": [*retrieval.nodes, other]}
+    )
+
+    assert decide_gate1(state["retrieval"], state["as_of"]).reasons == [ReasonCode.R2]
+
+
+def test_product_entity_needs_no_path_of_its_own(state):
+    retrieval = state["retrieval"]
+    assert any(e.startswith("MFDS-PRD-") for e in retrieval.entities)
+
+    assert decide_gate1(retrieval, state["as_of"]).outcome == "PASS"
+
+
+@pytest.mark.parametrize(
+    ("a", "b", "outcome"), [(ACTIVE, ACTIVE, "PASS"), (ACTIVE, ENDED, "PASS"), (ENDED, FUTURE, "PASS")],
+    ids=["both-designated", "one-revoked", "none-designated"],
+)
+def test_every_ingredient_with_a_path_passes(state, a, b, outcome):
+    _with_two_ingredients(state, a, b)
+
+    assert decide_gate1(state["retrieval"], state["as_of"]).outcome == outcome
+
+
+def test_other_hold_reason_stays_first_and_r2_is_added(state):
+    _with_two_ingredients(state, ACTIVE, ENDED)
+    first = state["retrieval"].paths[0].model_copy(update={"condition_text": "씨앗에 한함"})
+    _with_paths(state, [first])
+
+    result = decide_gate1(state["retrieval"], state["as_of"])
+
+    assert (result.outcome, result.reasons) == ("HOLD", [ReasonCode.R3, ReasonCode.R2])
+    assert "씨앗에 한함" in result.message
+
+
+def test_unknown_designation_date_stays_r4_and_r2_is_added(state):
+    _with_two_ingredients(state, {"valid_from": None, "valid_to": None}, ENDED)
+    _without_path_of(state, B)
+
+    result = decide_gate1(state["retrieval"], state["as_of"])
+
+    assert (result.outcome, result.reasons) == ("HOLD", [ReasonCode.R4, ReasonCode.R2])
+
+
+def test_listed_ingredient_without_any_path_is_not_called_unlisted(state):
+    """목록에 있는 성분인데 '목록에는 없지만'이라고 안내하면 안 됩니다."""
+    _with_paths(state, [])
+
+    message = decide_gate1(state["retrieval"], state["as_of"]).message
+
+    assert "목록에는 없지만" not in message
+    assert "지정 이력을 확인하지 못해" in message
+
+
+def test_no_ingredient_and_no_path_keeps_the_unlisted_message(state):
+    retrieval = state["retrieval"]
+    state["retrieval"] = retrieval.model_copy(update={"entities": ["MFDS-PRD-S001"], "nodes": [], "paths": []})
+
+    assert "목록에는 없지만" in decide_gate1(state["retrieval"], state["as_of"]).message
 
 
 # --- 초안 전 판정(수정본 흐름: Verifier → Writer) ---------------------------------
