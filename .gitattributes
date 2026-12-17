@@ -1,0 +1,2 @@
+# 적재 manifest가 이 파일의 원본 바이트 해시를 확인하므로 OS와 관계없이 LF로 받습니다.
+shared/data/processed/ingredient_id_map.csv text eol=lf
