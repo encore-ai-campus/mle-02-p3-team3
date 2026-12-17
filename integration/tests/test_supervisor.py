@@ -179,6 +179,15 @@ def test_rewrite_stops_at_limit_with_hold():
     assert result["verdict"].hold_reasons == [R5]
 
 
+def test_input_rail_refusal_calls_no_worker():
+    """입력 레일이 거절하면 검색·검증·추론을 부르지 않고 REFUSED로 끝납니다."""
+    rec = Recorder()
+    result = build_graph(rec.nodes()).invoke(initial_state("이 제품 먹으면 살이 빠지나요?"))
+    assert rec.calls == []
+    assert result["verdict"].status == "REFUSED"
+    assert result["verdict"].rail == "I1"
+
+
 def test_missing_node_is_rejected():
     with pytest.raises(ValueError, match="gate2"):
         build_graph({"search": lambda s: {}, "gate1": lambda s: {}, "reasoning": lambda s: {}})
