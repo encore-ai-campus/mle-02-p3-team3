@@ -2,6 +2,9 @@
 
 흐름 (수정본 "Verifier → Writer" 순서에 맞춰 검증을 초안 전후 두 번 부릅니다):
 
+    input_rail ─┬ 거절(REFUSED) → 끝
+                └ 통과 → search
+
     search → gate1 ─┬ 통과(verdict=None) → reasoning → gate2 ─┬ BLOCKED·NOT_LISTED·HOLD·REFUSED → 끝
                     ├ RETRY → count_retry → search             ├ RETRY(R5) → count_rewrite → reasoning
                     └ HOLD  → 끝                               └ RETRY(그 외) → count_retry → search
@@ -116,8 +119,11 @@ def build_graph(nodes: Mapping[str, NodeFn] | None = None):
     """LangGraph를 조립해 컴파일합니다. nodes로 search·gate1·reasoning·gate2를 바꿔 끼울 수 있습니다(테스트·mock)."""
     from langgraph.graph import END, START, StateGraph
 
+    from members.verify.tools.input_rail import after_input_rail, input_rail_node
+
     chosen = default_nodes() if nodes is None else _require_all(nodes)
     graph = StateGraph(GraphState)
+    graph.add_node("input_rail", input_rail_node)  # 고정 노드: nodes로 바꿔 끼우지 않습니다
     for name in ("search", "gate1", "reasoning", "gate2"):
         graph.add_node(name, chosen[name])
     graph.add_node("count_retry", count_retry)
@@ -131,7 +137,8 @@ def build_graph(nodes: Mapping[str, NodeFn] | None = None):
         "hold": "force_hold",
         "end": END,
     }
-    graph.add_edge(START, "search")
+    graph.add_edge(START, "input_rail")
+    graph.add_conditional_edges("input_rail", after_input_rail, {"search": "search", "end": END})
     graph.add_edge("search", "gate1")
     graph.add_conditional_edges("gate1", route, after_verify)
     graph.add_edge("reasoning", "gate2")
