@@ -31,11 +31,17 @@ _PERIOD = re.compile(
 _PURCHASE = re.compile(r"샀|(?<![가-힣])산(?=\s)|(?:구매|구입|주문|결제)(?:했|한(?!다))|받았|받은|들여(?:왔|온)")
 # 지금 해도 되는지를 묻는 말. "지금 확인해 줘, ...차단이었어?"처럼 "지금"만 있는 문장은 해당하지 않습니다.
 _ASKS_NOW = re.compile(
-    r"(?:지금|이제|앞으로|또(?!는)|다시)\s*(?:또\s*|다시\s*)?(?:사|먹|구매|주문|들여|반입)"
+    # "다시 사실 확인", "또 사용"은 사겠다는 말이 아니라서 "사" 뒤에 오는 글자를 봅니다.
+    r"(?:지금|이제|앞으로|또(?!는)|다시)\s*(?:또\s*|다시\s*)?"
+    r"(?:사(?=도|면|려|고|야|는|서|요|게|러|\s|[?.!]|$)|먹|구매|주문|들여|반입)"
     r"|(?:지금|현재|오늘|이제|요즘)(?:은|도|는)?\s*(?:되|돼|될|괜찮|가능)"
     r"|(?:지금|현재|오늘)\s*기준"
 )
-_PERMISSION = re.compile(r"(?:사도|먹어도|구매해도|주문해도|들여와도|반입해도)\s*(?:되|돼|될|괜찮)")
+# "되는 거였나요", "괜찮았나요"처럼 과거를 묻는 말은 뺍니다.
+_PERMISSION = re.compile(
+    r"(?:사도|먹어도|구매해도|주문해도|들여와도|들어와도|반입해도)\s*(?:되|돼|될|괜찮)"
+    r"(?!었|았|던|(?:는)?\s*(?:거|것|건)\s*(?:였|이었))"
+)
 _BASIS = re.compile(r"(?:[일월년]|\d\.?)\s*기준")
 # 제품에 적힌 날짜는 질문의 기준일이 아닙니다.
 _PRODUCT_DATE = re.compile(r"(?:유통\s*기한|소비\s*기한|제조\s*일자?)\s*(?:은|는|이|가|:)?\s*" + _DATE_PATTERN)
@@ -54,7 +60,7 @@ def asks_about_today(question: str) -> bool:
     text = _PRODUCT_DATE.sub(" ", question)
     if _BASIS.search(text):
         return False
-    return bool(_ASKS_NOW.search(text) or (_PURCHASE.search(text) and _PERMISSION.search(text)))
+    return bool(_ASKS_NOW.search(text) or _PERMISSION.search(text))
 
 
 def _date_may_not_be_basis(text: str) -> bool:

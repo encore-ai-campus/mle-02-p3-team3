@@ -216,6 +216,33 @@ def test_question_about_now_uses_today_even_with_a_past_date(question):
     assert not has_unresolved_date(question)
 
 
+@pytest.mark.parametrize(
+    "question",
+    [
+        "2026년 1월에 사 둔 에보디아민 제품 가지고 들어와도 되나요?",
+        "2026년 1월 15일에 사이트에서 봤는데 에보디아민 제품 사도 되나요?",
+        "2026년 1월에 친구가 쓰던 에보디아민 제품 저도 사도 되나요?",
+        "2026년 1월에 본 제품인데 지금 사요?",
+    ],
+)
+def test_asking_to_buy_without_purchase_words_uses_today(question):
+    assert resolve_as_of(question, today=TODAY) == TODAY
+    assert period_in_question(question, TODAY) is None
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "다시 사실 확인해 줘. 2024년 4월 14일에 이 성분 차단이었어?",
+        "2024년 4월 14일에는 반입해도 되는 거였나요?",
+        "2024년 4월 14일에 사도 괜찮았나요?",
+        "2024년 4월 14일에 주문해도 되었나요?",
+    ],
+)
+def test_question_about_the_past_keeps_the_asked_date(question):
+    assert resolve_as_of(question, today=TODAY) == date(2024, 4, 14)
+
+
 @pytest.mark.parametrize("question", ["2026년 1월에 산 에보디아민 제품 괜찮나요?", "2024/04/14에 들여왔어요"])
 def test_purchase_date_alone_is_asked_again(question):
     assert resolve_as_of(question, today=TODAY) is None
