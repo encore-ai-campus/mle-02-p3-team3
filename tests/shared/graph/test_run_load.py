@@ -1,0 +1,104 @@
+from pathlib import Path
+
+import pytest
+
+from shared.graph import run_load
+
+
+class FakeDriver:
+    def __init__(self):
+        self.closed = False
+        self.verified = False
+
+    def verify_connectivity(self):
+        self.verified = True
+
+    def close(self):
+        self.closed = True
+
+
+def _fail_factory(uri):
+    raise AssertionError("드라이버를 만들면 안 됩니다")
+
+
+def test_target_host_parses_scheme_and_port():
+    assert run_load.target_host("neo4j+s://abc.databases.neo4j.io") == "abc.databases.neo4j.io"
+    assert run_load.target_host("bolt://localhost:7687") == "localhost"
+    with pytest.raises(run_load.UsageError):
+        run_load.target_host("not-a-uri")
+
+
+@pytest.mark.parametrize(
+    ("uri", "confirm", "allow_remote"),
+    [
+        (None, "localhost", False),
+        ("bolt://localhost:7687", None, False),
+        ("bolt://localhost:7687", "other", False),
+        ("neo4j+s://abc.databases.neo4j.io", "abc.databases.neo4j.io", False),
+    ],
+)
+def test_write_target_check_refuses_unsafe_combinations(uri, confirm, allow_remote):
+    with pytest.raises(run_load.UsageError):
+        run_load.check_write_target(uri, confirm, allow_remote)
+
+
+def test_write_target_check_accepts_confirmed_local_and_remote():
+    assert run_load.check_write_target("bolt://localhost:7687", "localhost", False) == "localhost"
+    assert (
+        run_load.check_write_target("neo4j+s://abc.databases.neo4j.io", "abc.databases.neo4j.io", True)
+        == "abc.databases.neo4j.io"
+    )
+
+
+@pytest.fixture
+def stub_bundle(monkeypatch):
+    monkeypatch.setattr(run_load, "build_bundle", lambda *args: "bundle")
+
+
+def test_default_is_dry_run_without_driver_or_env(stub_bundle, monkeypatch, capsys):
+    calls = []
+
+    def fake_load(driver, bundle, *, dry_run, batch_size):
+        calls.append((driver, dry_run))
+        return type("R", (), {"planned_merges": {"Product": 1}, "audit_counts": {}})()
+
+    monkeypatch.setattr(run_load, "load_bundle", fake_load)
+    monkeypatch.delenv("NEO4J_URI", raising=False)
+
+    assert run_load.main([], driver_factory=_fail_factory) == 0
+    assert calls == [(None, True)]
+    assert "드라이런" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("argv", [["--write"], ["--write", "--confirm-host", "wrong"]])
+def test_write_without_matching_confirmation_stops_before_driver(stub_bundle, monkeypatch, argv, capsys):
+    monkeypatch.setenv("NEO4J_URI", "bolt://localhost:7687")
+
+    assert run_load.main(argv, driver_factory=_fail_factory) == 2
+    assert "중단" in capsys.readouterr().err
+
+
+def test_confirmed_local_write_loads_and_closes_driver(stub_bundle, monkeypatch, capsys):
+    driver = FakeDriver()
+    seen = []
+
+    def fake_load(drv, bundle, *, dry_run, batch_size):
+        seen.append((drv, dry_run))
+        return type("R", (), {"planned_merges": {"Product": 1}, "committed_batches": 1})()
+
+    monkeypatch.setattr(run_load, "load_bundle", fake_load)
+    monkeypatch.setattr(run_load, "_count_graph", lambda drv: {"Product": 1})
+    monkeypatch.setenv("NEO4J_URI", "bolt://localhost:7687")
+    monkeypatch.setenv("NEO4J_PASSWORD", "never-printed")
+
+    code = run_load.main(["--write", "--confirm-host", "localhost"], driver_factory=lambda uri: driver)
+
+    assert code == 0
+    assert seen == [(driver, False)]
+    assert driver.verified and driver.closed
+    captured = capsys.readouterr()
+    assert "never-printed" not in captured.out + captured.err
+
+
+def test_default_input_paths_are_inside_repo():
+    assert all(path.is_relative_to(Path(run_load.ROOT)) for path in (run_load.PRODUCTS, run_load.ID_MAP))
