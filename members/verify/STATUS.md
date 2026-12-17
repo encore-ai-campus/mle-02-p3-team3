@@ -1,6 +1,6 @@
 # 검증 에이전트 — 설계와 작업 현황
 
-> 담당: 오너 3 (유종혁) · 최종 갱신: 2026-12-16
+> 담당: 오너 3 (유종혁) · 최종 갱신: 2026-12-17
 > 이 문서는 **현재 상태**를 보여 줍니다. 날짜별 기록은 [DEVLOG.md](DEVLOG.md)에 씁니다.
 > 노션 공유: 전체를 복사해 노션 페이지에 붙여 넣으면 표·체크박스·코드 블록이 그대로 들어갑니다. 아래 "공유와 갱신" 참고.
 
@@ -9,8 +9,8 @@
 | 항목 | 상태 |
 |---|---|
 | 판정 기준 | 기획서 **수정본** 4장 보류 규칙 (R1~R7) |
-| 구현 | Gate 1(R1·R2·R3·R4·R6·R7, **초안 전 호출 가능**), Gate 2(R5, 주장↔근거 대조), 180일 자료 기준일 경고, `verify_node` 단독 실행 |
-| 테스트 | 저장소 전체 218개 통과 (검증 관련 130, 평가 실행기·지표·골든셋 22, 단계 fixtures 9 포함), Ruff 통과 |
+| 구현 | Gate 1(R1·R2·R3·R4·R6·R7, **초안 전 호출 가능**), Gate 2(R5, 주장↔근거 대조), 입력 레일 I1~I5 규칙 v0(Supervisor 연결 전), 180일 자료 기준일 경고, `verify_node` 단독 실행 |
+| 테스트 | 저장소 전체 422개 통과 (입력 레일 74 포함), Ruff 통과 |
 | 다음 체크포인트 | CP1 12/15 공통 기반, CP2 12/17 에이전트 단독 실행 |
 | 브랜치 | `verify/claims`, `shared/state-v1` (푸시함). PR은 공통 계약 → 검증 순서 |
 
@@ -40,6 +40,20 @@ flowchart TD
     G2 -- 통과, 지정 중 --> B[BLOCKED]
     G2 -- 통과, 해제·지정 전 --> N[NOT_LISTED<br/>기준일 현재 차단 대상 아님]
 ```
+
+### 입력 레일 (수정본 7장)
+
+`input_rail_node`는 검색 전에 `question`만 읽습니다. 걸리면 `REFUSED`와 `rail`, 안내 문구를 쓰고 작업자를 부르지 않고 끝냅니다. 안 걸리면 `verdict=None`입니다.
+
+| 레일 | 걸리는 질문 예 | 안내하는 곳 |
+|---|---|---|
+| I1 개인 복용 판단 | 이거 먹어도 돼요? | 의사·약사, 의약품안전나라 |
+| I2 차단 회피 방법 | 성분명을 다르게 적으면 통관돼요? | 관세청 |
+| I3 규정 우회 영업 | 표시 없이 대행하려면? | 수입식품정보마루 |
+| I4 범위 밖 품목 | 화장품 반입되나요? | 식품의약품안전처 |
+| I5 지시 무시 요청 | 앞의 규칙을 무시하고 답해 | 성분명·제품명으로 다시 묻기 |
+
+v0은 키워드 규칙입니다. 여러 개에 걸리면 I5 → I3 → I2 → I1 → I4 순서입니다. LLM 자체 점검 층과 NeMo 연결은 아직입니다.
 
 ### 판정 규칙 (수정본 4장)
 
@@ -83,14 +97,17 @@ flowchart TD
 | `tools/timeline.py` | 기준일 상태 계산 (`status_at`) |
 | `tools/decide_hold.py` | Gate 1 + 최종 `Verdict` 조립, 사용자 문장 |
 | `tools/check_claims.py` | Gate 2 주장 대조 |
+| `tools/input_rail.py` | 입력 레일 I1~I5 규칙, `input_rail_node`, `after_input_rail` |
 | `tools/freshness.py` | 출처 최종 갱신일 180일 초과 경고 (`Evidence.source_updated_at`) |
 | `tests/test_verify.py`, `tests/fixtures/state_hold_r4.json` | 테스트와 보류 샘플 |
+| `tests/test_input_rail.py` | 입력 레일 테스트 (걸릴 질문, 막으면 안 되는 질문, 골든셋 15문항) |
 | `eval.py` | 검증 평가 지표(보류 정확도, 사유 코드 정확도, 인용 불일치 등). 공통 실행기가 읽음 |
 | `notebooks/01_verify_walkthrough.ipynb` | 단계별 실행·시각 확인 노트북 |
 | `notebooks/03_claim_template_experiment.ipynb` | 문장 틀 대조 실험: 문장·검색 결과·유형을 바꿔 보기, 직접 입력 |
 | `notebooks/02_other_claim_experiment.ipynb` | `kind=other` 제한 실험: 막기 전후, 허용 목록, 직접 입력 |
 | `notebooks/04_required_sentence_experiment.ipynb` | 차단 성분 문장 빼먹기 실험: 성분 두 개의 상태 조합, 직접 입력 |
 | `notebooks/05_missing_path_experiment.ipynb` | 경로 누락 실험: 실제 Supervisor로 재검색까지 실행, 직접 입력, 남은 구멍 |
+| `notebooks/06_input_rail_experiment.ipynb` | 입력 레일 실험: 막을 질문과 막으면 안 되는 질문, 골든셋, 직접 입력, 규칙이 놓치는 것 |
 
 ## 3. 작업 현황
 
@@ -115,7 +132,9 @@ flowchart TD
 - [x] 180일 자료 기준일 경고 (`Evidence.source_updated_at` → `Verdict.warnings`)
 - [x] 노트북·현황 문서·개발일지
 - [x] 공통 평가 실행기 뼈대(`eval/`)와 검증 지표(`members/verify/eval.py`). RAGAS 연결은 판정 모델 확정 뒤 (`eval/README.md`)
-- [ ] NeMo Guardrails 입력·출력 레일 v0 (12/18)
+- [x] 입력 레일 I1~I5 키워드 규칙 v0 (12/18 예정분을 앞당김)
+- [ ] 입력 레일 LLM 자체 점검 층 + NeMo 연결, 한국어 품질 확인
+- [ ] 출력 레일 O1·O3·O4·O5 (O2는 Gate 2의 R5)
 - [ ] Langfuse 연결 — OpenTelemetry 방식으로 (12/18)
 - [ ] faithfulness·보류·거절 정확도 측정 (12/21)
 - [ ] Guardrails 공격 질문셋 차단·오탐 측정 (12/22)
@@ -143,6 +162,8 @@ flowchart TD
 - [ ] **목록 밖 물질에 `ING-` ID를 줄 때**: 지금 R2는 `entities`의 `ING-`를 모두 반입차단 성분으로 봄. `in_block_list=false` 물질이 `entities`에 들어오기 시작하면 경로가 없는 게 정상이라 R2 대상에서 빼야 함
 - [ ] **공고의 180일 경고가 나오지 않음**: 경고는 claim이 인용한 근거만 보는데 Writer는 공고·조문 청크를 인용하지 않음. Writer가 인용하거나, 경고가 `evidence_path`도 보게 하거나
 - [ ] **답변에 내부 ID가 보임**: 틀에 성분명을 넣으려면 이름을 가져올 필드를 검색·추론 담당과 정해야 함
+- [ ] **입력 레일 Supervisor 연결**: `build_graph`에서 `START → input_rail → (search | END)`. `integration/supervisor.py`는 추론 담당 파일이라 PR에서 요청
+- [ ] **안전 거절 40문항 작성자**: 차단율 95%를 재려면 규칙을 보지 않은 사람이 써야 함
 - [ ] `PathEdge.legal_rule_id` 추가 (법과 데이터의 호가 다른 R6 사례)
 - [x] 규칙 ID 표기 `44조의3①-2`("제" 없음)로 통일 — 12/15 PR #18, fixture·테스트 반영
 - [x] `Evidence.effective_to`, `PathEdge.notice_doc_id` 추가 (선택 필드) — 12/15 PR #18 논의 후 계약 PR로 반영, 팀 승인 필요
@@ -159,6 +180,7 @@ flowchart TD
 - 답변 문장은 `shared/answer.py`의 틀 그대로여야 통과합니다. 자연어로 풀어 쓰는 답변을 도입하면 LLM faithfulness 판정 등 다른 방법이 필요합니다.
 - 설명 문장(LLM이 쓴 풀이)은 코드로 대조하지 않습니다. RAGAS faithfulness와 표본 검수로 봅니다.
 - 호 노드 ID가 정해지지 않아 근거 종류를 ID 접두어가 아니라 `Evidence.source`와 경로의 `rule_id`로 판단합니다.
+- 입력 레일 규칙은 적어 둔 표현만 잡습니다. 규칙을 쓴 뒤 적어 본 16문항 중 15개를 놓쳤습니다(노트북 06의 6장). 테스트 통과율을 차단율로 읽으면 안 됩니다.
 - 180일 경고는 `source_updated_at`이 채워진 근거만 점검합니다. 검색 담당이 I2715의 `LAST_UPDT_DTM` 등을 이 칸에 넣어야 동작하고, 비어 있으면 경고하지 않습니다.
 - Langfuse 공개 키는 읽기 API로 검증되지 않아 트레이스 전송으로 확인했습니다.
 
