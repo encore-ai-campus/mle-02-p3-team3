@@ -27,6 +27,7 @@ from shared.graph.transform import LoadBundle, transform_snapshot
 
 ROOT = Path(__file__).resolve().parents[2]
 RAW = ROOT / "shared/data/raw/block"
+ALL_MANIFEST_ID = "block-2026-12-13-all"
 PRODUCTS = RAW / "block_product_2026-12-13.json"
 INGREDIENTS = RAW / "block_ingredient_2026-12-13.json"
 ID_MAP = ROOT / "shared/data/processed/ingredient_id_map.csv"
@@ -39,10 +40,20 @@ class UsageError(Exception):
     """안전 확인에 실패했거나 입력이 잘못된 경우."""
 
 
-def build_bundle(products: Path, ingredients: Path, ingredient_map: Path) -> LoadBundle:
-    """원본 바이트를 승인 manifest의 해시와 대조해 변환합니다."""
+def build_bundle(
+    products: Path,
+    ingredients: Path,
+    ingredient_map: Path,
+    *,
+    include_pending: bool = False,
+) -> LoadBundle:
+    """원본 바이트를 승인 manifest의 해시와 대조해 변환합니다.
+
+    include_pending=True면 PENDING 성분도 함께 적재합니다(manifest block-2026-12-13-all 사용).
+    """
+    kwargs = {"manifest_id": ALL_MANIFEST_ID, "include_pending": True} if include_pending else {}
     return transform_snapshot(
-        products.read_bytes(), ingredients.read_bytes(), ingredient_map.read_bytes()
+        products.read_bytes(), ingredients.read_bytes(), ingredient_map.read_bytes(), **kwargs
     )
 
 
@@ -92,6 +103,7 @@ def main(
     parser.add_argument("--write", action="store_true", help="DB에 씁니다 (기본은 드라이런)")
     parser.add_argument("--confirm-host", help="쓰기 대상 호스트 확인용")
     parser.add_argument("--allow-remote", action="store_true", help="로컬이 아닌 대상 허용")
+    parser.add_argument("--include-pending", action="store_true", help="PENDING 성분까지 전부 적재합니다")
     parser.add_argument("--batch-size", type=int, default=500)
     parser.add_argument("--products", type=Path, default=PRODUCTS)
     parser.add_argument("--ingredients", type=Path, default=INGREDIENTS)
@@ -100,7 +112,9 @@ def main(
     out = out or sys.stdout
 
     try:
-        bundle = build_bundle(args.products, args.ingredients, args.ingredient_map)
+        bundle = build_bundle(
+            args.products, args.ingredients, args.ingredient_map, include_pending=args.include_pending
+        )
         if not args.write:
             report = load_bundle(None, bundle, dry_run=True, batch_size=args.batch_size)
             print(f"드라이런 (DB 연결 없음): {report.planned_merges}", file=out)

@@ -265,14 +265,22 @@ def _products(
 
 
 def transform_bundle(
-    products: Sequence[Row], ingredients: Sequence[Row], ingredient_map: Sequence[Row]
+    products: Sequence[Row],
+    ingredients: Sequence[Row],
+    ingredient_map: Sequence[Row],
+    *,
+    include_pending: bool = False,
 ) -> LoadBundle:
-    """Validate explicit input rows, aborting on any unsafe mapping or graph key."""
+    """Validate explicit input rows, aborting on any unsafe mapping or graph key.
+
+    include_pending=True loads PENDING ingredients like approved ones (owner decision:
+    load everything first, correct and reload later). Default keeps the reviewed scope.
+    """
     approved, excluded, blocked, released = [], [], [], []
     rules: dict[str, Rule] = {}
     candidates: dict[str, set[str]] = defaultdict(set)
     for cid, mapping, history in sorted(_ingredient_rows(ingredients, ingredient_map)):
-        if mapping["review_status"] == "PENDING":
+        if mapping["review_status"] == "PENDING" and not include_pending:
             excluded.append(cid)
             continue
         name, mark, condition = _text(mapping, "name_ko_raw").partition("*")
@@ -348,6 +356,7 @@ def transform_snapshot(
     ingredient_map: bytes,
     *,
     manifest_id: str = DEFAULT_SNAPSHOT_MANIFEST_ID,
+    include_pending: bool = False,
 ) -> LoadBundle:
     """Check source bytes against a committed, versioned approval manifest."""
     snapshot = load_snapshot_manifest(manifest_id)
@@ -362,7 +371,9 @@ def transform_snapshot(
     mapping = csv.DictReader(
         io.StringIO(ingredient_map.decode("utf-8-sig"), newline="")
     )
-    bundle = transform_bundle(json.loads(products), json.loads(ingredients), list(mapping))
+    bundle = transform_bundle(
+        json.loads(products), json.loads(ingredients), list(mapping), include_pending=include_pending
+    )
     if bundle.manifest.approved_ids != snapshot.approved_ids:
         raise ValueError("approved IDs do not match reviewed snapshot manifest")
     return replace(

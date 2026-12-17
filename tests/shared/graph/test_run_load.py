@@ -52,7 +52,7 @@ def test_write_target_check_accepts_confirmed_local_and_remote():
 
 @pytest.fixture
 def stub_bundle(monkeypatch):
-    monkeypatch.setattr(run_load, "build_bundle", lambda *args: "bundle")
+    monkeypatch.setattr(run_load, "build_bundle", lambda *args, **kwargs: "bundle")
 
 
 def test_default_is_dry_run_without_driver_or_env(stub_bundle, monkeypatch, capsys):
@@ -102,3 +102,40 @@ def test_confirmed_local_write_loads_and_closes_driver(stub_bundle, monkeypatch,
 
 def test_default_input_paths_are_inside_repo():
     assert all(path.is_relative_to(Path(run_load.ROOT)) for path in (run_load.PRODUCTS, run_load.ID_MAP))
+
+
+@pytest.mark.skipif(
+    not (run_load.PRODUCTS.exists() and run_load.INGREDIENTS.exists() and run_load.ID_MAP.exists()),
+    reason="스냅샷 원본 파일이 없습니다",
+)
+def test_include_pending_loads_all_ingredients_but_default_stays_reviewed_scope():
+    default = run_load.build_bundle(run_load.PRODUCTS, run_load.INGREDIENTS, run_load.ID_MAP)
+    assert (len(default.ingredients), len(default.blocked_by), len(default.exclusions)) == (4, 4, 314)
+
+    full = run_load.build_bundle(
+        run_load.PRODUCTS, run_load.INGREDIENTS, run_load.ID_MAP, include_pending=True
+    )
+    assert len(full.products) == 5395
+    assert len(full.ingredients) == 318
+    assert len(full.blocked_by) == 318
+    assert len(full.released_by) == 2
+    assert len(full.rules) == 5
+    assert full.contains == ()
+    assert full.exclusions == ()
+    assert full.manifest.snapshot_manifest_id == run_load.ALL_MANIFEST_ID
+    # 승인된 4건은 두 범위에서 같은 값이어야 한다
+    assert {i.canonical_id for i in default.ingredients} <= {i.canonical_id for i in full.ingredients}
+
+
+def test_include_pending_flag_is_plumbed_to_dry_run(monkeypatch, capsys):
+    seen = {}
+
+    def fake_build(products, ingredients, ingredient_map, *, include_pending=False):
+        seen["include_pending"] = include_pending
+        raise run_load.UsageError("stop")
+
+    monkeypatch.setattr(run_load, "build_bundle", fake_build)
+    assert run_load.main(["--include-pending"], driver_factory=_fail_factory) == 2
+    assert seen["include_pending"] is True
+    assert run_load.main([], driver_factory=_fail_factory) == 2
+    assert seen["include_pending"] is False

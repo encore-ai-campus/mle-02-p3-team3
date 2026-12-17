@@ -40,6 +40,7 @@ class Driver(Protocol):
     def session(self) -> AbstractContextManager[_Session]: ...
 
 
+# 노드 키 중복 방지용 UNIQUE 제약. MERGE의 키와 같은 속성이며, 재실행해도 노드가 늘지 않게 한다.
 _CONSTRAINTS = {
     "Product": "CREATE CONSTRAINT product_id IF NOT EXISTS FOR (n:Product) REQUIRE n.product_id IS UNIQUE",
     "Ingredient": "CREATE CONSTRAINT ingredient_id IF NOT EXISTS FOR (n:Ingredient) REQUIRE n.canonical_id IS UNIQUE",
@@ -49,7 +50,10 @@ _CONSTRAINTS = {
 # Source-owned nulls clear stale properties, including source_id for NO_ID_FIELD.
 # Preserve derived evidence status, annotations and fields outside this snapshot
 # (category, notice and legal references).
+# 아래 쿼리는 모두 UNWIND $rows + MERGE 형태라 여러 번 실행해도 건수가 같다(멱등).
 _MERGES = {
+    # 제품: 식약처 반입차단 제품 목록. 키는 product_id(MFDS-PRD-...).
+    # evidence_status는 이미 값이 있으면 보존하고, 없을 때만 UNKNOWN으로 둔다.
     "Product": """
         UNWIND $rows AS row
         MERGE (n:Product {product_id: row.product_id})
@@ -58,6 +62,7 @@ _MERGES = {
             n.evidence_status = coalesce(n.evidence_status, 'UNKNOWN')
         RETURN count(*) AS processed
     """,
+    # 성분: 검수 승인(APPROVED)된 성분만 적재한다. 키는 canonical_id(ING-######).
     "Ingredient": """
         UNWIND $rows AS row
         MERGE (n:Ingredient {canonical_id: row.canonical_id})
@@ -67,12 +72,15 @@ _MERGES = {
             n.in_block_list = row.in_block_list, n.observed_at = row.observed_at
         RETURN count(*) AS processed
     """,
+    # 규칙: 법령상 차단 근거 항목(항·호). 키는 rule_id.
     "Rule": """
         UNWIND $rows AS row
         MERGE (n:Rule {rule_id: row.rule_id})
         SET n.paragraph = row.paragraph, n.item = row.item, n.kind = row.kind
         RETURN count(*) AS processed
     """,
+    # 성분 -> 규칙 차단 관계. 지정(designation) 1건이 간선 1개이며 재지정 이력도 모두 남긴다.
+    # 양 끝 노드를 MATCH로 찾으므로 Ingredient와 Rule을 먼저 적재해야 한다.
     "BLOCKED_BY": """
         UNWIND $rows AS row
         MATCH (i:Ingredient {canonical_id: row.canonical_id})
@@ -81,6 +89,7 @@ _MERGES = {
         SET e.designated_at = row.designated_at, e.revoked_at = row.revoked_at
         RETURN count(*) AS processed
     """,
+    # 성분 -> 규칙 해제 관계. 키는 designation_id.
     "RELEASED_BY": """
         UNWIND $rows AS row
         MATCH (i:Ingredient {canonical_id: row.canonical_id})
