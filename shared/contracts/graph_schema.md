@@ -81,9 +81,10 @@ flowchart LR
 
 ### Article (Work: 상위 법 조문 자체)
 `law_id`, `article_no`, `item_no`(항·호, 없으면 null). 대상 예: 마약류관리법 제2조, 약사법 제2조, 식품위생법 제7조, 건기식법 제15조, 관세법 제237조(안내용), 시행규칙 제49조의5. 출처: 법제처 Open API.
+`work_id`(= `LAW-{법령ID}-{조문번호}-ALL`)로 식별한다. **v1의 Article은 조 전체만 가리키며** `item_no`는 null이고, `ALL`은 "항·호 없는 조 전체"를 뜻한다. 항·호 단위 노드는 아직 정의하지 않았다(9절 미결 8).
 
 ### ArticleVersion (Expression: 시점별 조문·호 본문)
-`version_id`(= `LAW-{법령ID}-{조문번호}-{항·호}-{시행일자}`), `effective_from`, `effective_to`(현행이면 null), `text`. Rule도 이 노드로 버전을 가진다(`HAS_VERSION`).
+`version_id`(= `{work_id}-{시행일자}`. v1은 `LAW-{법령ID}-{조문번호}-ALL-{시행일자}`), `effective_from`, `effective_to`(현행이면 null), `text`. Rule도 이 노드로 버전을 가진다(`HAS_VERSION`). 시행일은 **법적 시행일**이며, 수집일이나 "이 문구가 이때부터 같음을 확인한" 날짜가 아니다. 조회·검증 코드는 ID 문자열을 분해하지 않고 `law_id`, `article_no`, `item_no` 속성을 쓴다.
 
 ### Chunk (벡터 검색·인용 검증의 단위)
 `doc_id`(= `DOC-{기관}-{문서 해시}-{청크 번호}`), `url`, `text`, `embedding`, `published_at`(원문 게시일), `observed_at`.
@@ -122,7 +123,8 @@ flowchart LR
 |---|---|---|
 | 반입차단 성분 | `ING-{6자리 순번}` | `block_ingredient` |
 | 차단 제품 | `MFDS-PRD-{SELF_IMPORT_SEQ}` | `block_product` |
-| 조문 버전 | `LAW-{법령ID}-{조문번호}-{항·호}-{시행일자}` | `law_article` |
+| 조문(Work) | `LAW-{법령ID}-{조문번호}-ALL` (v1은 조 전체만) | - |
+| 조문 버전 | `LAW-{법령ID}-{조문번호}-{항·호}-{시행일자}` (v1은 `{항·호}` 자리에 `ALL`) | `law_article` |
 | 근거 청크 (공고 원문, `BLOCKED_BY.notice_doc_id`가 가리킴) | `DOC-{기관}-{문서 해시}-{청크 번호}` | `notice` (12/14 병합) |
 | 근거 청크 (조문 원문, `EVIDENCED_BY`가 가리킴) | `DOC-{기관}-{문서 해시}-{청크 번호}` | `law_article` |
 
@@ -199,13 +201,16 @@ OPTIONS {indexConfig: {`vector.dimensions`: <DIM>, `vector.similarity_function`:
 | 3 | **출처끼리 호가 다르면 둘 다 보존**한다. `BLOCKED_BY.legal_rule_id`에 법상 호를 담고 데이터의 호는 `Rule` 연결로 유지. 계약의 `PathEdge.legal_rule_id`와 대응 | 4절, 6절 |
 | 4 | **`Evidence.source`에 `notice` 추가** (공고 원문 청크). `shared/state-v1`로 이미 병합됨 | 6절 |
 | 5 | **조문 구조는 Article + ArticleVersion** | 1~4절 |
+| 6 | **Article(Work) 키는 `LAW-{법령ID}-{조문번호}-ALL`**(12/17, PR #43). v1은 조 전체만 다루며 `item_no`는 null. `version_id`는 `{work_id}-{시행일자}`이고 날짜는 법적 시행일. 테스트 픽스처 ID(`LAW-S01-0002-00-...`)와 12/14~15 회의 문서의 청크 ID는 이 계약의 ID가 아니다 | 4절, 6절 |
 
 ### 미결
 
-1. **Article(Work) 키**: ID 형식에는 시행일이 붙은 버전 ID만 있다. Article을 유일하게 식별할 `work_id`(= 버전 ID에서 시행일을 뺀 값)를 추가할지.
+1. ~~**Article(Work) 키**~~ → 확정 6번으로 이동(12/17). 번호는 다른 문서가 인용하므로 유지한다.
 2. **목록 밖 물질의 ID**: Ingredient 내부 ID는 `ING-{6자리 순번}`을 사용한다. I1020 등 목록 밖 물질(`in_block_list=false`)을 ID 대조표에 추가할 때의 검수·출처 추적 절차를 적재 담당(오너 1)과 협의.
 3. **벡터 차원**: 임베딩 모델 확정 후 7절의 `<DIM>`을 채운다. 12/15 벡터 저장소 확정 전에 결정.
 4. **R7의 결과 상태**: 지금 구현은 R7이 걸리면 HOLD다. 본안은 "현재 기준만 안내하는 답변"에 가깝다. 상태를 정해야 한다(`members/verify/STATUS.md` 참고). 골든셋 기대값과 함께 확정.
 5. **원천 갱신일 저장 위치**: 180일 자료 기준일 경고는 `Evidence.source_updated_at`(원천 자료의 최종 갱신일, 예: I2715의 `LAST_UPDT_DTM`)을 쓴다. 그래프에는 `observed_at`(우리가 받은 날)만 있어서 `Product`(필요하면 `Ingredient`)에 `source_updated_at` 속성을 추가할지 정해야 한다. 속성 추가라 호환된다.
 6. **호(Rule) 노드의 `Evidence.source`와 ID**: 6절 ID 표에 Rule 행이 없다. 어떤 `source` 값을 쓸지 정해야 한다. 규칙 ID 표기는 `44조의3①-2`("제" 없음)로 통일했고(12/15, PR #18) 검증 쪽 fixture도 맞췄다.
 7. **`match_tier` 4단계(퍼지 매칭)를 R1로 볼지**: 검증은 `match_tier` 값을 보지 않는다. 4단계 연결을 확정 근거로 쓸지 정한다.
+8. **항·호 범위 속성**: Article이 항·호 단위까지 가리킬 때 `paragraph_no`와 `item_no`를 나눌지, 키의 `ALL` 자리 표기(예: `①-0`)와 속성을 어떻게 맞출지. v1은 조 전체만이라 필요해질 때 정한다.
+9. **같은 본문, 다른 시행일**: 같은 키·같은 버전에 다른 본문이 오면 적재를 보류한다(12/16 결정안). 서로 다른 시행일에 같은 본문이 오는 경우를 별도 법적 버전으로 유지할지.
