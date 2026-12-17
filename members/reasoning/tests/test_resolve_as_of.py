@@ -181,12 +181,14 @@ def _ask(question):
 def test_period_without_change_is_answered(question, status, as_of):
     result = _ask(question)
     assert (result["verdict"].status, result["as_of"]) == (status, as_of)
+    # 답변에는 사용자가 말하지 않은 하루가 아니라 기간 전체를 표시합니다.
+    assert f"{result['as_of_start']}~{as_of}" in result["draft"].answer
 
 
 @pytest.mark.parametrize(
     ("question", "changed"),
     [
-        ("2024년 4월에 라즈베리 케톤은요?", "2024-04-16"),
+        ("2024년 4월에 라즈베리 케톤은요?", "2024-04-16부터 성분 ING-000092은 반입차단 성분 지정이 해제"),
         ("2023년 7월에 라즈베리 케톤은요?", "2023-07-03"),
         ("2023년 6월에 라즈베리 케톤은요?", "2023-06-11"),
         ("2024년에 라즈베리 케톤은요?", "2024-04-16"),
@@ -204,14 +206,24 @@ def test_period_with_change_asks_for_the_day(question, changed):
     [
         "2026년 1월 15일에 에보디아민 제품을 샀는데 지금 또 사도 되나요?",
         "2026년 1월에 에보디아민 제품을 샀는데 지금 또 사도 되나요?",
-        "2026년 1월에 산 에보디아민 제품 괜찮나요?",
-        "2024/04/14에 들여왔어요",
+        "2024년에 샀는데 또 주문해도 돼요?",
+        "작년에 산 제품인데 지금 괜찮나요?",
     ],
 )
-def test_purchase_date_is_not_used_as_basis_date(question):
-    assert date_in_question(question) is None
+def test_question_about_now_uses_today_even_with_a_past_date(question):
+    assert resolve_as_of(question, today=TODAY) == TODAY
     assert period_in_question(question, TODAY) is None
+    assert not has_unresolved_date(question)
+
+
+@pytest.mark.parametrize("question", ["2026년 1월에 산 에보디아민 제품 괜찮나요?", "2024/04/14에 들여왔어요"])
+def test_purchase_date_alone_is_asked_again(question):
     assert resolve_as_of(question, today=TODAY) is None
+    assert period_in_question(question, TODAY) is None
+
+
+def test_word_now_alone_does_not_override_the_asked_date():
+    assert resolve_as_of("지금 확인해 줘, 2024년 4월 14일에 차단이었어?", today=TODAY) == date(2024, 4, 14)
 
 
 def test_date_marked_as_basis_is_used_even_with_purchase_words():

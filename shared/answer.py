@@ -24,9 +24,14 @@ STATUS_PHRASES = {
 }
 
 
-def status_sentence(as_of: date, ingredient_id: str, status: str) -> str:
+def period_label(as_of: date, since: date | None = None) -> str:
+    """답변에 쓰는 기준 시점입니다. 기간으로 물었으면 "첫날~마지막 날"입니다."""
+    return f"{since.isoformat()}~{as_of.isoformat()}" if since else as_of.isoformat()
+
+
+def status_sentence(as_of: date, ingredient_id: str, status: str, since: date | None = None) -> str:
     """kind="status" 문장 틀입니다. status는 STATUS_PHRASES의 키입니다."""
-    return f"{as_of.isoformat()} 기준 성분 {ingredient_id}은 {STATUS_PHRASES[status]}."
+    return f"{period_label(as_of, since)} 기준 성분 {ingredient_id}은 {STATUS_PHRASES[status]}."
 
 
 def rule_sentence(ingredient_id: str, rule_id: str) -> str:

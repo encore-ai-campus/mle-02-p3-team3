@@ -10,6 +10,7 @@ from datetime import date, timedelta
 from itertools import pairwise
 
 from members.verify.tools.timeline import ingredient_statuses
+from shared.answer import STATUS_PHRASES
 from shared.contracts.schemas import RetrievalResult
 
 # 읽는 형식: "2024년 4월 14일", "2024-04-14", "2024.4.14", "2024/04/14". 연·월·일이 모두 있어야 합니다.
@@ -26,11 +27,15 @@ _PERIOD = re.compile(
     r"(?<!\d)(?P<year>(?:19|20)\d{2})\s*년(?:\s*(?P<month>\d{1,2})\s*월)?"
     r"(?!\s*(?:\d|산|형|전|부터|까지|이후|이전))"
 )
-# 질문의 날짜가 산 날일 수 있거나 지금을 함께 묻는 말. "기준"이 붙지 않았으면 그 날짜로 판정하지 않고 되묻습니다.
-_OTHER_TIME = re.compile(
-    r"지금|현재|오늘|이제|요즘|앞으로|다시|또(?!는)"
-    r"|샀|(?<![가-힣])산(?=\s)|(?:구매|구입|주문|결제)(?:했|한(?!다))|받았|받은|들여(?:왔|온)"
+# 날짜가 산 날일 수 있는 말
+_PURCHASE = re.compile(r"샀|(?<![가-힣])산(?=\s)|(?:구매|구입|주문|결제)(?:했|한(?!다))|받았|받은|들여(?:왔|온)")
+# 지금 해도 되는지를 묻는 말. "지금 확인해 줘, ...차단이었어?"처럼 "지금"만 있는 문장은 해당하지 않습니다.
+_ASKS_NOW = re.compile(
+    r"(?:지금|이제|앞으로|또(?!는)|다시)\s*(?:또\s*|다시\s*)?(?:사|먹|구매|주문|들여|반입)"
+    r"|(?:지금|현재|오늘|이제|요즘)(?:은|도|는)?\s*(?:되|돼|될|괜찮|가능)"
+    r"|(?:지금|현재|오늘)\s*기준"
 )
+_PERMISSION = re.compile(r"(?:사도|먹어도|구매해도|주문해도|들여와도|반입해도)\s*(?:되|돼|될|괜찮)")
 _BASIS = re.compile(r"(?:[일월년]|\d\.?)\s*기준")
 # 제품에 적힌 날짜는 질문의 기준일이 아닙니다.
 _PRODUCT_DATE = re.compile(r"(?:유통\s*기한|소비\s*기한|제조\s*일자?)\s*(?:은|는|이|가|:)?\s*" + _DATE_PATTERN)
@@ -44,18 +49,27 @@ _TIME_CUE = re.compile(
 )
 
 
+def asks_about_today(question: str) -> bool:
+    """질문에 지난 날짜가 있어도 지금을 묻는지 봅니다. 날짜에 "기준"이 붙으면 그 날짜를 묻는 것입니다."""
+    text = _PRODUCT_DATE.sub(" ", question)
+    if _BASIS.search(text):
+        return False
+    return bool(_ASKS_NOW.search(text) or (_PURCHASE.search(text) and _PERMISSION.search(text)))
+
+
 def _date_may_not_be_basis(text: str) -> bool:
-    return bool(_OTHER_TIME.search(text)) and not _BASIS.search(text)
+    """날짜가 산 날인지 묻는 시점인지 알 수 없는 문장입니다."""
+    return bool(_PURCHASE.search(text)) and not _BASIS.search(text)
 
 
 def date_in_question(question: str) -> date | None:
     """질문에 적힌 기준일을 돌려줍니다. 없거나 하나로 정할 수 없으면 None입니다.
 
     날짜가 여러 개면 뒤에 "기준"이 붙은 날짜를 씁니다. 유통기한·제조일자는 읽지 않습니다.
-    산 날일 수 있거나 "지금"을 함께 물으면 "기준"이 붙은 날짜만 씁니다.
+    지금을 묻거나 날짜가 산 날일 수 있으면 "기준"이 붙은 날짜만 씁니다.
     """
     text = _PRODUCT_DATE.sub(" ", question)
-    if _date_may_not_be_basis(text):
+    if asks_about_today(question) or _date_may_not_be_basis(text):
         return None
     found: list[tuple[date, bool]] = []
     for match in _DATE.finditer(text):
@@ -75,6 +89,8 @@ def date_in_question(question: str) -> date | None:
 
 def has_unresolved_date(question: str) -> bool:
     """시점을 말했지만 날짜 하나로 확정할 수 없는 질문인지 봅니다."""
+    if asks_about_today(question):
+        return False
     return date_in_question(question) is None and bool(_TIME_CUE.search(_PRODUCT_DATE.sub(" ", question)))
 
 
@@ -85,7 +101,7 @@ def period_in_question(question: str, today: date | None = None) -> tuple[date, 
     """
     text = _PRODUCT_DATE.sub(" ", question)
     matches = list(_PERIOD.finditer(text))
-    if _date_may_not_be_basis(text) or date_in_question(question) or len(matches) != 1:
+    if asks_about_today(question) or _date_may_not_be_basis(text) or date_in_question(question) or len(matches) != 1:
         return None
     match = matches[0]
     if _TIME_CUE.search(text[: match.start()] + " " + text[match.end() :]):
@@ -103,8 +119,8 @@ def period_in_question(question: str, today: date | None = None) -> tuple[date, 
     return start, min(end, today) if start <= today else end
 
 
-def change_days(retrieval: RetrievalResult, start: date, end: date) -> list[date]:
-    """기간 안에서 판정 기준(성분 상태, 시행 중인 조문)이 달라진 날을 돌려줍니다. 비어 있으면 내내 같습니다."""
+def describe_changes(retrieval: RetrievalResult, start: date, end: date) -> list[str]:
+    """기간 안에서 판정 기준(성분 상태, 시행 중인 조문)이 달라진 날을 문장으로 돌려줍니다. 비어 있으면 내내 같습니다."""
 
     def basis(day: date):
         laws = frozenset(
@@ -116,14 +132,26 @@ def change_days(retrieval: RetrievalResult, start: date, end: date) -> list[date
         )
         return ingredient_statuses(retrieval, day), laws
 
+    sentences: list[str] = []
     days = [start + timedelta(days=n) for n in range((end - start).days + 1)]
-    return [day for previous, day in pairwise(days) if basis(day) != basis(previous)]
+    for previous, day in pairwise(days):
+        (old, old_laws), (new, new_laws) = basis(previous), basis(day)
+        sentences += [
+            f"{day.isoformat()}부터 성분 {ingredient}은 {STATUS_PHRASES[status]}."
+            for ingredient, status in sorted(new.items())
+            if old.get(ingredient) != status
+        ]
+        if old_laws != new_laws:
+            sentences.append(f"{day.isoformat()}부터 적용되는 조문이 다릅니다.")
+    return sentences
 
 
 def resolve_as_of(question: str, as_of: date | None = None, today: date | None = None) -> date | None:
     """판단에 쓸 기준일을 정합니다. 확정할 수 없으면 None입니다. today는 테스트에서만 넘깁니다."""
     if as_of:
         return as_of
+    if asks_about_today(question):
+        return today or date.today()
     found = date_in_question(question)
     if found:
         return found

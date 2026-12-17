@@ -21,4 +21,4 @@ def reasoning_node(state: GraphState) -> dict:
         paths = assemble_path(retrieval, as_of)
     except ValueError:
         return {"draft": Draft(answer="", claims=[], evidence_path=[], as_of_used=as_of)}
-    return {"draft": generate_answer(retrieval, paths, as_of)}
+    return {"draft": generate_answer(retrieval, paths, as_of, state.get("as_of_start"))}

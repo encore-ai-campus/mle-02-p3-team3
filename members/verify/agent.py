@@ -53,9 +53,11 @@ def gate1_node(state, today: date | None = None) -> dict:
 def gate2_node(state, today: date | None = None) -> dict:
     """초안 뒤 판정: Gate 1을 다시 적용하고 주장↔근거 대조(R5)로 답변·재작성·보류를 정합니다."""
     retrieval, draft, as_of = _read(state)
-    report = check_claims(draft, retrieval, as_of) if draft is not None and retrieval is not None else None
+    since = state.get("as_of_start")
+    report = check_claims(draft, retrieval, as_of, since) if draft is not None and retrieval is not None else None
     verdict = decide_hold(
-        retrieval, as_of, retries=state.get("retries", 0), rewrites=state.get("rewrites", 0), report=report
+        retrieval, as_of, retries=state.get("retries", 0), rewrites=state.get("rewrites", 0), report=report,
+        since=since,
     )
     return {"verdict": _with_warnings(verdict, retrieval, draft, today)}
 
