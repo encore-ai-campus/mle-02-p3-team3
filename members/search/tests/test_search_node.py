@@ -1,4 +1,6 @@
+import json
 from datetime import date
+from pathlib import Path
 
 import pytest
 
@@ -137,3 +139,80 @@ def test_exact_product_does_not_confirm_unreviewed_ingredient_links():
     verdict = verify_node(state, today=AS_OF)["verdict"]
     assert verdict.status == "HOLD"
     assert verdict.hold_reasons == ["R1"]
+
+
+def test_empty_question_is_rejected():
+    for question in ("", "   ", None):
+        with pytest.raises(ValueError):
+            agent.search_node({"question": question, "as_of": AS_OF})
+
+
+def test_two_approved_ingredients_are_not_confirmed():
+    # 한 질문에 승인 성분이 둘이면 어느 쪽인지 정할 수 없어 확정하지 않는다.
+    question = "에보디아민과 라즈베리 케톤이 든 제품은요?"
+    state = {"question": question, "as_of": AS_OF}
+    state.update(agent.search_node(state))
+    retrieval = state["retrieval"]
+
+    assert retrieval.entities == retrieval.nodes == retrieval.paths == []
+    assert retrieval.unmatched_mentions == [question]
+    verdict = verify_node(state, today=AS_OF)["verdict"]
+    assert (verdict.status, verdict.hold_reasons) == ("HOLD", ["R1"])
+
+
+def test_ingredient_evidence_comes_from_source_row_only():
+    state = {"question": "에보디아민", "as_of": AS_OF}
+    node = agent.search_node(state)["retrieval"].nodes[0]
+
+    assert node.source == "block_ingredient"
+    assert node.evidence_id == "ING-000001"
+    assert "지정일 2026-02-05" in node.text
+    assert node.retrieved_at == date(2026, 12, 13)
+    assert node.node_id is None  # 그래프 노드라고 주장하지 않는다
+
+
+def test_product_evidence_does_not_carry_unreviewed_ingredient_text():
+    node = agent.search_node({"question": "테스트 캡슐", "as_of": AS_OF})["retrieval"].nodes[0]
+
+    assert node.source == "block_product"
+    assert "Evodiamine" not in node.text
+    assert "Unmatched" not in node.text
+
+
+def test_search_node_does_not_write_other_state_fields():
+    result = agent.search_node({"question": "에보디아민", "as_of": AS_OF})
+
+    assert set(result) == {"retrieval"}
+
+
+_DATA = Path(agent.__file__).parents[2] / "shared/data"
+_SNAPSHOT_FILES = [
+    _DATA / "raw/block/block_ingredient_2026-12-13.json",
+    _DATA / "raw/block/block_product_2026-12-13.json",
+    _DATA / "processed/ingredient_id_map.csv",
+    _DATA / "golden_set.jsonl",
+]
+_APPROVED_GOLDEN_IDS = {"ING-000092", "ING-000163", "ING-000164", "ING-000200"}
+
+
+@pytest.mark.skipif(
+    not all(path.exists() for path in _SNAPSHOT_FILES),
+    reason="원천 스냅샷은 git에 없어 CI에서는 건너뜀",
+)
+def test_real_snapshot_never_answers_blocked_without_a_graph_path(monkeypatch):
+    """그래프 경로가 없는 동안 골든셋 어떤 문항도 BLOCKED·NOT_LISTED로 나가면 안 된다."""
+    monkeypatch.setattr(agent, "_RESOLVER", EntityResolver.from_files())
+    rows = [json.loads(line) for line in _SNAPSHOT_FILES[3].read_text(encoding="utf-8").splitlines() if line.strip()]
+    assert len(rows) >= 15
+
+    for row in rows:
+        as_of = date.fromisoformat(row["as_of"])
+        state = {"question": row["question"], "as_of": as_of}
+        state.update(agent.search_node(state))
+        retrieval = state["retrieval"]
+
+        ingredients = {entity for entity in retrieval.entities if entity.startswith("ING-")}
+        assert ingredients <= _APPROVED_GOLDEN_IDS, row["id"]
+        assert retrieval.paths == [], row["id"]
+        verdict = verify_node(state, today=as_of)["verdict"]
+        assert verdict.status in {"HOLD", "RETRY"}, (row["id"], verdict.status)
