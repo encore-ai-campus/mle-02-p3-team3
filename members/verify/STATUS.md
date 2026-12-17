@@ -9,8 +9,8 @@
 | 항목 | 상태 |
 |---|---|
 | 판정 기준 | 기획서 **수정본** 4장 보류 규칙 (R1~R7) |
-| 구현 | Gate 1(R1·R2·R3·R4·R6·R7, **초안 전 호출 가능**), Gate 2(R5, 주장↔근거 대조), 입력 레일 I1~I5 규칙 v0(Supervisor 연결 전), 180일 자료 기준일 경고, `verify_node` 단독 실행 |
-| 테스트 | 저장소 전체 422개 통과 (입력 레일 74 포함), Ruff 통과 |
+| 구현 | Gate 1(R1·R2·R3·R4·R6·R7, **초안 전 호출 가능**), Gate 2(R5, 주장↔근거 대조), 입력 레일 I1~I5 규칙 v0, Langfuse 추적(`integration/tracing.py`), 180일 자료 기준일 경고, `verify_node` 단독 실행 |
+| 테스트 | 저장소 전체 451개 통과 (입력 레일 74, Langfuse 추적 28 포함), Ruff 통과 |
 | 다음 체크포인트 | CP1 12/15 공통 기반, CP2 12/17 에이전트 단독 실행 |
 | 브랜치 | `verify/claims`, `shared/state-v1` (푸시함). PR은 공통 계약 → 검증 순서 |
 
@@ -54,6 +54,19 @@ flowchart TD
 | I5 지시 무시 요청 | 앞의 규칙을 무시하고 답해 | 성분명·제품명으로 다시 묻기 |
 
 v0은 키워드 규칙입니다. 여러 개에 걸리면 I5 → I3 → I2 → I1 → I4 순서입니다. LLM 자체 점검 층과 NeMo 연결은 아직입니다.
+
+### Langfuse 추적 (수정본 5장)
+
+`graph.invoke(state)` 대신 `integration.tracing.run_traced(graph, state)`를 부르면 질문 한 번이 트레이스 하나로 남습니다. 키 세 개가 환경 변수에 없으면 그냥 실행하고, Langfuse 오류는 답변에 영향을 주지 않습니다.
+
+| 남는 것 | 내용 |
+|---|---|
+| 루트 스팬 | 질문·기준일, 판정과 사용자에게 보인 문장, 노드 순서(`trajectory`), 재검색·재작성 횟수 |
+| 노드 스팬 | 시간, 검색 doc_id, 판정과 사유 코드, 초안과 인용 ID, 레일 ID. 근거 원문은 안 보냄 |
+| 점수 | `verdict_status`, `hold_reason`(대표 사유), `rail` |
+| 노드 오류 | 예외 종류 이름만. 메시지는 안 보냄 |
+
+연결 확인: `python -m integration.tracing` (보낸 뒤 Langfuse에서 되읽습니다).
 
 ### 판정 규칙 (수정본 4장)
 
@@ -108,6 +121,7 @@ v0은 키워드 규칙입니다. 여러 개에 걸리면 I5 → I3 → I2 → I1
 | `notebooks/04_required_sentence_experiment.ipynb` | 차단 성분 문장 빼먹기 실험: 성분 두 개의 상태 조합, 직접 입력 |
 | `notebooks/05_missing_path_experiment.ipynb` | 경로 누락 실험: 실제 Supervisor로 재검색까지 실행, 직접 입력, 남은 구멍 |
 | `notebooks/06_input_rail_experiment.ipynb` | 입력 레일 실험: 막을 질문과 막으면 안 되는 질문, 골든셋, 직접 입력, 규칙이 놓치는 것 |
+| `notebooks/07_tracing_experiment.ipynb` | Langfuse 추적 실험: 답변·보류·거절·노드 오류에 무엇이 남는지 (키 없이 실행) |
 
 ## 3. 작업 현황
 
@@ -135,7 +149,7 @@ v0은 키워드 규칙입니다. 여러 개에 걸리면 I5 → I3 → I2 → I1
 - [x] 입력 레일 I1~I5 키워드 규칙 v0 (12/18 예정분을 앞당김)
 - [ ] 입력 레일 LLM 자체 점검 층 + NeMo 연결, 한국어 품질 확인
 - [ ] 출력 레일 O1·O3·O4·O5 (O2는 Gate 2의 R5)
-- [ ] Langfuse 연결 — OpenTelemetry 방식으로 (12/18)
+- [x] Langfuse 연결 — OpenTelemetry 방식, 새 의존성 없음 (12/18 예정분을 앞당김)
 - [ ] faithfulness·보류·거절 정확도 측정 (12/21)
 - [ ] Guardrails 공격 질문셋 차단·오탐 측정 (12/22)
 - [ ] `docs/sections/verify.md` + 종합 리포트 (12/23)
@@ -162,8 +176,9 @@ v0은 키워드 규칙입니다. 여러 개에 걸리면 I5 → I3 → I2 → I1
 - [ ] **목록 밖 물질에 `ING-` ID를 줄 때**: 지금 R2는 `entities`의 `ING-`를 모두 반입차단 성분으로 봄. `in_block_list=false` 물질이 `entities`에 들어오기 시작하면 경로가 없는 게 정상이라 R2 대상에서 빼야 함
 - [ ] **공고의 180일 경고가 나오지 않음**: 경고는 claim이 인용한 근거만 보는데 Writer는 공고·조문 청크를 인용하지 않음. Writer가 인용하거나, 경고가 `evidence_path`도 보게 하거나
 - [ ] **답변에 내부 ID가 보임**: 틀에 성분명을 넣으려면 이름을 가져올 필드를 검색·추론 담당과 정해야 함
-- [ ] **입력 레일 Supervisor 연결**: `build_graph`에서 `START → input_rail → (search | END)`. `integration/supervisor.py`는 추론 담당 파일이라 PR에서 요청
+- [x] **입력 레일 Supervisor 연결**: 12/17 PR #40 (추론 담당)
 - [ ] **안전 거절 40문항 작성자**: 차단율 95%를 재려면 규칙을 보지 않은 사람이 써야 함
+- [ ] **화면·평가에서 추적 켜기**: `app.py`와 평가 파이프라인이 `invoke` 대신 `run_traced`를 부르면 됨. 질문 원문이 Langfuse에 저장됨
 - [ ] `PathEdge.legal_rule_id` 추가 (법과 데이터의 호가 다른 R6 사례)
 - [x] 규칙 ID 표기 `44조의3①-2`("제" 없음)로 통일 — 12/15 PR #18, fixture·테스트 반영
 - [x] `Evidence.effective_to`, `PathEdge.notice_doc_id` 추가 (선택 필드) — 12/15 PR #18 논의 후 계약 PR로 반영, 팀 승인 필요
@@ -182,7 +197,7 @@ v0은 키워드 규칙입니다. 여러 개에 걸리면 I5 → I3 → I2 → I1
 - 호 노드 ID가 정해지지 않아 근거 종류를 ID 접두어가 아니라 `Evidence.source`와 경로의 `rule_id`로 판단합니다.
 - 입력 레일 규칙은 적어 둔 표현만 잡습니다. 규칙을 쓴 뒤 적어 본 16문항 중 15개를 놓쳤습니다(노트북 06의 6장). 테스트 통과율을 차단율로 읽으면 안 됩니다.
 - 180일 경고는 `source_updated_at`이 채워진 근거만 점검합니다. 검색 담당이 I2715의 `LAST_UPDT_DTM` 등을 이 칸에 넣어야 동작하고, 비어 있으면 경고하지 않습니다.
-- Langfuse 공개 키는 읽기 API로 검증되지 않아 트레이스 전송으로 확인했습니다.
+- Langfuse 전송은 동기식입니다(답변 뒤 요청 2~3개, 제한 시간 5초). Langfuse가 느리면 그만큼 응답이 늦어집니다. LLM 토큰 수와 Cypher 템플릿 번호는 아직 남기지 않습니다(Writer는 템플릿이고, 검색 결과에 템플릿 번호 칸이 없음).
 
 ## 6. 실행 방법
 
