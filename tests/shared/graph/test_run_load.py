@@ -139,3 +139,80 @@ def test_include_pending_flag_is_plumbed_to_dry_run(monkeypatch, capsys):
     assert seen["include_pending"] is True
     assert run_load.main([], driver_factory=_fail_factory) == 2
     assert seen["include_pending"] is False
+
+
+# --- --with-law ---------------------------------------------------------------
+
+
+class _Bundle:
+    rules = (type("R", (), {"rule_id": "44조의3①-1"})(),)
+
+
+def test_with_law_is_off_by_default(stub_bundle, monkeypatch, capsys):
+    monkeypatch.setattr(
+        run_load, "load_bundle",
+        lambda *a, **k: type("R", (), {"planned_merges": {}, "audit_counts": {}})(),
+    )
+    monkeypatch.setattr(run_load, "load_law", lambda *a, **k: pytest.fail("조문 적재가 실행됨"))
+    assert run_load.main([], driver_factory=_fail_factory) == 0
+    assert "조문 드라이런" not in capsys.readouterr().out
+
+
+def test_with_law_dry_run_reports_skipped_rules_without_driver(monkeypatch, capsys):
+    monkeypatch.setattr(run_load, "build_bundle", lambda *a, **k: _Bundle())
+    monkeypatch.setattr(
+        run_load, "load_bundle",
+        lambda *a, **k: type("R", (), {"planned_merges": {}, "audit_counts": {}})(),
+    )
+    assert run_load.main(["--with-law"], driver_factory=_fail_factory) == 0
+    out = capsys.readouterr().out
+    assert "조문 드라이런" in out and "건너뛸" in out
+    assert run_load.main(["--with-law", "--require-all-rules"], driver_factory=_fail_factory) == 2
+
+
+def test_with_law_write_runs_law_after_bundle_and_counts(stub_bundle, monkeypatch, capsys):
+    order = []
+    driver = FakeDriver()
+    monkeypatch.setattr(
+        run_load, "load_bundle",
+        lambda drv, b, *, dry_run, batch_size: order.append("bundle")
+        or type("R", (), {"planned_merges": {}, "committed_batches": 1})(),
+    )
+    monkeypatch.setattr(
+        run_load, "load_law",
+        lambda drv, a, v, b, *, require_all: order.append(("law", require_all)) or {"BASED_ON": 7, "BASED_ON_skipped": 3},
+    )
+    monkeypatch.setattr(run_load, "_count_graph", lambda drv: {"Product": 1})
+    monkeypatch.setattr(run_load, "_count_law", lambda drv: {"Article": 10})
+    monkeypatch.setenv("NEO4J_URI", "bolt://localhost:7687")
+
+    code = run_load.main(
+        ["--write", "--confirm-host", "localhost", "--with-law", "--require-all-rules"],
+        driver_factory=lambda uri: driver,
+    )
+    assert code == 0
+    assert order == ["bundle", ("law", True)]
+    out = capsys.readouterr().out
+    assert "'Article': 10" in out and "BASED_ON_skipped" in out
+    assert driver.closed
+
+
+def test_with_law_failure_returns_nonzero_and_closes_driver(stub_bundle, monkeypatch, capsys):
+    driver = FakeDriver()
+    monkeypatch.setattr(
+        run_load, "load_bundle",
+        lambda *a, **k: type("R", (), {"planned_merges": {}, "committed_batches": 1})(),
+    )
+
+    def boom(*a, **k):
+        raise RuntimeError("Rule이 없어 BASED_ON 3건")
+
+    monkeypatch.setattr(run_load, "load_law", boom)
+    monkeypatch.setattr(run_load, "_count_graph", lambda drv: {})
+    monkeypatch.setattr(run_load, "_count_law", lambda drv: {})
+    monkeypatch.setenv("NEO4J_URI", "bolt://localhost:7687")
+    code = run_load.main(
+        ["--write", "--confirm-host", "localhost", "--with-law"], driver_factory=lambda uri: driver
+    )
+    assert code == 1 and driver.closed
+    assert "되돌리지 않았습니다" in capsys.readouterr().err

@@ -10,6 +10,10 @@
 
     python -m shared.graph.run_load                      # 드라이런
     python -m shared.graph.run_load --write --confirm-host localhost
+
+``--with-law``(기본 꺼짐)를 주면 제품·성분 적재 뒤에 조문(Article, ArticleVersion, HAS_VERSION, BASED_ON)과
+관계 한글 캡션(label_ko)도 적재합니다. Rule이 없어 연결하지 못한 BASED_ON은 건수로 보고하고,
+``--require-all-rules``를 주면 1건이라도 건너뛸 때 실패합니다. 조문 키 형식은 팀 결정 대기입니다.
 """
 
 from __future__ import annotations
@@ -22,6 +26,8 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
+from shared.graph.law import build_law
+from shared.graph.law_load import load_law
 from shared.graph.loader import load_bundle
 from shared.graph.transform import LoadBundle, transform_snapshot
 
@@ -34,6 +40,8 @@ ID_MAP = ROOT / "shared/data/processed/ingredient_id_map.csv"
 LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
 _LABELS = ("Product", "Ingredient", "Rule")
 _RELATIONSHIPS = ("BLOCKED_BY", "RELEASED_BY", "CONTAINS")
+_LAW_LABELS = ("Article", "ArticleVersion")
+_LAW_RELATIONSHIPS = ("HAS_VERSION", "BASED_ON")
 
 
 class UsageError(Exception):
@@ -93,6 +101,26 @@ def _count_graph(driver: Any) -> dict[str, int]:
     return counts
 
 
+def _count_law(driver: Any) -> dict[str, int]:
+    counts: dict[str, int] = {}
+    with driver.session() as session:
+        for label in _LAW_LABELS:
+            counts[label] = session.run(f"MATCH (n:{label}) RETURN count(n) AS c").single()["c"]
+        for rel in _LAW_RELATIONSHIPS:
+            counts[rel] = session.run(f"MATCH ()-[r:{rel}]->() RETURN count(r) AS c").single()["c"]
+    return counts
+
+
+def _law_plan(bundle: LoadBundle) -> tuple[dict[str, int], list[str]]:
+    """DB 없이 조문 적재 계획 건수와, Rule이 없어 건너뛸 BASED_ON의 Rule ID를 구합니다."""
+    arts, vers, based = build_law()
+    have = {r.rule_id for r in bundle.rules}
+    skipped = sorted({b.rule_id for b in based if b.rule_id not in have})
+    plan = {"Article": len(arts), "ArticleVersion": len(vers), "HAS_VERSION": len(vers),
+            "BASED_ON": sum(1 for b in based if b.rule_id in have)}
+    return plan, skipped
+
+
 def main(
     argv: list[str] | None = None,
     *,
@@ -104,6 +132,8 @@ def main(
     parser.add_argument("--confirm-host", help="쓰기 대상 호스트 확인용")
     parser.add_argument("--allow-remote", action="store_true", help="로컬이 아닌 대상 허용")
     parser.add_argument("--include-pending", action="store_true", help="PENDING 성분까지 전부 적재합니다")
+    parser.add_argument("--with-law", action="store_true", help="조문과 관계 한글 캡션도 적재합니다 (기본 꺼짐)")
+    parser.add_argument("--require-all-rules", action="store_true", help="--with-law에서 Rule이 없어 건너뛴 BASED_ON이 있으면 실패")
     parser.add_argument("--batch-size", type=int, default=500)
     parser.add_argument("--products", type=Path, default=PRODUCTS)
     parser.add_argument("--ingredients", type=Path, default=INGREDIENTS)
@@ -119,6 +149,12 @@ def main(
             report = load_bundle(None, bundle, dry_run=True, batch_size=args.batch_size)
             print(f"드라이런 (DB 연결 없음): {report.planned_merges}", file=out)
             print(f"감사 전용(적재 안 함): {report.audit_counts}", file=out)
+            if args.with_law:
+                plan, skipped = _law_plan(bundle)
+                print(f"조문 드라이런: {plan}, Rule이 없어 건너뛸 BASED_ON 인용 Rule: {skipped}", file=out)
+                if skipped and args.require_all_rules:
+                    print(f"중단: 누락 Rule {skipped}", file=sys.stderr)
+                    return 2
             return 0
 
         uri = os.environ.get("NEO4J_URI")
@@ -127,16 +163,31 @@ def main(
         print(f"중단: {exc}", file=sys.stderr)
         return 2
 
+    law_result = None
+    law_error = None
     driver = driver_factory(uri)
     try:
         driver.verify_connectivity()
         report = load_bundle(driver, bundle, dry_run=False, batch_size=args.batch_size)
+        if args.with_law:  # Rule이 먼저 적재돼 있어야 하므로 반드시 load_bundle 뒤에 실행
+            arts, vers, based = build_law()
+            try:
+                law_result = load_law(driver, arts, vers, based, require_all=args.require_all_rules)
+            except RuntimeError as exc:
+                law_error = exc
         after = _count_graph(driver)
+        if args.with_law:
+            after = after | _count_law(driver)
     finally:
         driver.close()
     print(f"대상: {host}", file=out)
     print(f"계획: {report.planned_merges}, 커밋한 배치: {report.committed_batches}", file=out)
+    if law_result is not None:
+        print(f"조문 적재: {law_result}", file=out)
     print(f"적재 후 DB 건수: {after}", file=out)
+    if law_error is not None:
+        print(f"중단: 조문 적재 실패 ({law_error}). 이미 적재된 항목은 되돌리지 않았습니다.", file=sys.stderr)
+        return 1
     return 0
 
 
