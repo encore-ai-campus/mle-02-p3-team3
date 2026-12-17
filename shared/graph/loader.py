@@ -62,7 +62,8 @@ _MERGES = {
             n.evidence_status = coalesce(n.evidence_status, 'UNKNOWN')
         RETURN count(*) AS processed
     """,
-    # 성분: 검수 승인(APPROVED)된 성분만 적재한다. 키는 canonical_id(ING-######).
+    # 성분: 기본은 검수 승인(APPROVED)된 성분만 적재한다. --include-pending이면 PENDING도 함께 적재하며,
+    # 이 경우 DB에서 두 상태를 구분할 수 없다(검수 상태 속성 없음). 키는 canonical_id(ING-######).
     "Ingredient": """
         UNWIND $rows AS row
         MERGE (n:Ingredient {canonical_id: row.canonical_id})
