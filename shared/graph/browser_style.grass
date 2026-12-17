@@ -7,3 +7,4 @@ relationship.BASED_ON    { caption: "{label_ko}"; }
 relationship.HAS_VERSION { caption: "{label_ko}"; }
 relationship.BLOCKED_BY  { caption: "{label_ko}"; }
 relationship.RELEASED_BY { caption: "{label_ko}"; }
+relationship.CONTAINS    { caption: "{label_ko}"; }
