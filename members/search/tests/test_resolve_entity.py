@@ -28,6 +28,7 @@ def resolver():
             "PRDT_NM": "BLACKMARKET CUTS Pre Workout",
             "INGR_NM_LST": "Evodiamine, Unmatched Compound",
             "BARCD_CTN": "840191606595",
+            "CRET_DTM": "20261123",
             "STT_YMD": "20261112",
             "LAST_UPDT_DTM": "20261112",
         }
@@ -45,6 +46,24 @@ def resolver():
         },
     }
     return EntityResolver(ingredients, products, id_map)
+
+
+def test_product_registration_and_application_dates_keep_distinct_meanings():
+    product = resolver().products["MFDS-PRD-20269931"]
+
+    assert product["registered_at"] == "20261123"
+    assert product["effective_from"] == "20261112"
+
+
+def test_product_without_application_start_still_has_registration_date():
+    product = EntityResolver(
+        [],
+        [{"SELF_IMPORT_SEQ": "1", "PRDT_NM": "제품", "CRET_DTM": "20261123", "STT_YMD": ""}],
+        {},
+    ).products["MFDS-PRD-1"]
+
+    assert product["registered_at"] == "20261123"
+    assert product["effective_from"] is None
 
 
 def test_exact_ingredient_match_uses_canonical_id_but_pending_id_is_unconfirmed():
