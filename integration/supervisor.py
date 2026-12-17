@@ -3,7 +3,8 @@
 흐름 (수정본 "Verifier → Writer" 순서에 맞춰 검증을 초안 전후 두 번 부릅니다):
 
     input_rail ─┬ 거절(REFUSED) → 끝
-                └ 통과 → search
+                └ 통과 → check_as_of ─┬ 시점을 확정할 수 없음(HOLD R4) → 끝
+                                      └ 통과 → search
 
     search → gate1 ─┬ 통과(verdict=None) → reasoning → gate2 ─┬ BLOCKED·NOT_LISTED·HOLD·REFUSED → 끝
                     ├ RETRY → count_retry → search             ├ RETRY(R5) → count_rewrite → reasoning
@@ -20,7 +21,7 @@ from collections.abc import Callable, Mapping
 from datetime import date
 from typing import Any, Literal
 
-from members.reasoning.tools.resolve_as_of import resolve_as_of
+from members.reasoning.tools.resolve_as_of import has_unresolved_date, resolve_as_of
 from shared.contracts.schemas import ReasonCode, Verdict
 from shared.contracts.state import GraphState
 
@@ -30,6 +31,7 @@ MAX_REWRITES = 1  # 재작성은 1회 (수정본 4장 R5)
 Destination = Literal["reasoning", "search", "rewrite", "hold", "end"]
 
 HOLD_MESSAGE = "근거를 확인하지 못해 확정하지 않습니다."
+UNKNOWN_DATE_MESSAGE = "어느 날짜 기준인지 확정할 수 없어 보류합니다. 2024년 4월 14일처럼 날짜를 알려 주세요."
 
 NodeFn = Callable[[Any], dict]
 
@@ -38,6 +40,7 @@ def initial_state(question: str, as_of: date | None = None) -> GraphState:
     """그래프를 시작할 State입니다. 카운터를 0으로 두는 책임은 Supervisor에 있습니다.
 
     as_of를 주지 않으면 질문에 적힌 날짜, 그것도 없으면 오늘을 기준일로 씁니다.
+    질문이 시점을 말했는데 확정할 수 없으면 None으로 두고 check_as_of가 보류합니다.
     """
     return {
         "question": question,
@@ -110,6 +113,13 @@ def force_hold(state: GraphState) -> dict:
     }
 
 
+def check_as_of(state: GraphState) -> dict:
+    """시점을 말했는데 기준일이 없으면 오늘로 판정하지 않고 보류합니다."""
+    if state.get("as_of") is None and has_unresolved_date(state.get("question") or ""):
+        return {"verdict": Verdict(status="HOLD", hold_reasons=[ReasonCode.R4], message=UNKNOWN_DATE_MESSAGE)}
+    return {"verdict": None}
+
+
 def default_nodes() -> dict[str, NodeFn]:
     """실제 에이전트 노드입니다. 검색·추론은 아직 구현 전이라 호출하면 NotImplementedError가 납니다."""
     from members.reasoning.agent import reasoning_node
@@ -128,6 +138,7 @@ def build_graph(nodes: Mapping[str, NodeFn] | None = None):
     chosen = default_nodes() if nodes is None else _require_all(nodes)
     graph = StateGraph(GraphState)
     graph.add_node("input_rail", input_rail_node)  # 고정 노드: nodes로 바꿔 끼우지 않습니다
+    graph.add_node("check_as_of", check_as_of)
     for name in ("search", "gate1", "reasoning", "gate2"):
         graph.add_node(name, chosen[name])
     graph.add_node("count_retry", count_retry)
@@ -142,7 +153,8 @@ def build_graph(nodes: Mapping[str, NodeFn] | None = None):
         "end": END,
     }
     graph.add_edge(START, "input_rail")
-    graph.add_conditional_edges("input_rail", after_input_rail, {"search": "search", "end": END})
+    graph.add_conditional_edges("input_rail", after_input_rail, {"search": "check_as_of", "end": END})
+    graph.add_conditional_edges("check_as_of", lambda s: "end" if s.get("verdict") else "search", {"search": "search", "end": END})
     graph.add_edge("search", "gate1")
     graph.add_conditional_edges("gate1", route, after_verify)
     graph.add_edge("reasoning", "gate2")
