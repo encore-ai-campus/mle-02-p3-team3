@@ -6,6 +6,32 @@
 
 ---
 
+## 2026-12-17 (목) — Langfuse 추적
+
+### 한 일
+`integration/tracing.py`를 구현했습니다. `graph.invoke(state)`를 `run_traced(graph, state)`로 바꾸면 노드 순서, 검색 doc_id, 관문별 판정과 사유 코드, 최종 답변이 트레이스 하나로 남습니다.
+
+- LangGraph의 `tasks` 스트림으로 밖에서 감싸서 Supervisor와 노드는 바꾸지 않았습니다. 새 의존성도 없습니다(`httpx`는 langgraph가 함께 설치).
+- 테스트 28개 추가(네트워크 없음), 전체 451개 통과. 실제 Langfuse Cloud에 보내고 되읽어 스팬 5개와 점수를 확인했습니다. `notebooks/07_tracing_experiment.ipynb`에서 키 없이 볼 수 있습니다.
+
+### 결정과 이유
+| 결정 | 이유 |
+|---|---|
+| SDK 대신 OTLP JSON을 직접 전송 | 필요한 게 요청 두 종류라서. `requirements.txt`를 안 건드림 |
+| 근거는 ID만 전송 | 추적에 필요한 건 어떤 문서가 왔는지. 원문은 저장소에 있음 |
+| 노드 오류는 예외 종류만 전송 | 예외 메시지에 DB 접속 주소·비밀번호가 섞일 수 있음 |
+| 전송 실패는 경고 로그만 | 추적 때문에 답변이 막히면 안 됨 |
+
+### 막혔던 것과 해결
+- **구 API 제거**: Langfuse Cloud가 2026-11-16에 `GET /api/public/traces`와 `/v2/scores`를 없앴습니다. 읽기는 `GET /api/public/v2/observations`, 점수는 `GET /api/public/v3/scores`입니다.
+- **input이 조용히 버려짐**: `langfuse.trace.input` 속성은 200이 오는데 저장되지 않습니다. 루트 스팬의 `langfuse.observation.input`으로 보내야 질문이 남습니다. 테스트로 고정했습니다.
+
+### 남은 일
+- `app.py`와 평가 파이프라인에서 `run_traced` 쓰기.
+- 남은 Langfuse 테스트 트레이스(`tracing-spike`, `tracing-check`, 12/14의 `env-check`)는 화면에서 지워도 됩니다.
+
+---
+
 ## 2026-12-17 (목) — 입력 레일 규칙 v0
 
 ### 한 일
