@@ -65,7 +65,7 @@
 | Aura 용량·백업 지점 | 확인되지 않음 | |
 
 ## 현재 상태 (2026-12-17 기록)
-- 사용자가 v1 예외를 지정해 Aura(`d2812de0.databases.neo4j.io`)에 적재했다. 노트북이 아니라 스크립트로 실행했다(`run_load.main(--write --include-pending ...)` 후 `load_law`, `label_ko`).
+- 사용자가 v1 예외를 지정해 Aura(호스트는 공개 저장소라 기재하지 않음, `.env`의 `NEO4J_URI` 참고)에 적재했다. 노트북이 아니라 스크립트로 실행했다(`run_load.main(--write --include-pending ...)` 후 `load_law`, `label_ko`).
 - 입력: manifest `block-2026-12-13-all`(commit `5ecd887`), 제품 5,395, 성분 318(`ingredient_id_map.csv`: APPROVED 4, PENDING 314).
 - 적재 직후와 이후 읽기 전용 조회 결과(둘 다 계획과 일치): Product 5,395 / Ingredient 318 / Rule 5 / Article 10 / ArticleVersion 10 / BLOCKED_BY 318 / RELEASED_BY 2 / HAS_VERSION 10 / BASED_ON 7 / CONTAINS 0.
 - 이 기록 이전 문서(`docs/review/2026-12-17_E2E_계획_종합.md`, `2026-12-16_aura-load-dry-run.md`)의 "Aura 접속·적재 없음"은 적재 이전 상태다.
