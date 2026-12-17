@@ -26,6 +26,12 @@ _PERIOD = re.compile(
     r"(?<!\d)(?P<year>(?:19|20)\d{2})\s*년(?:\s*(?P<month>\d{1,2})\s*월)?"
     r"(?!\s*(?:\d|산|형|전|부터|까지|이후|이전))"
 )
+# 질문의 날짜가 산 날일 수 있거나 지금을 함께 묻는 말. "기준"이 붙지 않았으면 그 날짜로 판정하지 않고 되묻습니다.
+_OTHER_TIME = re.compile(
+    r"지금|현재|오늘|이제|요즘|앞으로|다시|또(?!는)"
+    r"|샀|(?<![가-힣])산(?=\s)|(?:구매|구입|주문|결제)(?:했|한(?!다))|받았|받은|들여(?:왔|온)"
+)
+_BASIS = re.compile(r"(?:[일월년]|\d\.?)\s*기준")
 # 제품에 적힌 날짜는 질문의 기준일이 아닙니다.
 _PRODUCT_DATE = re.compile(r"(?:유통\s*기한|소비\s*기한|제조\s*일자?)\s*(?:은|는|이|가|:)?\s*" + _DATE_PATTERN)
 # 시점을 말하는 표현. 위 형식으로 날짜를 확정하지 못했는데 이것이 있으면 기준일을 모르는 것입니다.
@@ -38,12 +44,19 @@ _TIME_CUE = re.compile(
 )
 
 
+def _date_may_not_be_basis(text: str) -> bool:
+    return bool(_OTHER_TIME.search(text)) and not _BASIS.search(text)
+
+
 def date_in_question(question: str) -> date | None:
     """질문에 적힌 기준일을 돌려줍니다. 없거나 하나로 정할 수 없으면 None입니다.
 
     날짜가 여러 개면 뒤에 "기준"이 붙은 날짜를 씁니다. 유통기한·제조일자는 읽지 않습니다.
+    산 날일 수 있거나 "지금"을 함께 물으면 "기준"이 붙은 날짜만 씁니다.
     """
     text = _PRODUCT_DATE.sub(" ", question)
+    if _date_may_not_be_basis(text):
+        return None
     found: list[tuple[date, bool]] = []
     for match in _DATE.finditer(text):
         year = match["ky"] or match["ny"]
@@ -72,7 +85,7 @@ def period_in_question(question: str, today: date | None = None) -> tuple[date, 
     """
     text = _PRODUCT_DATE.sub(" ", question)
     matches = list(_PERIOD.finditer(text))
-    if date_in_question(question) or len(matches) != 1:
+    if _date_may_not_be_basis(text) or date_in_question(question) or len(matches) != 1:
         return None
     match = matches[0]
     if _TIME_CUE.search(text[: match.start()] + " " + text[match.end() :]):

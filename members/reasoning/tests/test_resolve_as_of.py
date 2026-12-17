@@ -14,7 +14,14 @@ from members.reasoning.tools.resolve_as_of import (
     resolve_as_of,
 )
 from members.verify.agent import gate1_node, gate2_node
-from shared.contracts.schemas import Evidence, EvidencePath, PathEdge, RetrievalResult
+from shared.contracts.schemas import (
+    Evidence,
+    EvidencePath,
+    PathEdge,
+    ReasonCode,
+    RetrievalResult,
+    Verdict,
+)
 
 TODAY = date(2026, 12, 17)
 
@@ -26,7 +33,7 @@ TODAY = date(2026, 12, 17)
         ("2024년4월14일에는요?", date(2024, 4, 14)),
         ("2024-04-14 기준", date(2024, 4, 14)),
         ("2024.4.14. 당시에는?", date(2024, 4, 14)),
-        ("2024/04/14에 들여왔어요", date(2024, 4, 14)),
+        ("2024/04/14에는요?", date(2024, 4, 14)),
     ],
 )
 def test_reads_date_formats(question, expected):
@@ -191,3 +198,57 @@ def test_period_with_change_asks_for_the_day(question, changed):
     assert changed in result["verdict"].message
     assert result["as_of"] is None
 
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "2026년 1월 15일에 에보디아민 제품을 샀는데 지금 또 사도 되나요?",
+        "2026년 1월에 에보디아민 제품을 샀는데 지금 또 사도 되나요?",
+        "2026년 1월에 산 에보디아민 제품 괜찮나요?",
+        "2024/04/14에 들여왔어요",
+    ],
+)
+def test_purchase_date_is_not_used_as_basis_date(question):
+    assert date_in_question(question) is None
+    assert period_in_question(question, TODAY) is None
+    assert resolve_as_of(question, today=TODAY) is None
+
+
+def test_date_marked_as_basis_is_used_even_with_purchase_words():
+    assert date_in_question("작년에 샀는데 2026년 5월 1일 기준으로는요?") == date(2026, 5, 1)
+
+
+def test_period_is_checked_again_after_a_new_search():
+    """첫 검색에는 4월 내내 해제된 성분만, 재검색에는 4/15까지 지정된 성분이 함께 오는 경우."""
+    both = _raspberry({})["retrieval"]
+    other, rule = "ING-000999", "44조의3①-2"
+    early = EvidencePath(
+        node_ids=[other, rule],
+        edge=PathEdge(ingredient_id=other, rule_id=rule, relation="BLOCKED_BY",
+                      valid_from=date(2023, 7, 3), valid_to=date(2024, 1, 1)),
+    )
+    first = both.model_copy(update={"paths": [early]})
+    second = both.model_copy(update={"paths": [early, *both.paths]})
+    results = [first, second]
+    retried = [Verdict(status="RETRY", hold_reasons=[ReasonCode.R2])]
+    graph = build_graph(
+        {
+            "search": lambda s: {"retrieval": results.pop(0)},
+            "gate1": lambda s: {"verdict": retried.pop()},
+            "reasoning": reasoning_node,
+            "gate2": gate2_node,
+        }
+    )
+
+    result = graph.invoke(initial_state("2024년 4월에 이 제품 들여올 수 있었나요?"))
+
+    assert (result["verdict"].status, result["verdict"].hold_reasons) == ("HOLD", ["R4"])
+    assert result["as_of"] is None
+
+
+def test_answering_with_the_last_day_of_the_period_is_not_asked_again():
+    graph = build_graph({"search": _raspberry, "gate1": gate1_node, "reasoning": reasoning_node, "gate2": gate2_node})
+
+    result = graph.invoke(initial_state("2024년 4월에 라즈베리 케톤은요?", date(2024, 4, 30)))
+
+    assert result["verdict"].status == "NOT_LISTED"

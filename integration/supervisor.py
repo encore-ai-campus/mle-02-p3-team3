@@ -42,6 +42,12 @@ UNKNOWN_DATE_MESSAGE = "어느 날짜 기준인지 확정할 수 없어 보류�
 NodeFn = Callable[[Any], dict]
 
 
+class SupervisorState(GraphState, total=False):
+    """Supervisor만 쓰는 칸을 더한 State입니다. 공통 계약은 바꾸지 않습니다."""
+
+    as_of_from_period: bool  # as_of를 check_period가 기간의 마지막 날로 채웠는지
+
+
 def initial_state(question: str, as_of: date | None = None) -> GraphState:
     """그래프를 시작할 State입니다. 카운터를 0으로 두는 책임은 Supervisor에 있습니다.
 
@@ -127,24 +133,27 @@ def check_as_of(state: GraphState) -> dict:
     return {"verdict": None}
 
 
-def check_period(state: GraphState) -> dict:
+def check_period(state: SupervisorState) -> dict:
     """월·연도로 물은 질문: 그 기간 내내 기준이 같으면 마지막 날을 기준일로 쓰고, 바뀌었으면 날짜를 되묻습니다.
 
+    재검색으로 성분이 늘 수 있어, 직접 채운 기준일은 검색할 때마다 다시 확인합니다. 사용자가 준 날짜는 건드리지 않습니다.
     검색이 경로를 못 찾았으면 판단하지 않고 검증 관문에 넘깁니다. 검색은 성분의 지정 이력을 전부 돌려줘야 합니다.
     """
-    period = period_in_question(state.get("question") or "") if state.get("as_of") is None else None
+    ours = state.get("as_of") is None or state.get("as_of_from_period", False)
+    period = period_in_question(state.get("question") or "") if ours else None
     raw = state.get("retrieval")
     retrieval = RetrievalResult.model_validate(raw) if period and raw is not None else None
     if retrieval is None or not retrieval.paths:
         return {"verdict": None}
     changed = change_days(retrieval, *period)
     if not changed:
-        return {"as_of": period[1], "verdict": None}
+        return {"as_of": period[1], "as_of_from_period": True, "verdict": None}
     message = (
         f"말씀하신 기간에는 {', '.join(map(str, changed))}에 기준이 바뀌어 하나로 답할 수 없습니다. "
         "확인할 날짜를 연·월·일로 알려 주세요."
     )
-    return {"verdict": Verdict(status="HOLD", hold_reasons=[ReasonCode.R4], message=message)}
+    # 화면이 날짜를 다시 받을 수 있게 as_of를 비웁니다.
+    return {"as_of": None, "verdict": Verdict(status="HOLD", hold_reasons=[ReasonCode.R4], message=message)}
 
 
 def default_nodes() -> dict[str, NodeFn]:
@@ -163,7 +172,7 @@ def build_graph(nodes: Mapping[str, NodeFn] | None = None):
     from members.verify.tools.input_rail import after_input_rail, input_rail_node
 
     chosen = default_nodes() if nodes is None else _require_all(nodes)
-    graph = StateGraph(GraphState)
+    graph = StateGraph(SupervisorState)
     graph.add_node("input_rail", input_rail_node)  # 고정 노드: nodes로 바꿔 끼우지 않습니다
     graph.add_node("check_as_of", check_as_of)
     graph.add_node("check_period", check_period)
