@@ -23,7 +23,6 @@ TODAY = date(2026, 12, 17)
         ("2024-04-14 기준", date(2024, 4, 14)),
         ("2024.4.14. 당시에는?", date(2024, 4, 14)),
         ("2024/04/14에 들여왔어요", date(2024, 4, 14)),
-        ("2026년 1월에 들여올 수 있었나요?", date(2026, 1, 15)),
     ],
 )
 def test_reads_date_formats(question, expected):
@@ -49,6 +48,7 @@ def test_unreadable_date_is_none(question):
 @pytest.mark.parametrize(
     "question",
     [
+        "2026년 1월에 들여올 수 있었나요?",
         "2024년에는요?",
         "작년에는 어땠나요?",
         "4월 14일에는요?",

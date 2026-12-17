@@ -8,15 +8,15 @@
 import re
 from datetime import date
 
-# 읽는 형식: "2024년 4월 14일", "2024-04-14", "2024.4.14", "2024/04/14", "2026년 1월"(일이 없으면 15일)
+# 읽는 형식: "2024년 4월 14일", "2024-04-14", "2024.4.14", "2024/04/14". 연·월·일이 모두 있어야 합니다.
+# "2026년 1월"처럼 일이 없으면 날짜를 임의로 정하지 않고 되묻습니다.
 _DATE_PATTERN = (
     r"(?<!\d)(?:"
-    r"(?P<ky>(?:19|20)\d{2})\s*년\s*(?P<km>\d{1,2})\s*월(?:\s*(?P<kd>\d{1,2})\s*일)?"
+    r"(?P<ky>(?:19|20)\d{2})\s*년\s*(?P<km>\d{1,2})\s*월\s*(?P<kd>\d{1,2})\s*일"
     r"|(?P<ny>(?:19|20)\d{2})(?P<sep>[-./])(?P<nm>\d{1,2})(?P=sep)(?P<nd>\d{1,2})"
     r")(?!\d)"
 )
 _DATE = re.compile(_DATE_PATTERN)
-_MONTH_ONLY_DAY = 15
 # 제품에 적힌 날짜는 질문의 기준일이 아닙니다.
 _PRODUCT_DATE = re.compile(r"(?:유통\s*기한|소비\s*기한|제조\s*일자?)\s*(?:은|는|이|가|:)?\s*" + _DATE_PATTERN)
 # 시점을 말하는 표현. 위 형식으로 날짜를 확정하지 못했는데 이것이 있으면 기준일을 모르는 것입니다.
@@ -39,7 +39,7 @@ def date_in_question(question: str) -> date | None:
     for match in _DATE.finditer(text):
         year = match["ky"] or match["ny"]
         month = match["km"] or match["nm"]
-        day = match["kd"] or match["nd"] or _MONTH_ONLY_DAY
+        day = match["kd"] or match["nd"]
         try:
             value = date(int(year), int(month), int(day))
         except ValueError:  # 2월 30일처럼 없는 날짜

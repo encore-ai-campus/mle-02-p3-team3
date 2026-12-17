@@ -31,7 +31,7 @@ MAX_REWRITES = 1  # 재작성은 1회 (수정본 4장 R5)
 Destination = Literal["reasoning", "search", "rewrite", "hold", "end"]
 
 HOLD_MESSAGE = "근거를 확인하지 못해 확정하지 않습니다."
-UNKNOWN_DATE_MESSAGE = "어느 날짜 기준인지 확정할 수 없어 보류합니다. 2024년 4월 14일처럼 날짜를 알려 주세요."
+UNKNOWN_DATE_MESSAGE = "어느 날짜 기준인지 확정할 수 없어 보류합니다. 2024년 4월 14일처럼 연·월·일을 알려 주세요."
 
 NodeFn = Callable[[Any], dict]
 
