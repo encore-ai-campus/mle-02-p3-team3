@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import re
 import unicodedata
 from datetime import date, datetime
@@ -9,10 +10,13 @@ from typing import Any
 
 from shared.contracts.schemas import Evidence, RetrievalResult
 
+from .tools.graph_query import fetch_path_rows
+from .tools.multi_hop import multi_hop_paths
 from .tools.resolve_entity import EntityResolver, normalize_name, resolve_entity
 
 _SNAPSHOT_DATE = date(2026, 12, 13)
 _RESOLVER: EntityResolver | None = None
+_DRIVER: Any = None
 
 _MENTION_BOUNDARY = r"""[\s,.;:!?()\[\]{}<>"'“”‘’|/\\]"""
 _NAME_SEPARATORS = r"[\s\-‐‑‒–—―−·ㆍ]*"
@@ -23,13 +27,24 @@ _NEGATED_MENTION = re.compile(
     r"안\s*(?:들어|(?:포함|함유)[하되])|"
     r"(?:들어가|들어\s*있|(?:포함|함유)[하되]|들)지\s*않)"
 )
+_NEGATED_ACTION_TAIL = re.compile(
+    r"^\s*(?:(?:(?:든|들어간|들어\s*있는|포함한|함유한|함유된|함유)\s+)?"
+    r"(?:제품|캡슐)(?:은|는|이|가|을|를)?\s*)?"
+    r"(?:(?:직구|반입|수입)(?:을|를|이)?(?:하면|해도)?|"
+    r"(?:먹|복용|섭취)(?:으면|어도)?)\s*"
+    r"(?:안\s*(?:되|돼|됩)|불가능|할\s*수\s*없)"
+)
 _POSITIVE_MENTION_TAIL = re.compile(
-    r"""^[\s"'“”‘’\)\]]*"""
-    r"(?:[.!?]*\s*$|"
+    r"^\s*(?:[.!?]*\s*$|"
     r"(?:(?:든|들어간|들어\s*있는|포함한|함유한|함유된|함유)\s+)?"
-    r"(?:제품|캡슐)(?:은|는|이|가|을|를|은요|이요)?(?=[\s.!?]|$)|"
-    r"(?:있나요|차단되나요|반입되나요)(?=[\s.!?]|$)|"
-    r"(?:\d{4}년\s+\d{1,2}월\s+\d{1,2}일\s+기준\s+)?반입차단\s+대상)"
+    r"(?:제품|캡슐)(?:은요|이요|은|는|이|가|을|를)?"
+    r"(?:\s*(?:직구해도\s*(?:되나요|될까요)|반입되나요))?[.!?]*\s*$|"
+    r"(?:있나요|차단되나요|반입되나요)[.!?]*\s*$|"
+    r"(?:직구해도\s*(?:되나요|될까요|괜찮나요)|"
+    r"반입(?:이\s*)?\s*가능(?:한가요|할까요|해요)|"
+    r"먹어도\s*(?:되나요|될까요|괜찮나요))[.!?]*\s*$|"
+    r"(?:\d{4}년\s+\d{1,2}월\s+\d{1,2}일\s+기준\s+)?"
+    r"반입차단\s+대상(?:인가요|입니까)?[.!?]*\s*$)"
 )
 
 
@@ -59,7 +74,7 @@ def _ingredient_mentions(question: str, resolver: EntityResolver) -> tuple[set[s
                     rf"[a-z][a-z0-9]*{_NAME_SEPARATORS}$", before
                 ):
                     continue
-                if _NEGATED_MENTION.match(after):
+                if _NEGATED_MENTION.match(after) or _NEGATED_ACTION_TAIL.match(after):
                     negated.update(ids)
                 elif _POSITIVE_MENTION_TAIL.match(after):
                     positive.add(span)
@@ -136,12 +151,37 @@ def _resolver() -> EntityResolver:
     return _RESOLVER
 
 
+def _graph_driver() -> Any:
+    """환경 변수 NEO4J_URI가 있으면 드라이버를 돌려줍니다. 없으면 그래프를 조회하지 않습니다.
+
+    .env는 읽지 않습니다. 시험과 CI가 의도하지 않게 공유 DB에 접속하지 않게 하기 위해서입니다.
+    """
+    global _DRIVER
+    uri = os.environ.get("NEO4J_URI")
+    if not uri:
+        return None
+    if _DRIVER is None:
+        from neo4j import GraphDatabase
+
+        auth = (os.environ.get("NEO4J_USERNAME", "neo4j"), os.environ.get("NEO4J_PASSWORD", ""))
+        _DRIVER = GraphDatabase.driver(uri, auth=auth)
+    return _DRIVER
+
+
+def _as_of(state) -> date:
+    """검증·추론과 같이 기준일이 없으면 오늘을 씁니다."""
+    value = state.get("as_of")
+    return date.fromisoformat(value) if isinstance(value, str) else value or date.today()
+
+
 def search_node(state) -> dict[str, RetrievalResult]:
     """Resolve local source candidates into a contract-shaped retrieval result.
 
-    This local resolver does not retrieve date-effective law versions or graph
-    paths. Unconfirmed candidates and unreviewed product-ingredient links stay
-    out of entities and evidence nodes; the verifier receives them as unmatched.
+    Designation paths and law versions come from Neo4j only when NEO4J_URI is
+    set, and only for confirmed (reviewed) ingredients, so PENDING ingredients
+    loaded in the graph never reach the evidence. Unconfirmed candidates and
+    unreviewed product-ingredient links stay out of entities and evidence nodes;
+    the verifier receives them as unmatched.
     """
     question = state.get("question")
     if not isinstance(question, str) or not question.strip():
@@ -213,4 +253,9 @@ def search_node(state) -> dict[str, RetrievalResult]:
         nodes=list(nodes.values()),
         paths=[],
     )
+    ingredients = [entity for entity in retrieval.entities if entity.startswith("ING-")]
+    driver = _graph_driver() if ingredients else None
+    if driver is not None:
+        rows = fetch_path_rows(driver, ingredients, _as_of(state))
+        retrieval = multi_hop_paths(retrieval, rows)
     return {"retrieval": retrieval}

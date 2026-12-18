@@ -13,6 +13,7 @@ AS_OF = date(2026, 12, 15)
 
 @pytest.fixture(autouse=True)
 def synthetic_resolver(monkeypatch):
+    monkeypatch.delenv("NEO4J_URI", raising=False)  # 셸에 접속 정보가 있어도 DB를 읽지 않습니다
     ingredients = [
         {
             "RAW_IRDNT_NM": "에보디아민",
@@ -35,6 +36,12 @@ def synthetic_resolver(monkeypatch):
             "APPN_RELS_DVS": "Y",
             "APPN_DT": "2026-02-05",
         },
+        {
+            "RAW_IRDNT_NM": "석류피",
+            "RAW_IRDNT_ENG_NM": "Pomegranate Peel",
+            "APPN_RELS_DVS": "Y",
+            "APPN_DT": "2026-02-05",
+        },
     ]
     id_map = {
         "에보디아민": {
@@ -45,6 +52,7 @@ def synthetic_resolver(monkeypatch):
         "라즈베리케톤": {"canonical_id": "ING-000002", "review_status": "APPROVED"},
         "미검수성분": {"canonical_id": "ING-000003", "review_status": "PENDING"},
         "에보디아민초산염": {"canonical_id": "ING-000004", "review_status": "APPROVED"},
+        "석류피": {"canonical_id": "ING-000005", "review_status": "APPROVED"},
     }
     products = [
         {
@@ -65,6 +73,9 @@ def synthetic_resolver(monkeypatch):
         ("에보디아민 초산염이 든 제품은요?", "ING-000004", 3),
         ("Evodiamine 19-acetate 함유 캡슐 반입되나요?", "ING-000004", 3),
         ("에보디아민이 든 제품을 직구해도 되나요?", "ING-000001", 3),
+        ("에보디아민 직구해도 되나요?", "ING-000001", 3),
+        ("에보디아민 반입 가능한가요?", "ING-000001", 3),
+        ("석류피 먹어도 되나요?", "ING-000005", 3),
         ("에보디아민이 들어간 제품은요?", "ING-000001", 3),
         ("Evodiamine 함유 캡슐 반입되나요?", "ING-000001", 3),
         ("에보디아민만으로도 차단되나요?", "ING-000001", 3),
@@ -110,6 +121,10 @@ def test_approved_mention_without_path_retries_then_holds_r2(question, entity_id
         "Evodiamine 21-acetate 제품은요?",
         "에보디아민 초산염이 든 제품은요? 에보디아민",
         "에보디아민 초산염이 든 제품은요? 에보디아민이 안 들어간 제품은요?",
+        "에보디아민을 먹으면 안 되나요?",
+        "에보디아민 반입이 불가능한가요?",
+        "에보디아민이 든 제품을 직구하면 안 되나요?",
+        "에보디아민이 든 제품을 먹으면 안 되나요?",
     ],
 )
 def test_unconfirmed_mention_stays_unmatched_and_holds_r1(question):
@@ -206,13 +221,18 @@ def test_real_snapshot_never_answers_blocked_without_a_graph_path(monkeypatch):
     assert len(rows) >= 15
 
     for row in rows:
-        as_of = date.fromisoformat(row["as_of"])
-        state = {"question": row["question"], "as_of": as_of}
+        # as_of가 없는 문항은 날짜가 질문 속에 있습니다. eval/pipelines.py처럼 있을 때만 State에 싣습니다.
+        state = {"question": row["question"]}
+        if "as_of" in row:
+            state["as_of"] = date.fromisoformat(row["as_of"])
         state.update(agent.search_node(state))
         retrieval = state["retrieval"]
 
         ingredients = {entity for entity in retrieval.entities if entity.startswith("ING-")}
         assert ingredients <= _APPROVED_GOLDEN_IDS, row["id"]
         assert retrieval.paths == [], row["id"]
-        verdict = verify_node(state, today=as_of)["verdict"]
+        if row["id"] == "g01":
+            assert retrieval.entities == ["ING-000200"]
+            assert retrieval.unmatched_mentions == []
+        verdict = verify_node(state, today=state.get("as_of", date.today()))["verdict"]
         assert verdict.status in {"HOLD", "RETRY"}, (row["id"], verdict.status)
