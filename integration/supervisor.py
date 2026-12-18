@@ -168,7 +168,7 @@ def check_period(state: GraphState) -> dict:
 
 
 def default_nodes() -> dict[str, NodeFn]:
-    """실제 에이전트 노드입니다. 검색·추론은 아직 구현 전이라 호출하면 NotImplementedError가 납니다."""
+    """실제 에이전트 노드입니다. 검색 노드는 성분을 찾지만 그래프 경로(paths)는 비워 반환하므로, 그대로 돌리면 R2로 보류됩니다."""
     from members.reasoning.agent import reasoning_node
     from members.search.agent import search_node
     from members.verify.agent import gate1_node, gate2_node
