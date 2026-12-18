@@ -6,3 +6,4 @@ python-calamine>=0.4.0
 ipykernel>=7.4.0
 pytest>=8.0
 ruff>=0.8
+openai>=3,<4
