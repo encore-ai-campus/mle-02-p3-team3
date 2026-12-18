@@ -5,7 +5,10 @@
 """
 
 import importlib
+import os
 from collections.abc import Callable
+from functools import partial
+from unittest.mock import patch
 
 from eval.golden import GoldenItem
 from members.verify.agent import DEFAULT_FIXTURE, load_state, verify_node
@@ -42,13 +45,19 @@ def graph_pipeline(item: GoldenItem) -> GraphState:
     return _run_graph(item, None)
 
 
+def _without_graph(search: Callable, state: GraphState) -> dict:
+    """NEO4J_URI가 있어도 가짜 경로에 실제 경로가 섞이지 않게 그래프 조회를 끄고 검색합니다."""
+    with patch.dict(os.environ, {"NEO4J_URI": ""}):
+        return search(state)
+
+
 def fake_path_pipeline(item: GoldenItem) -> GraphState:
     """진짜 노드에 검수 완료 4개 성분의 가짜 경로만 덧붙여 돌립니다. 배선 확인용이라 점수는 최종 성능이 아닙니다."""
     from eval.fake_paths import with_fake_paths
     from integration.supervisor import default_nodes
 
     nodes = default_nodes()
-    nodes["search"] = with_fake_paths(nodes["search"])
+    nodes["search"] = with_fake_paths(partial(_without_graph, nodes["search"]))
     return _run_graph(item, nodes)
 
 

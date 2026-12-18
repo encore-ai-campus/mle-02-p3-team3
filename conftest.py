@@ -13,3 +13,9 @@ from members.verify.tools import output_rail_llm
 def _output_rail_llm_off(monkeypatch, tmp_path):
     monkeypatch.delenv(output_rail_llm.ENV_FLAG, raising=False)
     monkeypatch.setattr(output_rail_llm, "_ROOT", tmp_path)
+
+
+@pytest.fixture(autouse=True)
+def _no_shared_neo4j(monkeypatch):
+    """셸에 NEO4J_URI가 있어도 시험이 실제 DB를 읽지 않게 합니다."""
+    monkeypatch.delenv("NEO4J_URI", raising=False)

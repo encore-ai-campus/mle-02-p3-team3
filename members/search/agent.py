@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import os
 import re
 import unicodedata
@@ -11,12 +12,13 @@ from typing import Any
 from shared.contracts.schemas import Evidence, RetrievalResult
 
 from .tools.graph_query import fetch_path_rows
-from .tools.multi_hop import multi_hop_paths
+from .tools.multi_hop import GraphPathRow, multi_hop_paths
 from .tools.resolve_entity import EntityResolver, normalize_name, resolve_entity
 
 _SNAPSHOT_DATE = date(2026, 12, 13)
 _RESOLVER: EntityResolver | None = None
 _DRIVER: Any = None
+_LOG = logging.getLogger(__name__)
 
 _MENTION_BOUNDARY = r"""[\s,.;:!?()\[\]{}<>"'“”‘’|/\\]"""
 _NAME_SEPARATORS = r"[\s\-‐‑‒–—―−·ㆍ]*"
@@ -173,6 +175,18 @@ def _as_of(state) -> date:
     return date.fromisoformat(value) if isinstance(value, str) else value or date.today()
 
 
+def _with_law_basis(rows: list[GraphPathRow]) -> list[GraphPathRow]:
+    """조문 버전이 없는 지정이 하나라도 있는 성분은 경로를 모두 뺍니다(R2 보류).
+
+    검증은 조문 근거가 없는 경로를 시행 중으로 보고, 이력 일부만 보내면 기준일 상태가 달라질 수 있습니다.
+    경로의 node_ids가 성분과 Rule뿐이면 조문 버전이 없는 것입니다.
+    """
+    unsupported = {row["ingredient_id"] for row in rows if any(len(p["node_ids"]) <= 2 for p in row["paths"])}
+    if unsupported:
+        _LOG.warning("근거 조문 버전이 없는 지정이 있어 경로를 보내지 않습니다: %s", sorted(unsupported))
+    return [row for row in rows if row["ingredient_id"] not in unsupported]
+
+
 def search_node(state) -> dict[str, RetrievalResult]:
     """Resolve local source candidates into a contract-shaped retrieval result.
 
@@ -256,5 +270,5 @@ def search_node(state) -> dict[str, RetrievalResult]:
     driver = _graph_driver() if ingredients else None
     if driver is not None:
         rows = fetch_path_rows(driver, ingredients, _as_of(state))
-        retrieval = multi_hop_paths(retrieval, rows)
+        retrieval = multi_hop_paths(retrieval, _with_law_basis(rows))
     return {"retrieval": retrieval}
