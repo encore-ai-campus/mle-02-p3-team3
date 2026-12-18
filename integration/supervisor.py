@@ -3,7 +3,9 @@
 흐름 (수정본 "Verifier → Writer" 순서에 맞춰 검증을 초안 전후 두 번 부릅니다):
 
     input_rail ─┬ 거절(REFUSED) → output_rail
-                └ 통과 → search
+                └ 통과 → check_as_of ─┬ 시점을 확정할 수 없음(HOLD R4) → output_rail
+                                      └ 통과 → search → check_period ─┬ 말한 기간 중 기준이 바뀜(HOLD R4) → output_rail
+                                                                     └ 통과 → gate1
 
     search → gate1 ─┬ 통과(verdict=None) → reasoning → gate2 ─┬ BLOCKED·NOT_LISTED·HOLD → output_rail
                     ├ RETRY → count_retry → search             ├ RETRY(R5) → count_rewrite → reasoning
@@ -26,7 +28,13 @@ from collections.abc import Callable, Mapping
 from datetime import date
 from typing import Any, Literal
 
-from shared.contracts.schemas import ReasonCode, Verdict
+from members.reasoning.tools.resolve_as_of import (
+    describe_changes,
+    has_unresolved_date,
+    period_in_question,
+    resolve_as_of,
+)
+from shared.contracts.schemas import ReasonCode, RetrievalResult, Verdict
 from shared.contracts.state import GraphState
 
 MAX_RETRIES = 2  # 재검색은 질문당 최대 2회 (수정본 4장). 검증의 MAX_RETRIES와 같아야 하며 테스트가 확인합니다.
@@ -35,15 +43,23 @@ MAX_REWRITES = 1  # 재작성은 1회 (수정본 4장 R5)
 Destination = Literal["reasoning", "search", "rewrite", "hold", "end"]
 
 HOLD_MESSAGE = "근거를 확인하지 못해 확정하지 않습니다."
+UNKNOWN_DATE_MESSAGE = "어느 날짜 기준인지 확정할 수 없어 보류합니다. 2024년 4월 14일처럼 연·월·일을 알려 주세요."
 
 NodeFn = Callable[[Any], dict]
 
 
 def initial_state(question: str, as_of: date | None = None) -> GraphState:
-    """그래프를 시작할 State입니다. 카운터를 0으로 두는 책임은 Supervisor에 있습니다."""
+    """그래프를 시작할 State입니다. 카운터를 0으로 두는 책임은 Supervisor에 있습니다.
+
+    as_of를 주지 않으면 질문에 적힌 날짜, 그것도 없으면 오늘을 기준일로 씁니다.
+    월·연도로 말했으면 as_of_start~as_of에 그 기간을 담고, 검색 뒤 check_period가 확인합니다.
+    그 밖에 날짜를 확정할 수 없으면 None으로 두고 check_as_of가 보류합니다.
+    """
+    period = None if as_of else period_in_question(question)
     return {
         "question": question,
-        "as_of": as_of,
+        "as_of": period[1] if period else resolve_as_of(question, as_of),
+        "as_of_start": period[0] if period else None,
         "retrieval": None,
         "draft": None,
         "verdict": None,
@@ -112,6 +128,36 @@ def force_hold(state: GraphState) -> dict:
     }
 
 
+def check_as_of(state: GraphState) -> dict:
+    """시점을 말했는데 날짜도 기간도 알 수 없으면 오늘로 판정하지 않고 보류합니다."""
+    question = state.get("question") or ""
+    if state.get("as_of") is None and has_unresolved_date(question):
+        return {"verdict": Verdict(status="HOLD", hold_reasons=[ReasonCode.R4], message=UNKNOWN_DATE_MESSAGE)}
+    return {"verdict": None}
+
+
+def check_period(state: GraphState) -> dict:
+    """월·연도로 물은 질문: 그 기간 중에 기준이 바뀌었으면 무엇이 바뀌었는지 알리고 날짜를 되묻습니다.
+
+    재검색으로 성분이 늘 수 있어 검색할 때마다 확인합니다. 검색은 성분의 지정 이력을 전부 돌려줘야 합니다.
+    검색이 경로를 못 찾았으면 판단하지 않고 검증 관문에 넘깁니다.
+    """
+    since, until, raw = state.get("as_of_start"), state.get("as_of"), state.get("retrieval")
+    retrieval = RetrievalResult.model_validate(raw) if since and until and raw is not None else None
+    if retrieval is None or not retrieval.paths:
+        return {"verdict": None}
+    changes = describe_changes(retrieval, since, until)
+    if not changes:
+        return {"verdict": None}
+    message = f"말씀하신 기간 중에 기준이 바뀌었습니다. {' '.join(changes)} 어느 날짜 기준인지 연·월·일로 알려 주세요."
+    # 화면이 날짜를 다시 받을 수 있게 비웁니다.
+    return {
+        "as_of": None,
+        "as_of_start": None,
+        "verdict": Verdict(status="HOLD", hold_reasons=[ReasonCode.R4], message=message),
+    }
+
+
 def default_nodes() -> dict[str, NodeFn]:
     """실제 에이전트 노드입니다. 검색·추론은 아직 구현 전이라 호출하면 NotImplementedError가 납니다."""
     from members.reasoning.agent import reasoning_node
@@ -131,6 +177,8 @@ def build_graph(nodes: Mapping[str, NodeFn] | None = None):
     chosen = default_nodes() if nodes is None else _require_all(nodes)
     graph = StateGraph(GraphState)
     graph.add_node("input_rail", input_rail_node)  # 고정 노드: nodes로 바꿔 끼우지 않습니다
+    graph.add_node("check_as_of", check_as_of)
+    graph.add_node("check_period", check_period)
     graph.add_node("output_rail", output_rail_node)  # 고정 노드: 모든 끝은 여기를 지납니다
     for name in ("search", "gate1", "reasoning", "gate2"):
         graph.add_node(name, chosen[name])
@@ -146,8 +194,14 @@ def build_graph(nodes: Mapping[str, NodeFn] | None = None):
         "end": "output_rail",
     }
     graph.add_edge(START, "input_rail")
-    graph.add_conditional_edges("input_rail", after_input_rail, {"search": "search", "end": "output_rail"})
-    graph.add_edge("search", "gate1")
+    graph.add_conditional_edges("input_rail", after_input_rail, {"search": "check_as_of", "end": "output_rail"})
+    graph.add_conditional_edges(
+        "check_as_of", lambda s: "end" if s.get("verdict") else "search", {"search": "search", "end": "output_rail"}
+    )
+    graph.add_edge("search", "check_period")
+    graph.add_conditional_edges(
+        "check_period", lambda s: "end" if s.get("verdict") else "gate1", {"gate1": "gate1", "end": "output_rail"}
+    )
     graph.add_conditional_edges("gate1", route, after_verify)
     graph.add_edge("reasoning", "gate2")
     graph.add_conditional_edges("gate2", route, after_verify)

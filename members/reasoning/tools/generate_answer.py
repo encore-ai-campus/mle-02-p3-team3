@@ -4,11 +4,13 @@ from datetime import date
 
 from members.reasoning.tools.assemble_path import AssembledPath
 from members.verify.tools.timeline import ingredient_statuses, is_active
-from shared.answer import compose_answer
+from shared.answer import compose_answer, period_label
 from shared.contracts.schemas import Claim, Draft, Evidence, RetrievalResult
 
 
-def generate_answer(retrieval: RetrievalResult, paths: list[AssembledPath], as_of: date) -> Draft:
+def generate_answer(
+    retrieval: RetrievalResult, paths: list[AssembledPath], as_of: date, since: date | None = None
+) -> Draft:
     """완전한 검색 경로에서 정형화된 사실 주장과 인용을 만듭니다.
 
     경로가 없거나 하나라도 미완성이면 빈 초안을 반환해 검증이 보류하도록 합니다.
@@ -33,7 +35,7 @@ def generate_answer(retrieval: RetrievalResult, paths: list[AssembledPath], as_o
             return Draft(answer="", claims=[], evidence_path=[], as_of_used=as_of)
         claims.append(Claim(
             claim_id=f"c{len(claims) + 1}",
-            text=f"{as_of.isoformat()} 기준 성분 {ingredient_id}은 {status_text[status]}.",
+            text=f"{period_label(as_of, since)} 기준 성분 {ingredient_id}은 {status_text[status]}.",
             kind="status",
             evidence_ids=[ingredient_id],
         ))
