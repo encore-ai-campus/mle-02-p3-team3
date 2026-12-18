@@ -2,17 +2,23 @@
 
 흐름 (수정본 "Verifier → Writer" 순서에 맞춰 검증을 초안 전후 두 번 부릅니다):
 
-    input_rail ─┬ 거절(REFUSED) → 끝
-                └ 통과 → check_as_of ─┬ 시점을 확정할 수 없음(HOLD R4) → 끝
-                                      └ 통과 → search → check_period ─┬ 말한 기간 중 기준이 바뀜(HOLD R4) → 끝
+    input_rail ─┬ 거절(REFUSED) → output_rail
+                └ 통과 → check_as_of ─┬ 시점을 확정할 수 없음(HOLD R4) → output_rail
+                                      └ 통과 → search → check_period ─┬ 말한 기간 중 기준이 바뀜(HOLD R4) → output_rail
                                                                      └ 통과 → gate1
 
-    search → gate1 ─┬ 통과(verdict=None) → reasoning → gate2 ─┬ BLOCKED·NOT_LISTED·HOLD·REFUSED → 끝
+    search → gate1 ─┬ 통과(verdict=None) → reasoning → gate2 ─┬ BLOCKED·NOT_LISTED·HOLD → output_rail
                     ├ RETRY → count_retry → search             ├ RETRY(R5) → count_rewrite → reasoning
-                    └ HOLD  → 끝                               └ RETRY(그 외) → count_retry → search
+                    └ HOLD  → output_rail                      └ RETRY(그 외) → count_retry → search
+
+    output_rail(출력 레일 O1·O3·O4·O5) → 끝
+
+출력 레일은 입력 레일처럼 고정 노드입니다. 어느 길로 끝나든 사용자에게 보이는 문장은 마지막에 한 번 검사를 받습니다.
 
 State는 각자 자기 칸만 씁니다. 이 파일이 쓰는 칸은 `retries`, `rewrites`(카운터 노드)뿐입니다.
 예외로 `force_hold`는 상한을 넘은 RETRY가 새어 나왔을 때만 verdict를 HOLD로 바꿉니다(무한 루프 방지용 안전망).
+`output_rail`(검증 담당, members/verify)은 마지막에 `verdict`를 쓰고, 문장을 낮추거나 지웠을 때는 `draft`도 씁니다.
+이렇게 고친 draft는 Gate 2를 다시 거치지 않습니다(설명 문장을 LLM이 쓰게 되면 다시 논의).
 
 route는 부작용 없는 순수 함수입니다. LangGraph의 조건부 엣지는 State를 바꿀 수 없어서, 횟수 증가는
 카운터 노드가 맡습니다.
@@ -166,12 +172,14 @@ def build_graph(nodes: Mapping[str, NodeFn] | None = None):
     from langgraph.graph import END, START, StateGraph
 
     from members.verify.tools.input_rail import after_input_rail, input_rail_node
+    from members.verify.tools.output_rail import output_rail_node
 
     chosen = default_nodes() if nodes is None else _require_all(nodes)
     graph = StateGraph(GraphState)
     graph.add_node("input_rail", input_rail_node)  # 고정 노드: nodes로 바꿔 끼우지 않습니다
     graph.add_node("check_as_of", check_as_of)
     graph.add_node("check_period", check_period)
+    graph.add_node("output_rail", output_rail_node)  # 고정 노드: 모든 끝은 여기를 지납니다
     for name in ("search", "gate1", "reasoning", "gate2"):
         graph.add_node(name, chosen[name])
     graph.add_node("count_retry", count_retry)
@@ -183,19 +191,24 @@ def build_graph(nodes: Mapping[str, NodeFn] | None = None):
         "search": "count_retry",
         "rewrite": "count_rewrite",
         "hold": "force_hold",
-        "end": END,
+        "end": "output_rail",
     }
     graph.add_edge(START, "input_rail")
-    graph.add_conditional_edges("input_rail", after_input_rail, {"search": "check_as_of", "end": END})
-    graph.add_conditional_edges("check_as_of", lambda s: "end" if s.get("verdict") else "search", {"search": "search", "end": END})
+    graph.add_conditional_edges("input_rail", after_input_rail, {"search": "check_as_of", "end": "output_rail"})
+    graph.add_conditional_edges(
+        "check_as_of", lambda s: "end" if s.get("verdict") else "search", {"search": "search", "end": "output_rail"}
+    )
     graph.add_edge("search", "check_period")
-    graph.add_conditional_edges("check_period", lambda s: "end" if s.get("verdict") else "gate1", {"gate1": "gate1", "end": END})
+    graph.add_conditional_edges(
+        "check_period", lambda s: "end" if s.get("verdict") else "gate1", {"gate1": "gate1", "end": "output_rail"}
+    )
     graph.add_conditional_edges("gate1", route, after_verify)
     graph.add_edge("reasoning", "gate2")
     graph.add_conditional_edges("gate2", route, after_verify)
     graph.add_edge("count_retry", "search")
     graph.add_edge("count_rewrite", "reasoning")
-    graph.add_edge("force_hold", END)
+    graph.add_edge("force_hold", "output_rail")
+    graph.add_edge("output_rail", END)
     return graph.compile()
 
 
