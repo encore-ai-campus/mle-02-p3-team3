@@ -16,11 +16,14 @@ LLM·그래프를 쓰지 않는 키워드 규칙이라 같은 문장에는 항�
 - O4 결과 보장 표현 → 그 문장을 "공식 자료 기준 안내입니다."로 낮춤
 - O3 의료 효능 주장 → 그 문장을 지움
 한 문장에 여러 레일이 걸리면 위 순서(O5 → O1 → O4 → O3)로 앞의 것이 이깁니다.
+
+LLM 점검 층(`output_rail_llm.py`)은 기본이 꺼져 있고, `OUTPUT_RAIL_LLM=1`일 때만 키워드 결과 위에 **더 엄격하게만** 얹힙니다.
+꺼져 있거나 호출이 실패하면 위의 키워드 결과 그대로입니다.
 """
 
 import re
 import unicodedata
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any, Literal
 
@@ -29,9 +32,11 @@ from pydantic import ValidationError
 from shared.answer import compose_answer
 from shared.contracts.schemas import Draft, ReasonCode, Verdict
 
-from .decide_hold import MESSAGES
+from .decide_hold import MESSAGES, R2_HISTORY_NOT_FOUND
+from .output_rail_llm import Judge, default_judge
 
 Action = Literal["hold_r2", "hold", "soften", "drop"]
+Checker = Callable[[str | None], "OutputRail | None"]
 
 O1_MESSAGE = "근거를 확인하지 못해 확정하지 않습니다."
 SOFTENED_SENTENCE = "공식 자료 기준 안내입니다."
@@ -110,6 +115,11 @@ OUTPUT_RAILS: tuple[OutputRail, ...] = (
 )
 
 _ORDER = tuple(rail.rail_id for rail in OUTPUT_RAILS)
+_BY_ID = {rail.rail_id: rail for rail in OUTPUT_RAILS}
+
+# 코드가 만든 고정 문구는 LLM에 보내지 않습니다. status·rule 주장은 Gate 2가 코드 틀과 같은지 이미 대조합니다.
+_TEMPLATE_KINDS = ("status", "rule")
+_FIXED_MESSAGES = (O1_MESSAGE, SOFTENED_SENTENCE, R2_HISTORY_NOT_FOUND, *(m for m in MESSAGES.values() if "{" not in m))
 
 
 def _normalize(text: str) -> str:
@@ -125,9 +135,20 @@ def check_output(text: str | None) -> OutputRail | None:
     return None
 
 
+def _stricter(keyword: OutputRail | None, llm_rail_id: str | None) -> OutputRail | None:
+    """키워드 결과와 LLM 결과 중 앞선 레일을 돌려줍니다. LLM은 키워드 결과를 풀어 줄 수 없습니다."""
+    llm = _BY_ID.get(llm_rail_id or "")
+    if keyword is None or (llm is not None and _ORDER.index(llm.rail_id) < _ORDER.index(keyword.rail_id)):
+        return llm or keyword
+    return keyword
+
+
 def _sentences(text: str) -> list[str]:
     """마침표·물음표·느낌표 뒤나 줄바꿈에서 문장을 나눕니다. 마침표는 앞 문장에 남깁니다."""
     return [s for s in re.split(r"(?<=[.!?。])\s+|\n+", text.strip()) if s.strip()]
+
+
+_FIXED_SENTENCES = frozenset(sentence for message in _FIXED_MESSAGES for sentence in _sentences(message))
 
 
 def _label(rails: set[str]) -> str | None:
@@ -148,12 +169,12 @@ def _hold(verdict: Verdict, rails: set[str]) -> Verdict:
     })
 
 
-def _clean_sentences(text: str) -> tuple[str, set[str]]:
+def _clean_sentences(text: str, check: Checker = check_output) -> tuple[str, set[str]]:
     """message의 문장을 하나씩 검사해 O4는 낮추고 O3는 지웁니다. O5·O1은 걸린 레일만 알립니다(조치는 호출한 쪽)."""
     kept: list[str] = []
     fired: set[str] = set()
     for sentence in _sentences(text):
-        hit = check_output(sentence)
+        hit = check(sentence)
         if hit is None:
             kept.append(sentence)
             continue
@@ -163,10 +184,34 @@ def _clean_sentences(text: str) -> tuple[str, set[str]]:
     return " ".join(kept), fired
 
 
-def apply_output_rail(draft: Draft | None, verdict: Verdict | None) -> tuple[Draft | None, Verdict | None]:
-    """(draft, verdict)를 검사해 조치한 결과를 돌려줍니다. 걸린 것이 없으면 입력을 그대로 돌려줍니다."""
+def _judged_texts(draft: Draft | None, verdict: Verdict) -> list[str]:
+    """LLM 점검에 보낼 문장입니다. 검사 대상 중 코드가 만든 고정 문구는 뺍니다."""
+    texts: list[str] = []
+    if draft is not None and verdict.status in ANSWER_SHOWN:
+        texts += [c.text for c in draft.claims if c.kind not in _TEMPLATE_KINDS]
+        if draft.answer and draft.answer != compose_answer(draft.claims):
+            texts += _sentences(draft.answer)
+    if verdict.message:
+        texts += _sentences(verdict.message)
+    return list(dict.fromkeys(t for t in texts if t not in _FIXED_SENTENCES))
+
+
+def apply_output_rail(
+    draft: Draft | None, verdict: Verdict | None, judge: Judge | None = None
+) -> tuple[Draft | None, Verdict | None]:
+    """(draft, verdict)를 검사해 조치한 결과를 돌려줍니다. 걸린 것이 없으면 입력을 그대로 돌려줍니다.
+
+    judge는 문장 목록을 받아 {문장: 레일 ID}를 돌려주는 LLM 점검입니다. 주지 않으면 환경 설정(OUTPUT_RAIL_LLM)을 따르고,
+    꺼져 있으면 키워드 규칙만 씁니다.
+    """
     if verdict is None:
         return draft, verdict
+
+    judge = judge or default_judge()
+    extra = judge(texts) if judge and (texts := _judged_texts(draft, verdict)) else {}
+
+    def check(text: str | None) -> OutputRail | None:
+        return _stricter(check_output(text), extra.get(text or ""))
 
     fired: set[str] = set()
     new_draft = draft
@@ -176,7 +221,7 @@ def apply_output_rail(draft: Draft | None, verdict: Verdict | None) -> tuple[Dra
     if draft is not None and verdict.status in ANSWER_SHOWN:
         changed = False
         for claim in draft.claims:
-            hit = check_output(claim.text)
+            hit = check(claim.text)
             if hit is None:
                 kept_claims.append(claim)
                 continue
@@ -188,7 +233,7 @@ def apply_output_rail(draft: Draft | None, verdict: Verdict | None) -> tuple[Dra
         # claim과 연결되지 않은 문장은 지우거나 낮출 수 없으니, 걸리면 답변 전체를 보류로 돌립니다.
         if draft.answer and draft.answer != compose_answer(draft.claims):
             for sentence in _sentences(draft.answer):
-                hit = check_output(sentence)
+                hit = check(sentence)
                 if hit is not None:
                     fired.update({hit.rail_id, "O1"})
         if changed and not (fired & {"O5", "O1"}):
@@ -200,7 +245,7 @@ def apply_output_rail(draft: Draft | None, verdict: Verdict | None) -> tuple[Dra
     # 2) message: 모든 판정에서 보입니다.
     new_verdict = verdict
     if verdict.message:
-        text, message_fired = _clean_sentences(verdict.message)
+        text, message_fired = _clean_sentences(verdict.message, check)
         fired |= message_fired
         if message_fired and not (fired & {"O5", "O1"}):
             if text:
