@@ -1,7 +1,7 @@
 """LangGraph에서 세 에이전트가 주고받는 공통 상태입니다."""
 
 from datetime import date
-from typing import TypedDict
+from typing import NotRequired, TypedDict
 
 from .schemas import Draft, RetrievalResult, Verdict
 
@@ -11,6 +11,8 @@ class GraphState(TypedDict):
 
     question: str
     as_of: date | None
+    # 월·연도로 물은 질문의 첫날입니다. 이때 as_of는 그 기간의 마지막 날이고, 답변에는 기간을 그대로 표시합니다.
+    as_of_start: NotRequired[date | None]
     retrieval: RetrievalResult | None
     draft: Draft | None
     verdict: Verdict | None

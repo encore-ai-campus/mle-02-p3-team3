@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import Literal
 
+from shared.answer import period_label
 from shared.contracts.schemas import (
     Evidence,
     EvidencePath,
@@ -159,6 +160,7 @@ def decide_hold(
     retries: int = 0,
     rewrites: int = 0,
     report: ClaimReport | None = None,
+    since: date | None = None,
 ) -> Verdict:
     """Gate 1을 먼저 적용하고, 통과하면 Gate 2(R5) 결과로 답변·재작성·보류를 정합니다.
 
@@ -182,7 +184,7 @@ def decide_hold(
     if "DESIGNATED" not in gate1.statuses.values():
         # 기준일에 지정 중인 성분이 없고 초안도 그렇게 썼으므로 보류가 아니라 답변입니다.
         # status 값이 부족해 NOT_LISTED를 씁니다(의미는 "기준일 현재 차단 대상 아님"). 값 이름은 팀에서 정합니다 [열림].
-        status_text = NOT_BLOCKED_MESSAGES[min(gate1.statuses.values())].format(as_of=as_of.isoformat())
+        status_text = NOT_BLOCKED_MESSAGES[min(gate1.statuses.values())].format(as_of=period_label(as_of, since))
         return Verdict(status="NOT_LISTED", claim_checks=checks, message=status_text)
     return Verdict(status="BLOCKED", claim_checks=checks)
 
