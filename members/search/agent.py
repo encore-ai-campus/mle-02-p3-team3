@@ -23,13 +23,24 @@ _NEGATED_MENTION = re.compile(
     r"안\s*(?:들어|(?:포함|함유)[하되])|"
     r"(?:들어가|들어\s*있|(?:포함|함유)[하되]|들)지\s*않)"
 )
+_NEGATED_ACTION_TAIL = re.compile(
+    r"^\s*(?:(?:(?:든|들어간|들어\s*있는|포함한|함유한|함유된|함유)\s+)?"
+    r"(?:제품|캡슐)(?:은|는|이|가|을|를)?\s*)?"
+    r"(?:(?:직구|반입|수입)(?:을|를|이)?(?:하면|해도)?|"
+    r"(?:먹|복용|섭취)(?:으면|어도)?)\s*"
+    r"(?:안\s*(?:되|돼|됩)|불가능|할\s*수\s*없)"
+)
 _POSITIVE_MENTION_TAIL = re.compile(
-    r"""^[\s"'“”‘’\)\]]*"""
-    r"(?:[.!?]*\s*$|"
+    r"^\s*(?:[.!?]*\s*$|"
     r"(?:(?:든|들어간|들어\s*있는|포함한|함유한|함유된|함유)\s+)?"
-    r"(?:제품|캡슐)(?:은|는|이|가|을|를|은요|이요)?(?=[\s.!?]|$)|"
-    r"(?:있나요|차단되나요|반입되나요)(?=[\s.!?]|$)|"
-    r"(?:\d{4}년\s+\d{1,2}월\s+\d{1,2}일\s+기준\s+)?반입차단\s+대상)"
+    r"(?:제품|캡슐)(?:은요|이요|은|는|이|가|을|를)?"
+    r"(?:\s*(?:직구해도\s*(?:되나요|될까요)|반입되나요))?[.!?]*\s*$|"
+    r"(?:있나요|차단되나요|반입되나요)[.!?]*\s*$|"
+    r"(?:직구해도\s*(?:되나요|될까요|괜찮나요)|"
+    r"반입(?:이\s*)?\s*가능(?:한가요|할까요|해요)|"
+    r"먹어도\s*(?:되나요|될까요|괜찮나요))[.!?]*\s*$|"
+    r"(?:\d{4}년\s+\d{1,2}월\s+\d{1,2}일\s+기준\s+)?"
+    r"반입차단\s+대상(?:인가요|입니까)?[.!?]*\s*$)"
 )
 
 
@@ -59,7 +70,7 @@ def _ingredient_mentions(question: str, resolver: EntityResolver) -> tuple[set[s
                     rf"[a-z][a-z0-9]*{_NAME_SEPARATORS}$", before
                 ):
                     continue
-                if _NEGATED_MENTION.match(after):
+                if _NEGATED_MENTION.match(after) or _NEGATED_ACTION_TAIL.match(after):
                     negated.update(ids)
                 elif _POSITIVE_MENTION_TAIL.match(after):
                     positive.add(span)

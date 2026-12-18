@@ -8,6 +8,7 @@ authors = [
 ]
 requires-python = ">=3.12"
 dependencies = [
+    "python-dotenv>=1,<2",
     "langgraph>=1,<2",
     "neo4j>=5,<7",
     "openai>=3,<4",

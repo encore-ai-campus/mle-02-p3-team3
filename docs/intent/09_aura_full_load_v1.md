@@ -57,7 +57,7 @@
 ## 팀 미승인 항목 (노트북에서 이동)
 | 항목 | 상태 | 근거 |
 |---|---|---|
-| PENDING 성분 314건 적재 (`--include-pending`, 승인 4건 포함 총 318) | 팀 승인 필요 | `docs/superpowers/plans/2026-12-16-aura-full-load.md`는 PENDING 행을 확정 노드로 만들지 않는다고 적음 |
+| PENDING 성분 314건 적재 (`--include-pending`, 승인 4건 포함 총 318) | 2026-12-18 작업자 권한으로 임시 승인, 팀 협의 전 | `docs/superpowers/plans/2026-12-16-aura-full-load.md`와 `shared/contracts/graph_schema.md`는 PENDING 행을 확정 노드로 만들지 않는다고 적음. 협의에서 계약 수정 여부를 정해야 함 |
 | 조문 키 `LAW-{law_key}-{조}-ALL` | 팀 결정 대기 | `shared/graph/law.py`, `docs/review/2026-12-16_aura-legal-path-decision.md` |
 | `title`, `label_ko` 속성 | 계약에 없음(확장) | `shared/contracts/graph_schema.md` |
 | 조문 시행일 | 현행 시행일 사용, 2023-06-11 발췌 버전 없음 | R4 보류 위험 |
