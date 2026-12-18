@@ -60,9 +60,16 @@ class ParsedQuestion(_Strict):
 Parse = Callable[[str, str], ParsedQuestion | dict]
 
 
+def llm_parse(system: str, question: str) -> dict:
+    """실제 LLM 호출(shared/llm.py). 키가 없거나 호출이 실패하면 LLMUnavailable이 나며, interpret_question이 '실패'로 다룹니다."""
+    from shared.llm import complete_json
+
+    return complete_json(system, question, ParsedQuestion.model_json_schema(), name="question")
+
+
 @dataclass(frozen=True)
-class Interpretation:
-    """해석 결과입니다. as_of가 None이면 날짜를 되물어야 합니다."""
+class InterpretedQuestion:
+    """질문 해석 결과입니다. as_of가 None이면 날짜를 되물어야 합니다."""
 
     included: tuple[str, ...] = ()  # 확정을 시도할 성분명
     unclear: tuple[str, ...] = ()  # 확정하면 안 되는 언급(미확인 처리)
@@ -71,8 +78,6 @@ class Interpretation:
     as_of: date | None = None
     as_of_start: date | None = None  # 월·연도로 물었을 때의 첫날
     failed: bool = False  # LLM 호출·형식 실패. 확정 답변을 내면 안 됩니다.
-    # 기준일이 오늘이 아니거나 질문에 날짜가 있으면 True. 그 날짜(기간)의 결과가 오늘과 다를 때 오늘 결과를 함께 알립니다.
-    compare_today: bool = False
 
     @property
     def unmatched_mentions(self) -> tuple[str, ...]:
@@ -107,12 +112,12 @@ def _resolve_time(time: TimeMention, question: str, today: date) -> tuple[date |
     return None, None
 
 
-def interpret_question(question: str, parse: Parse, as_of: date | None = None, today: date | None = None) -> Interpretation:
+def interpret_question(question: str, parse: Parse, as_of: date | None = None, today: date | None = None) -> InterpretedQuestion:
     """질문을 해석합니다. as_of는 화면에서 직접 입력한 날짜이고, 있으면 항상 우선합니다."""
     try:
         parsed = ParsedQuestion.model_validate(parse(SYSTEM_PROMPT, question))
     except Exception:  # noqa: BLE001 — 호출 실패, 키 없음, 형식 오류를 모두 같은 '실패'로 다룹니다.
-        return Interpretation(as_of=as_of, failed=True, compare_today=as_of is not None and as_of != (today or date.today()))
+        return InterpretedQuestion(as_of=as_of, failed=True)
 
     included, unclear, excluded = [], [], []
     for mention in parsed.ingredients:
@@ -126,7 +131,5 @@ def interpret_question(question: str, parse: Parse, as_of: date | None = None, t
 
     products = tuple(name for p in parsed.products if (name := _GENERIC_NOUNS.sub("", p.strip()).strip())
                      and name not in ("제품", "캡슐", "젤리", "식품"))
-    now = today or date.today()
-    since, until = (None, as_of) if as_of else _resolve_time(parsed.time, question, now)
-    compare = (until is not None and until != now) or parsed.time.type in ("date", "period", "unclear")
-    return Interpretation(tuple(included), tuple(unclear), tuple(excluded), products, until, since, compare_today=compare)
+    since, until = (None, as_of) if as_of else _resolve_time(parsed.time, question, today or date.today())
+    return InterpretedQuestion(tuple(included), tuple(unclear), tuple(excluded), products, until, since)

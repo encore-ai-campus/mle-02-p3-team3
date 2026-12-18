@@ -93,6 +93,35 @@ def date_in_question(question: str) -> date | None:
     return candidates.pop() if len(candidates) == 1 else None
 
 
+def days_mentioned(question: str, today: date | None = None) -> list[date]:
+    """질문에 적힌 날짜를 역할과 상관없이 모두 돌려줍니다(연·월·일, 그리고 월·연도 기간의 첫날과 마지막 날).
+
+    산 날처럼 묻는 시점이 아닌 날짜도 포함합니다. LLM이 시점을 잘못 읽었을 때 오늘 결과와 비교하는 데 씁니다.
+    """
+    today = today or date.today()
+    text = _PRODUCT_DATE.sub(" ", question)
+    days: set[date] = set()
+    for match in _DATE.finditer(text):
+        try:
+            days.add(date(int(match["ky"] or match["ny"]), int(match["km"] or match["nm"]), int(match["kd"] or match["nd"])))
+        except ValueError:
+            continue
+    covered = [m.span() for m in _DATE.finditer(text)]
+    for match in _PERIOD.finditer(text):
+        if any(start <= match.start() < end for start, end in covered):
+            continue  # 연·월·일 안의 연도는 기간이 아닙니다
+        try:
+            first = date(int(match["year"]), int(match["month"] or 1), 1)
+        except ValueError:
+            continue
+        if match["month"] is None:
+            last = date(first.year, 12, 31)
+        else:
+            last = date(first.year + (first.month == 12), first.month % 12 + 1, 1) - timedelta(days=1)
+        days.update({first, min(last, today)} if first <= today else {first, last})
+    return sorted(days)
+
+
 def has_unresolved_date(question: str) -> bool:
     """시점을 말했지만 날짜 하나로 확정할 수 없는 질문인지 봅니다."""
     if asks_about_today(question):

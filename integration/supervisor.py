@@ -48,13 +48,22 @@ UNKNOWN_DATE_MESSAGE = "어느 날짜 기준인지 확정할 수 없어 보류�
 NodeFn = Callable[[Any], dict]
 
 
-def initial_state(question: str, as_of: date | None = None) -> GraphState:
+def initial_state(question: str, as_of: date | None = None, *, read_question: bool = True) -> GraphState:
     """그래프를 시작할 State입니다. 카운터를 0으로 두는 책임은 Supervisor에 있습니다.
 
     as_of를 주지 않으면 질문에 적힌 날짜, 그것도 없으면 오늘을 기준일로 씁니다.
     월·연도로 말했으면 as_of_start~as_of에 그 기간을 담고, 검색 뒤 check_period가 확인합니다.
     그 밖에 날짜를 확정할 수 없으면 None으로 두고 check_as_of가 보류합니다.
+
+    질문 해석 노드(interpret)를 쓰는 그래프는 `read_question=False`로 시작합니다. 그러면 as_of에는 화면에서 사용자가
+    직접 입력한 날짜만 담기고(없으면 None), 질문 속 날짜는 해석 노드가 읽습니다. 입력하지 않았는데 오늘 날짜를 넣으면
+    해석 노드가 그것을 사용자가 입력한 날짜로 보고 질문 속 날짜를 무시합니다.
     """
+    if not read_question:
+        return {
+            "question": question, "as_of": as_of, "as_of_start": None,
+            "retrieval": None, "draft": None, "verdict": None, "retries": 0, "rewrites": 0,
+        }
     period = None if as_of else period_in_question(question)
     return {
         "question": question,
@@ -171,14 +180,25 @@ def build_graph(nodes: Mapping[str, NodeFn] | None = None):
     """LangGraph를 조립해 컴파일합니다. nodes로 search·gate1·reasoning·gate2를 바꿔 끼울 수 있습니다(테스트·mock)."""
     from langgraph.graph import END, START, StateGraph
 
+    from members.reasoning.agent import today_note_node
     from members.verify.tools.input_rail import after_input_rail, input_rail_node
     from members.verify.tools.output_rail import output_rail_node
 
     chosen = default_nodes() if nodes is None else _require_all(nodes)
+    # 질문 해석(LLM)은 기본 그래프(nodes=None)에서만 씁니다. nodes로 바꿔 끼울 때는 "interpret"를 직접 넣어야 하고,
+    # 넣지 않으면 단어 규칙 시점 확인(check_as_of)을 씁니다(테스트가 LLM을 부르지 않도록).
+    if nodes is None:
+        from members.reasoning.agent import interpret_node
+
+        interpret = interpret_node
+    else:
+        interpret = nodes.get("interpret")
+    first = "interpret" if interpret else "check_as_of"
     graph = StateGraph(GraphState)
     graph.add_node("input_rail", input_rail_node)  # 고정 노드: nodes로 바꿔 끼우지 않습니다
-    graph.add_node("check_as_of", check_as_of)
+    graph.add_node(first, interpret or check_as_of)
     graph.add_node("check_period", check_period)
+    graph.add_node("today_note", today_note_node)
     graph.add_node("output_rail", output_rail_node)  # 고정 노드: 모든 끝은 여기를 지납니다
     for name in ("search", "gate1", "reasoning", "gate2"):
         graph.add_node(name, chosen[name])
@@ -191,12 +211,12 @@ def build_graph(nodes: Mapping[str, NodeFn] | None = None):
         "search": "count_retry",
         "rewrite": "count_rewrite",
         "hold": "force_hold",
-        "end": "output_rail",
+        "end": "today_note",
     }
     graph.add_edge(START, "input_rail")
-    graph.add_conditional_edges("input_rail", after_input_rail, {"search": "check_as_of", "end": "output_rail"})
+    graph.add_conditional_edges("input_rail", after_input_rail, {"search": first, "end": "output_rail"})
     graph.add_conditional_edges(
-        "check_as_of", lambda s: "end" if s.get("verdict") else "search", {"search": "search", "end": "output_rail"}
+        first, lambda s: "end" if s.get("verdict") else "search", {"search": "search", "end": "output_rail"}
     )
     graph.add_edge("search", "check_period")
     graph.add_conditional_edges(
@@ -207,7 +227,8 @@ def build_graph(nodes: Mapping[str, NodeFn] | None = None):
     graph.add_conditional_edges("gate2", route, after_verify)
     graph.add_edge("count_retry", "search")
     graph.add_edge("count_rewrite", "reasoning")
-    graph.add_edge("force_hold", "output_rail")
+    graph.add_edge("force_hold", "today_note")
+    graph.add_edge("today_note", "output_rail")
     graph.add_edge("output_rail", END)
     return graph.compile()
 
