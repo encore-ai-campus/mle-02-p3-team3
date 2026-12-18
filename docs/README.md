@@ -19,7 +19,7 @@
 
 ## 개발 참고
 
-- [검토 노트북과 실행 주의사항](../notebooks/project-a-review/README.md)
+- [검토 노트북과 실행 주의사항](../notebooks/code_review/README.md)
 - [로컬 Neo4j 선택 설정](../docker-compose.yml) — 기본 연결은 Aura이며, 로컬 실행에는 무시 처리된 `.env.neo4j`의 `NEO4J_AUTH`가 필요합니다.
 
 원본 데이터와 비밀 설정은 저장소에 포함하지 않습니다. 검토 노트북 중 `04_load_neo4j.ipynb`는 그래프 전체를 삭제하므로 전용 테스트 DB와 백업을 확인하기 전에는 실행하지 마세요.

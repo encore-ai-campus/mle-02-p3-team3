@@ -45,4 +45,4 @@ Python 3.12 환경은 `uv`로 관리합니다. 전체 테스트와 린트 실행
 
 로컬 Neo4j 5.x 대안 설정은 저장소 루트의 `docker-compose.yml`입니다. Aura 사용이 기본이며, 로컬 컨테이너를 선택할 때만 무시 처리된 `.env.neo4j`에 `NEO4J_AUTH`를 설정하세요. 비밀값과 원본 데이터는 저장소에 커밋하지 않습니다.
 
-> `notebooks/project-a-review/04_load_neo4j.ipynb`는 연결된 그래프를 전체 삭제하는 명령을 포함합니다. 전용 테스트 DB와 백업을 확인하기 전에는 실행하지 마세요.
+> `notebooks/code_review/04_load_neo4j.ipynb`는 연결된 그래프를 전체 삭제하는 명령을 포함합니다. 전용 테스트 DB와 백업을 확인하기 전에는 실행하지 마세요.
