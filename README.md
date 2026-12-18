@@ -35,12 +35,17 @@
 
 ## 2. 데모
 
-| 화면 시안 (성분명 입력) | 처리 흐름과 구현 현황 (2026-12-18 기준) |
-| --- | --- |
-| ![mockup](docs/images/mockup.png) | ![architecture](docs/images/architecture.png) |
+### 화면 시안 (성분명 입력)
 
-> 왼쪽은 **예시 데이터로 만든 목업**이며 실제 검색과 연결되어 있지 않습니다([docs/mockups](docs/mockups/README.md)). Streamlit 통합 앱은 아직 구현 전입니다.
-> 오른쪽 그림에서 보라색은 main에 반영됨, 주황 점선은 제안·진행 중, 회색 점선은 미구현입니다.
+![mockup](docs/images/mockup.png)
+
+> **예시 데이터로 만든 목업**이며 실제 검색과 연결되어 있지 않습니다([docs/mockups](docs/mockups/README.md)). Streamlit 통합 앱은 아직 구현 전입니다.
+
+### 처리 흐름과 구현 현황 (2026-12-18 기준)
+
+![architecture](docs/images/architecture.png)
+
+> 보라색은 main에 반영됨, 주황 점선은 제안·진행 중, 회색 점선은 미구현입니다.
 
 ## 3. 주요 기능
 
@@ -143,6 +148,8 @@ flowchart LR
     NEO4J_PASSWORD=your_password_here
     # Langfuse, 공공데이터 키 등 나머지 항목은 .env.example 참고
 
+> `OPENAI_API_KEY`가 있으면 질문 원문이 OpenAI로 전달되어 성분·제품·시점을 뽑는 데 쓰입니다. 키가 없거나 호출이 실패하면 질문에 답하지 않고 보류합니다. 실제 사용자 입력을 받기 전에 OpenAI의 데이터 보존 정책과 사내 규정을 확인하세요.
+>
 > Langfuse 키(`LANGFUSE_*`)가 없으면 추적 없이 그대로 실행됩니다. 키가 있으면 질문 원문과 답변이 Langfuse(일본 서버)에 저장되니, 실제 사용자 입력을 받기 전에 접근 권한과 보존 기간을 확인하세요.
 >
 > 저장된 기록은 Langfuse 화면 대신 터미널에서도 볼 수 있습니다(읽기 전용, 위 키 필요). 화면은 Hobby 플랜 사용자 2명만 들어갈 수 있어서 만든 도구입니다.
