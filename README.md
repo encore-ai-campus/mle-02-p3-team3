@@ -35,12 +35,17 @@
 
 ## 2. 데모
 
-| 화면 시안 (성분명 입력) | 처리 흐름과 구현 현황 (2026-12-18 기준) |
-| --- | --- |
-| ![mockup](docs/images/mockup.png) | ![architecture](docs/images/architecture.png) |
+### 화면 시안 (성분명 입력)
 
-> 왼쪽은 **예시 데이터로 만든 목업**이며 실제 검색과 연결되어 있지 않습니다([docs/mockups](docs/mockups/README.md)). Streamlit 통합 앱은 아직 구현 전입니다.
-> 오른쪽 그림에서 보라색은 main에 반영됨, 주황 점선은 제안·진행 중, 회색 점선은 미구현입니다.
+![mockup](docs/images/mockup.png)
+
+> **예시 데이터로 만든 목업**이며 실제 검색과 연결되어 있지 않습니다([docs/mockups](docs/mockups/README.md)). Streamlit 통합 앱은 아직 구현 전입니다.
+
+### 처리 흐름과 구현 현황 (2026-12-18 기준)
+
+![architecture](docs/images/architecture.png)
+
+> 보라색은 main에 반영됨, 주황 점선은 제안·진행 중, 회색 점선은 미구현입니다.
 
 ## 3. 주요 기능
 
