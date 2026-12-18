@@ -365,3 +365,68 @@ def test_run_traced_without_sink_uses_the_keys_in_dotenv(base, monkeypatch, tmp_
 
     assert final == _found(base).invoke(_start(base))
     assert len(sent) == 1
+
+
+# --- 출력 레일 LLM 점검 호출 결과를 점수로 남김 ---------------------------------------------------------------------
+
+
+def _calling_search(base, complete):
+    """그래프 안(노드)에서 LLM 점검을 한 번 부르는 가짜 검색 노드입니다."""
+    from members.verify.tools.output_rail_llm import judge_sentences
+
+    def search(state):
+        judge_sentences(["점검할 문장입니다."], complete)
+        return {"retrieval": base["retrieval"]}
+
+    return _graph(search)
+
+
+def _ok(*args, **kwargs):
+    return {"results": [{"index": 0, "rail": "none"}]}
+
+
+def _broken(*args, **kwargs):
+    raise RuntimeError("호출 실패")
+
+
+def test_llm_call_success_is_scored_ok(base):
+    _, record = _record(_calling_search(base, _ok), _start(base))
+
+    assert record.scores["output_rail_llm"] == "ok"
+
+
+def test_llm_call_failure_is_scored_failed_and_the_answer_is_unchanged(base):
+    final, record = _record(_calling_search(base, _broken), _start(base))
+
+    assert record.scores["output_rail_llm"] == "failed"
+    assert final == _found(base).invoke(_start(base))
+
+
+def test_no_llm_call_means_no_score(base):
+    _, record = _record(_found(base), _start(base))
+
+    assert "output_rail_llm" not in record.scores
+
+
+def test_one_failure_among_successes_is_scored_failed(base):
+    from members.verify.tools.output_rail_llm import judge_sentences
+
+    calls = iter([_ok, _broken])
+
+    def search(state):
+        for complete in calls:
+            judge_sentences(["점검할 문장입니다."], complete)
+        return {"retrieval": base["retrieval"]}
+
+    _, record = _record(_graph(search), _start(base))
+
+    assert record.scores["output_rail_llm"] == "failed"
+
+
+def test_calls_outside_run_traced_leave_no_trace_of_the_log(base):
+    from members.verify.tools.output_rail_llm import judge_sentences, status_log
+
+    judge_sentences(["점검할 문장입니다."], _broken)
+    run_traced(_calling_search(base, _broken), _start(base), sink=Capture())
+
+    assert status_log.get() is None

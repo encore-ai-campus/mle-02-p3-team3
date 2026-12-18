@@ -7,7 +7,7 @@
 남기는 것
 - 루트 스팬: 질문·기준일 → 판정과 사용자에게 보인 문장, 노드 순서(trajectory), 재검색·재작성 횟수
 - 노드 스팬: 노드 이름과 시간, 노드가 쓴 값의 요약(검색 doc_id, 판정과 사유 코드, 레일 ID 등). 근거 원문은 보내지 않음
-- 점수: verdict_status, hold_reason(대표 사유), rail(거절한 레일)
+- 점수: verdict_status, hold_reason(대표 사유), rail(거절한 레일), output_rail_llm(출력 레일 LLM 점검 호출 결과: ok / failed, 점검을 켰을 때만)
 - 노드 오류: 예외 종류 이름만. 메시지에는 접속 정보가 들어 있을 수 있음
 
 연결 확인: python -m integration.tracing
@@ -24,6 +24,8 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Protocol
+
+from members.verify.tools.output_rail_llm import status_log as _llm_status_log
 
 logger = logging.getLogger(__name__)
 
@@ -168,6 +170,8 @@ def run_traced(graph: Any, state: Mapping, *, sink: Sink | None = None, name: st
     running: dict[str, NodeSpan] = {}
     final: dict = dict(state)
     error: BaseException | None = None
+    llm_calls: list[str] = []
+    status_token = _llm_status_log.set(llm_calls)
     try:
         for mode, event in graph.stream(state, stream_mode=["tasks", "values"]):
             if mode == "values":
@@ -188,8 +192,11 @@ def run_traced(graph: Any, state: Mapping, *, sink: Sink | None = None, name: st
         error = exc
         raise
     finally:
+        _llm_status_log.reset(status_token)
         try:
             _finish(record, final, error)
+            if llm_calls:  # 점검 층을 켠 채 호출이 실패하면 결과가 키워드만의 것이므로 점수로 남깁니다
+                record.scores["output_rail_llm"] = "failed" if "failed" in llm_calls else "ok"
             sink.send(record)
         except Exception as exc:  # noqa: BLE001 추적 때문에 답변이 막히면 안 됩니다
             logger.warning("Langfuse 기록을 남기지 못했습니다 (%s)", type(exc).__name__)
