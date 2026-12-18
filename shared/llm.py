@@ -9,7 +9,7 @@ import os
 from pathlib import Path
 from typing import Any
 
-MODEL = "gpt-6-luna"  # 2026-12-17에 질문 해석 시험을 한 모델. 바꾸면 해석 시험을 다시 합니다.
+MODEL = "gpt-6-luna"  # 2026-12-17에 질문 해석 시험을 한 기본 모델. OPENAI_MODEL로 바꿀 수 있고, 바꾸면 해석 시험을 다시 합니다.
 REASONING_EFFORT = "none"
 TIMEOUT_SECONDS = 30.0
 _ROOT = Path(__file__).resolve().parents[1]
@@ -19,17 +19,35 @@ class LLMUnavailable(RuntimeError):
     """키가 없거나 호출·응답 해석에 실패했습니다."""
 
 
-def _api_key(env: dict[str, str] | None = None, dotenv: Path | None = None) -> str:
+def _setting(name: str, env: dict[str, str] | None = None, dotenv: Path | None = None) -> str:
+    """환경 변수, 없으면 .env에서 값을 읽습니다. 없으면 빈 문자열입니다."""
     env = dict(os.environ) if env is None else env
-    if key := env.get("OPENAI_API_KEY", "").strip():
-        return key
+    if value := env.get(name, "").strip():
+        return value
     path = _ROOT / ".env" if dotenv is None else dotenv
     if path.exists():
         for line in path.read_text(encoding="utf-8-sig").splitlines():
-            name, sep, value = line.strip().partition("=")
-            if sep and name.strip() == "OPENAI_API_KEY" and (key := value.strip().strip('"').strip("'")):
-                return key
+            key, sep, value = line.strip().partition("=")
+            if sep and key.strip() == name and (value := value.strip().strip('"').strip("'")):
+                return value
+    return ""
+
+
+def _api_key(env: dict[str, str] | None = None, dotenv: Path | None = None) -> str:
+    if key := _setting("OPENAI_API_KEY", env, dotenv):
+        return key
     raise LLMUnavailable("OPENAI_API_KEY가 없습니다(.env 또는 환경 변수)")
+
+
+def _model(env: dict[str, str] | None = None, dotenv: Path | None = None) -> str:
+    """OPENAI_MODEL이 있으면 그 모델, 없으면 시험한 기본 모델입니다. 키마다 쓸 수 있는 모델이 다를 때 씁니다."""
+    return _setting("OPENAI_MODEL", env, dotenv) or MODEL
+
+
+def _effort(env: dict[str, str] | None = None, dotenv: Path | None = None) -> str | None:
+    """OPENAI_REASONING_EFFORT 값(기본 none). 추론 설정을 받지 않는 모델은 off로 두면 보내지 않습니다."""
+    value = _setting("OPENAI_REASONING_EFFORT", env, dotenv) or REASONING_EFFORT
+    return None if value.lower() == "off" else value
 
 
 def complete_json(
@@ -38,7 +56,7 @@ def complete_json(
     schema: dict[str, Any],
     *,
     name: str = "result",
-    model: str = MODEL,
+    model: str | None = None,
     client: Any = None,
 ) -> dict:
     """지시문과 질문을 보내고 JSON 스키마(strict)에 맞는 응답을 dict로 돌려줍니다.
@@ -50,14 +68,33 @@ def complete_json(
             from openai import OpenAI
 
             client = OpenAI(api_key=_api_key(), timeout=TIMEOUT_SECONDS)
-        response = client.chat.completions.create(
-            model=model,
-            reasoning_effort=REASONING_EFFORT,
-            messages=[{"role": "system", "content": system}, {"role": "user", "content": user}],
-            response_format={"type": "json_schema", "json_schema": {"name": name, "strict": True, "schema": schema}},
-        )
+        request: dict[str, Any] = {
+            "model": model or _model(),
+            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+            "response_format": {"type": "json_schema", "json_schema": {"name": name, "strict": True, "schema": schema}},
+        }
+        if effort := _effort():
+            request["reasoning_effort"] = effort
+        response = client.chat.completions.create(**request)
         return json.loads(response.choices[0].message.content)
     except LLMUnavailable:
         raise
     except Exception as exc:  # 네트워크·한도·형식 오류를 모두 같은 실패로 다룹니다
         raise LLMUnavailable(f"LLM 호출 실패: {type(exc).__name__}") from exc
+
+
+def main() -> int:
+    """이 키와 모델로 호출이 되는지 확인합니다: python -m shared.llm (키 값은 출력하지 않습니다)."""
+    schema = {"type": "object", "properties": {"answer": {"type": "string"}}, "required": ["answer"], "additionalProperties": False}
+    model = _model()
+    try:
+        complete_json("JSON으로 답한다.", "answer에 ok라고 적어라.", schema, name="check")
+    except LLMUnavailable as exc:
+        print(f"실패: 모델 {model} — {exc}")
+        return 1
+    print(f"성공: 모델 {model}로 호출이 됩니다.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
