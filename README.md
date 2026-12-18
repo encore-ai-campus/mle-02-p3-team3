@@ -169,7 +169,7 @@ flowchart LR
     uv run streamlit run integration/app.py                                 # 5) 앱 실행 (구현 후)
 
 > 적재는 먼저 드라이런으로 계획을 확인하고, 쓰기 대상은 `--confirm-host`로 다시 확인합니다. 원격 DB에 쓸 때는 3명의 쓰기 승인이 필요합니다.
-> `notebooks/project-a-review/04_load_neo4j.ipynb`는 그래프 전체를 삭제하는 명령을 포함하니, 전용 테스트 DB와 백업을 확인하기 전에는 실행하지 마세요.
+> `notebooks/code_review/04_load_neo4j.ipynb`는 그래프 전체를 삭제하는 명령을 포함하니, 전용 테스트 DB와 백업을 확인하기 전에는 실행하지 마세요.
 
 로컬 Neo4j를 쓰려면 루트의 `docker-compose.yml`을 사용하고, 무시 처리된 `.env.neo4j`에 `NEO4J_AUTH`를 설정합니다.
 

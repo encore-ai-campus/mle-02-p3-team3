@@ -52,7 +52,7 @@ def test_write_target_check_accepts_confirmed_local_and_remote():
 
 @pytest.fixture
 def stub_bundle(monkeypatch):
-    monkeypatch.setattr(run_load, "build_bundle", lambda *args: "bundle")
+    monkeypatch.setattr(run_load, "build_bundle", lambda *args, **kwargs: "bundle")
 
 
 def test_default_is_dry_run_without_driver_or_env(stub_bundle, monkeypatch, capsys):
@@ -102,3 +102,120 @@ def test_confirmed_local_write_loads_and_closes_driver(stub_bundle, monkeypatch,
 
 def test_default_input_paths_are_inside_repo():
     assert all(path.is_relative_to(Path(run_load.ROOT)) for path in (run_load.PRODUCTS, run_load.ID_MAP))
+
+
+@pytest.mark.skipif(
+    not (run_load.PRODUCTS.exists() and run_load.INGREDIENTS.exists() and run_load.ID_MAP.exists()),
+    reason="스냅샷 원본 파일이 없습니다",
+)
+def test_include_pending_loads_all_ingredients_but_default_stays_reviewed_scope():
+    default = run_load.build_bundle(run_load.PRODUCTS, run_load.INGREDIENTS, run_load.ID_MAP)
+    assert (len(default.ingredients), len(default.blocked_by), len(default.exclusions)) == (4, 4, 314)
+
+    full = run_load.build_bundle(
+        run_load.PRODUCTS, run_load.INGREDIENTS, run_load.ID_MAP, include_pending=True
+    )
+    assert len(full.products) == 5395
+    assert len(full.ingredients) == 318
+    assert len(full.blocked_by) == 318
+    assert len(full.released_by) == 2
+    assert len(full.rules) == 5
+    assert full.contains == ()
+    assert full.exclusions == ()
+    assert full.manifest.snapshot_manifest_id == run_load.ALL_MANIFEST_ID
+    # 승인된 4건은 두 범위에서 같은 값이어야 한다
+    assert {i.canonical_id for i in default.ingredients} <= {i.canonical_id for i in full.ingredients}
+
+
+def test_include_pending_flag_is_plumbed_to_dry_run(monkeypatch, capsys):
+    seen = {}
+
+    def fake_build(products, ingredients, ingredient_map, *, include_pending=False):
+        seen["include_pending"] = include_pending
+        raise run_load.UsageError("stop")
+
+    monkeypatch.setattr(run_load, "build_bundle", fake_build)
+    assert run_load.main(["--include-pending"], driver_factory=_fail_factory) == 2
+    assert seen["include_pending"] is True
+    assert run_load.main([], driver_factory=_fail_factory) == 2
+    assert seen["include_pending"] is False
+
+
+# --- --with-law ---------------------------------------------------------------
+
+
+class _Bundle:
+    rules = (type("R", (), {"rule_id": "44조의3①-1"})(),)
+
+
+def test_with_law_is_off_by_default(stub_bundle, monkeypatch, capsys):
+    monkeypatch.setattr(
+        run_load, "load_bundle",
+        lambda *a, **k: type("R", (), {"planned_merges": {}, "audit_counts": {}})(),
+    )
+    monkeypatch.setattr(run_load, "load_law", lambda *a, **k: pytest.fail("조문 적재가 실행됨"))
+    assert run_load.main([], driver_factory=_fail_factory) == 0
+    assert "조문 드라이런" not in capsys.readouterr().out
+
+
+def test_with_law_dry_run_reports_skipped_rules_without_driver(monkeypatch, capsys, law_data):
+    monkeypatch.setattr(run_load, "build_law", lambda: law_data)
+    monkeypatch.setattr(run_load, "build_bundle", lambda *a, **k: _Bundle())
+    monkeypatch.setattr(
+        run_load, "load_bundle",
+        lambda *a, **k: type("R", (), {"planned_merges": {}, "audit_counts": {}})(),
+    )
+    assert run_load.main(["--with-law"], driver_factory=_fail_factory) == 0
+    out = capsys.readouterr().out
+    assert "조문 드라이런" in out and "건너뛸" in out
+    assert run_load.main(["--with-law", "--require-all-rules"], driver_factory=_fail_factory) == 2
+
+
+def test_with_law_write_runs_law_after_bundle_and_counts(stub_bundle, monkeypatch, capsys, law_data):
+    monkeypatch.setattr(run_load, "build_law", lambda: law_data)
+    order = []
+    driver = FakeDriver()
+    monkeypatch.setattr(
+        run_load, "load_bundle",
+        lambda drv, b, *, dry_run, batch_size: order.append("bundle")
+        or type("R", (), {"planned_merges": {}, "committed_batches": 1})(),
+    )
+    monkeypatch.setattr(
+        run_load, "load_law",
+        lambda drv, a, v, b, *, require_all: order.append(("law", require_all)) or {"BASED_ON": 7, "BASED_ON_skipped": 3},
+    )
+    monkeypatch.setattr(run_load, "_count_graph", lambda drv: {"Product": 1})
+    monkeypatch.setattr(run_load, "_count_law", lambda drv: {"Article": 10})
+    monkeypatch.setenv("NEO4J_URI", "bolt://localhost:7687")
+
+    code = run_load.main(
+        ["--write", "--confirm-host", "localhost", "--with-law", "--require-all-rules"],
+        driver_factory=lambda uri: driver,
+    )
+    assert code == 0
+    assert order == ["bundle", ("law", True)]
+    out = capsys.readouterr().out
+    assert "'Article': 10" in out and "BASED_ON_skipped" in out
+    assert driver.closed
+
+
+def test_with_law_failure_returns_nonzero_and_closes_driver(stub_bundle, monkeypatch, capsys, law_data):
+    monkeypatch.setattr(run_load, "build_law", lambda: law_data)
+    driver = FakeDriver()
+    monkeypatch.setattr(
+        run_load, "load_bundle",
+        lambda *a, **k: type("R", (), {"planned_merges": {}, "committed_batches": 1})(),
+    )
+
+    def boom(*a, **k):
+        raise RuntimeError("Rule이 없어 BASED_ON 3건")
+
+    monkeypatch.setattr(run_load, "load_law", boom)
+    monkeypatch.setattr(run_load, "_count_graph", lambda drv: {})
+    monkeypatch.setattr(run_load, "_count_law", lambda drv: {})
+    monkeypatch.setenv("NEO4J_URI", "bolt://localhost:7687")
+    code = run_load.main(
+        ["--write", "--confirm-host", "localhost", "--with-law"], driver_factory=lambda uri: driver
+    )
+    assert code == 1 and driver.closed
+    assert "되돌리지 않았습니다" in capsys.readouterr().err
