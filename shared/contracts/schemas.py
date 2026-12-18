@@ -34,6 +34,16 @@ Source = Literal["block_ingredient", "block_product", "law_article", "dur", "raw
 ClaimKind = Literal["status", "rule", "article", "date", "condition", "other"]
 
 
+class Interpretation(BaseModel):
+    """질문 해석 결과입니다. LLM이 질문에서 옮긴 이름만 담고, 성분 ID 확정은 검색이, 판정은 검증이 합니다."""
+
+    included: list[str] = Field(default_factory=list)  # 확정을 시도할 성분명
+    unclear: list[str] = Field(default_factory=list)  # 확정하면 안 되는 언급(유도체·유사 물질, 질문에 없는 글자)
+    excluded: list[str] = Field(default_factory=list)  # 없다·뺐다고 한 성분
+    products: list[str] = Field(default_factory=list)
+    failed: bool = False  # LLM 호출·형식 실패. 확정 답변을 내면 안 됩니다.
+
+
 class Evidence(BaseModel):
     """검색하거나 인용할 수 있는 원문 청크 또는 그래프 노드입니다."""
 
