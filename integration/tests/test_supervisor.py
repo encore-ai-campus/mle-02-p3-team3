@@ -290,3 +290,11 @@ def test_real_verify_retries_search_twice_then_holds_on_r2(fixture_state):
     assert result["verdict"].status == "HOLD"
     assert result["verdict"].hold_reasons == [ReasonCode.R2]
 
+
+
+def test_every_end_goes_through_the_output_rail():
+    """시점·기간 확인에서 끝나는 길도 출력 레일을 지나 끝납니다."""
+    edges = {(e.source, e.target) for e in build_graph(Recorder().nodes()).get_graph().edges}
+
+    assert {("check_as_of", "output_rail"), ("check_period", "output_rail"), ("input_rail", "output_rail")} <= edges
+    assert not {src for src, dst in edges if dst == "__end__"} - {"output_rail"}
