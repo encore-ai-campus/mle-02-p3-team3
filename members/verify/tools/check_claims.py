@@ -42,7 +42,9 @@ class ClaimReport:
         return bool(self.checks) and not self.unsupported_claims and not self.outside_path_ids
 
 
-def _check_status(claim: Claim, cited_ids: set[str], retrieval: RetrievalResult, as_of: date) -> list[str]:
+def _check_status(
+    claim: Claim, cited_ids: set[str], retrieval: RetrievalResult, as_of: date, since: date | None
+) -> list[str]:
     statuses = ingredient_statuses(retrieval, as_of)
     ingredients = sorted(cited_ids & statuses.keys())
     if not ingredients:
@@ -51,16 +53,18 @@ def _check_status(claim: Claim, cited_ids: set[str], retrieval: RetrievalResult,
         return ["상태 주장 하나에는 성분 하나만 인용할 수 있음"]
 
     ingredient, actual = ingredients[0], statuses[ingredients[0]]
-    expected = status_sentence(as_of, ingredient, actual)
+    expected = status_sentence(as_of, ingredient, actual, since)
     if same_sentence(claim.text, expected):
         return []
     for claimed in STATUS_PHRASES:
-        if same_sentence(claim.text, status_sentence(as_of, ingredient, claimed)):
+        if same_sentence(claim.text, status_sentence(as_of, ingredient, claimed, since)):
             return [f"상태 불일치: 주장 {claimed}, 기준일 판정 {actual}"]
     return [f"문장이 틀과 다름: 기대 '{expected}'"]
 
 
-def _check_rule(claim: Claim, cited_ids: set[str], retrieval: RetrievalResult, as_of: date) -> list[str]:
+def _check_rule(
+    claim: Claim, cited_ids: set[str], retrieval: RetrievalResult, as_of: date, since: date | None
+) -> list[str]:
     pairs = {(p.edge.ingredient_id, p.edge.rule_id) for p in blocking_paths(retrieval) if is_active(p.edge, as_of)}
     cited_pairs = sorted((i, r) for i, r in pairs if i in cited_ids and r in cited_ids)
     if not cited_pairs:
@@ -75,14 +79,16 @@ def _check_rule(claim: Claim, cited_ids: set[str], retrieval: RetrievalResult, a
 TEMPLATE_CHECKS = {"status": _check_status, "rule": _check_rule}
 
 
-def _check_kind(claim: Claim, cited: list[Evidence], retrieval: RetrievalResult, as_of: date) -> list[str]:
+def _check_kind(
+    claim: Claim, cited: list[Evidence], retrieval: RetrievalResult, as_of: date, since: date | None
+) -> list[str]:
     """인용 근거로 정답 문장을 만들어 claim 문장과 대조하고, 어긋난 이유를 돌려줍니다."""
     check = TEMPLATE_CHECKS.get(claim.kind)
     if check is None:
         return [f"문장 틀이 없는 유형: {claim.kind}. 지금은 {', '.join(TEMPLATE_CHECKS)}만 쓸 수 있음"]
 
     cited_ids = {e.evidence_id for e in cited}
-    problems = check(claim, cited_ids, retrieval, as_of)
+    problems = check(claim, cited_ids, retrieval, as_of, since)
 
     paths = [p for p in retrieval.paths if p.edge is not None]
     scope = [p for p in paths if p.edge.ingredient_id in cited_ids] or paths
@@ -113,7 +119,9 @@ def _answer_mismatch(answer: str, sentences: list[str]) -> str | None:
     return "답변 문장의 순서가 claims 순서와 다름"
 
 
-def _unstated_designations(claims: list[Claim], retrieval: RetrievalResult, as_of: date) -> str | None:
+def _unstated_designations(
+    claims: list[Claim], retrieval: RetrievalResult, as_of: date, since: date | None
+) -> str | None:
     """기준일에 지정 중인데 status 주장이 하나도 없는 성분을 찾습니다.
 
     문장을 썼는데 내용이 틀린 경우는 그 claim에서 이미 표시하므로 여기서는 빠진 것만 봅니다.
@@ -125,11 +133,11 @@ def _unstated_designations(claims: list[Claim], retrieval: RetrievalResult, as_o
     )
     if not missing:
         return None
-    needed = ", ".join(f"'{status_sentence(as_of, ing, 'DESIGNATED')}'" for ing in missing)
+    needed = ", ".join(f"'{status_sentence(as_of, ing, 'DESIGNATED', since)}'" for ing in missing)
     return f"지정 중인 성분의 상태 문장이 없음: 필요 {needed}"
 
 
-def check_claims(draft: Draft, retrieval: RetrievalResult, as_of: date) -> ClaimReport:
+def check_claims(draft: Draft, retrieval: RetrievalResult, as_of: date, since: date | None = None) -> ClaimReport:
     """초안의 주장마다 인용 ID가 검색 결과에 있는지, 유형에 맞는 근거를 인용했는지, 값이 맞는지 확인합니다."""
     evidence = {e.evidence_id: e for e in [*retrieval.chunks, *retrieval.nodes]}
     marks = set(MARK_PATTERN.findall(draft.answer))
@@ -153,7 +161,7 @@ def check_claims(draft: Draft, retrieval: RetrievalResult, as_of: date) -> Claim
             problems.append("근거 ID가 없음")
         else:
             cited = [evidence[i] for i in claim.evidence_ids if i in evidence]
-            problems += _check_kind(claim, cited, retrieval, as_of)
+            problems += _check_kind(claim, cited, retrieval, as_of, since)
         checks.append(ClaimCheck(
             claim_id=claim.claim_id, supported=not problems, missing_ids=missing,
             note="; ".join(problems) or None,
@@ -169,7 +177,7 @@ def check_claims(draft: Draft, retrieval: RetrievalResult, as_of: date) -> Claim
     answer_problems = []
     if sentences and all(s in answer for s in sentences) and (note := _answer_mismatch(answer, sentences)):
         answer_problems.append(note)
-    if draft.claims and (note := _unstated_designations(draft.claims, retrieval, as_of)):
+    if draft.claims and (note := _unstated_designations(draft.claims, retrieval, as_of, since)):
         answer_problems.append(note)
     if answer_problems:
         checks.append(ClaimCheck(claim_id="answer", supported=False, note="; ".join(answer_problems)))

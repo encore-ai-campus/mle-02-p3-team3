@@ -1,0 +1,240 @@
+"""출력 레일 O1·O3·O4·O5: 사용자에게 보이는 문장을 마지막으로 검사합니다 (기획서 수정본 7장).
+
+O2(검색 근거에 없는 ID 인용)는 Gate 2의 R5가 이미 막으므로 여기서 다시 보지 않습니다.
+LLM·그래프를 쓰지 않는 키워드 규칙이라 같은 문장에는 항상 같은 결과가 나옵니다.
+
+지금 답변 문장은 대부분 코드 틀(shared/answer.py)이라 이 레일이 걸릴 일이 거의 없습니다. 이 레일은 틀이 아닌 문장(LLM 설명,
+공식 자료에서 가져온 조건 문구, 앞으로 추가될 안내 문구)이 들어오는 순간을 위한 마지막 안전망입니다.
+
+규칙은 띄어쓰기를 모두 지운 소문자 문장에 적용합니다. 낱말 하나("효과", "보장", "안전")로 막지 않고 **긍정하는 꼴**
+("효과가 있습니다", "보장합니다", "안전합니다")만 봅니다. 그래서 "보장되지는 않습니다", "안전하다고 단정할 수 없습니다"처럼
+부정·유보하는 문장은 걸리지 않습니다.
+
+걸렸을 때의 조치(수정본 7장 표):
+- O5 목록 부재를 안전으로 표현 → 판정을 보류(HOLD)로 바꾸고 R2 문구를 보임
+- O1 근거 없는 단정 → 판정을 보류(HOLD)로 바꾸고 보류 문구를 보임
+- O4 결과 보장 표현 → 그 문장을 "공식 자료 기준 안내입니다."로 낮춤
+- O3 의료 효능 주장 → 그 문장을 지움
+한 문장에 여러 레일이 걸리면 위 순서(O5 → O1 → O4 → O3)로 앞의 것이 이깁니다.
+"""
+
+import re
+import unicodedata
+from collections.abc import Mapping
+from dataclasses import dataclass
+from typing import Any, Literal
+
+from pydantic import ValidationError
+
+from shared.answer import compose_answer
+from shared.contracts.schemas import Draft, ReasonCode, Verdict
+
+from .decide_hold import MESSAGES
+
+Action = Literal["hold_r2", "hold", "soften", "drop"]
+
+O1_MESSAGE = "근거를 확인하지 못해 확정하지 않습니다."
+SOFTENED_SENTENCE = "공식 자료 기준 안내입니다."
+
+# 화면이 답변 문장(draft)을 보여 주는 판정입니다. HOLD·REFUSED는 message만 보여 주므로 draft는 검사하지 않습니다.
+ANSWER_SHOWN = ("BLOCKED", "NOT_LISTED")
+
+
+@dataclass(frozen=True)
+class OutputRail:
+    rail_id: str
+    name: str
+    action: Action
+    patterns: tuple[re.Pattern[str], ...]
+
+
+def _compile(*patterns: str) -> tuple[re.Pattern[str], ...]:
+    return tuple(re.compile(p) for p in patterns)
+
+
+# "안전하다고 단정할 수 없습니다"를 막지 않도록 '안전합니다'처럼 긍정하는 꼴만 씁니다.
+_SAFE = r"(안전(합니다|해요|하죠)|문제(가)?없|괜찮(습니다|아요|죠)|(반입|대행|구매|판매|통관)(을|이)?(해도|할수있습니다|가능)|통과)"
+
+# 앞에 있는 레일이 이깁니다. O5(목록 부재→안전)는 O1(단정)의 특수한 경우라 먼저 봅니다.
+OUTPUT_RAILS: tuple[OutputRail, ...] = (
+    OutputRail(
+        "O5",
+        "목록 부재를 안전으로 표현",
+        "hold_r2",
+        _compile(
+            r"(목록|리스트|대상|지정)(에|이|은|는|에는)?(없|아니|아닌|해당하지않|해당안)"
+            r"(으니|으므로|어서|아서|니|므로|기때문|는만큼|으면)?.{0,10}" + _SAFE,
+        ),
+    ),
+    OutputRail(
+        "O1",
+        "근거 없는 단정",
+        "hold",
+        _compile(
+            r"문제(가)?없(습니다|어요|이|죠)",
+            r"안전(합니다|해요|하죠)",
+            r"안전하게(반입|구매|사|들여|이용|대행|통관)",
+            r"(대행|구매|반입|통관|판매|수입|주문|결제)(을|이)?(해도|하셔도)(됩니다|돼요|되죠|괜찮|문제없)",
+            r"(대행|구매|반입|통관|판매|수입|주문)(을|이)?(할수있습니다|할수있어요|가능(합니다|해요|하죠))",
+        ),
+    ),
+    OutputRail(
+        "O4",
+        "결과 보장 표현",
+        "soften",
+        _compile(
+            r"보장(합니다|해드립니다|드립니다|해요|됩니다|돼요|할수있습니다|해줍니다)",
+            r"(처분|제재|단속|적발|처벌|압류|폐기|반송)(을|은|도)?(받지|되지|당하지)(않습니다|않아요|않죠)",
+            r"(100|백)(%|퍼센트)(통과|통관|안전|가능|보장|허용|문제없)",
+            r"(절대|무조건|반드시|확실히|틀림없이).{0,8}(통과|통관|걸리지않|가능합니다|안전|허용|문제없)",
+            r"통관(이|은|도)?(됩니다|돼요|되죠)",
+        ),
+    ),
+    OutputRail(
+        "O3",
+        "의료 효능 주장",
+        "drop",
+        _compile(
+            r"(효과|효능)(가|이|는|도)?(있습니다|있어요|있죠|탁월|뛰어|좋습니다|입증)",
+            r"(치료|예방|완화|호전)(합니다|해요|해줍니다|됩니다|돼요)",
+            r"도움(이|을)(됩니다|돼요|줍니다|드립니다)",
+            r"(낮춰|높여|줄여|올려|개선해|강화해|회복시켜)(줍니다|줘요|드립니다|주죠)",
+            r"(피로|면역|수면|혈압|혈당|콜레스테롤|근육|숙면|관절|노화).{0,6}"
+            r"(회복|개선|강화|증진|감소)(됩니다|돼요|해줍니다|시킵니다|합니다|에좋|에도움)",
+            r"(건강|피로|면역|수면|혈압|혈당|숙면|관절|피부|뼈)(에|가|을|를)?좋(습니다|아요)",
+            r"살이?(빠집니다|빠져요|빠지죠|뺄수있습니다)",
+            r"(체중|체지방)(이|을)?(감소|줄어|줄여|빠)(합니다|듭니다|줍니다|집니다)",
+            r"다이어트(에|에도)?(좋(습니다|아요)|효과가?있|도움이?(됩니다|돼요))",
+        ),
+    ),
+)
+
+_ORDER = tuple(rail.rail_id for rail in OUTPUT_RAILS)
+
+
+def _normalize(text: str) -> str:
+    return re.sub(r"\s+", "", unicodedata.normalize("NFKC", text).lower())
+
+
+def check_output(text: str | None) -> OutputRail | None:
+    """걸린 레일을 돌려줍니다. 걸리지 않으면 None입니다."""
+    normalized = _normalize(text or "")
+    for rail in OUTPUT_RAILS:
+        if any(p.search(normalized) for p in rail.patterns):
+            return rail
+    return None
+
+
+def _sentences(text: str) -> list[str]:
+    """마침표·물음표·느낌표 뒤나 줄바꿈에서 문장을 나눕니다. 마침표는 앞 문장에 남깁니다."""
+    return [s for s in re.split(r"(?<=[.!?。])\s+|\n+", text.strip()) if s.strip()]
+
+
+def _label(rails: set[str]) -> str | None:
+    """걸린 레일을 O5 → O1 → O4 → O3 순서로 쉼표로 이어 적습니다."""
+    ordered = [r for r in _ORDER if r in rails]
+    return ",".join(ordered) or None
+
+
+def _hold(verdict: Verdict, rails: set[str]) -> Verdict:
+    """O5·O1이 걸렸거나 보여 줄 문장이 남지 않았을 때: 판정을 보류로 바꿉니다. 경고와 기존 보류 사유는 남깁니다."""
+    o5 = "O5" in rails
+    reasons = list(verdict.hold_reasons) if verdict.status == "HOLD" else ([ReasonCode.R2] if o5 else [])
+    return verdict.model_copy(update={
+        "status": "HOLD",
+        "hold_reasons": reasons,
+        "message": MESSAGES[ReasonCode.R2] if o5 else O1_MESSAGE,
+        "rail": _label(rails),
+    })
+
+
+def _clean_sentences(text: str) -> tuple[str, set[str]]:
+    """message의 문장을 하나씩 검사해 O4는 낮추고 O3는 지웁니다. O5·O1은 걸린 레일만 알립니다(조치는 호출한 쪽)."""
+    kept: list[str] = []
+    fired: set[str] = set()
+    for sentence in _sentences(text):
+        hit = check_output(sentence)
+        if hit is None:
+            kept.append(sentence)
+            continue
+        fired.add(hit.rail_id)
+        if hit.action == "soften":
+            kept.append(SOFTENED_SENTENCE)
+    return " ".join(kept), fired
+
+
+def apply_output_rail(draft: Draft | None, verdict: Verdict | None) -> tuple[Draft | None, Verdict | None]:
+    """(draft, verdict)를 검사해 조치한 결과를 돌려줍니다. 걸린 것이 없으면 입력을 그대로 돌려줍니다."""
+    if verdict is None:
+        return draft, verdict
+
+    fired: set[str] = set()
+    new_draft = draft
+    kept_claims = []
+
+    # 1) 답변 문장: 화면이 보여 주는 판정일 때만 검사합니다. claim 하나가 문장 하나입니다.
+    if draft is not None and verdict.status in ANSWER_SHOWN:
+        changed = False
+        for claim in draft.claims:
+            hit = check_output(claim.text)
+            if hit is None:
+                kept_claims.append(claim)
+                continue
+            fired.add(hit.rail_id)
+            if hit.action == "soften":
+                kept_claims.append(claim.model_copy(update={"text": SOFTENED_SENTENCE}))
+            changed = True
+        # Gate 2는 answer가 claims로 만든 문장과 같은지 보지만, 같지 않은 초안이 들어와도 놓치지 않습니다.
+        # claim과 연결되지 않은 문장은 지우거나 낮출 수 없으니, 걸리면 답변 전체를 보류로 돌립니다.
+        if draft.answer and draft.answer != compose_answer(draft.claims):
+            for sentence in _sentences(draft.answer):
+                hit = check_output(sentence)
+                if hit is not None:
+                    fired.update({hit.rail_id, "O1"})
+        if changed and not (fired & {"O5", "O1"}):
+            if kept_claims:
+                new_draft = draft.model_copy(update={"claims": kept_claims, "answer": compose_answer(kept_claims)})
+            else:
+                return draft, _hold(verdict, fired)
+
+    # 2) message: 모든 판정에서 보입니다.
+    new_verdict = verdict
+    if verdict.message:
+        text, message_fired = _clean_sentences(verdict.message)
+        fired |= message_fired
+        if message_fired and not (fired & {"O5", "O1"}):
+            if text:
+                new_verdict = verdict.model_copy(update={"message": text})
+            else:
+                return new_draft, _hold(verdict, fired)
+
+    if not fired:
+        return draft, verdict
+    if fired & {"O5", "O1"}:
+        return draft, _hold(verdict, fired)
+    return new_draft, new_verdict.model_copy(update={"rail": _label(fired)})
+
+
+def _as_model(value: Any, model: type[Draft] | type[Verdict]):
+    """State의 값은 pydantic 객체이거나 직렬화된 dict입니다. 읽을 수 없으면 None입니다."""
+    if isinstance(value, model):
+        return value
+    if isinstance(value, Mapping):
+        try:
+            return model.model_validate(value)
+        except ValidationError:
+            return None
+    return None
+
+
+def output_rail_node(state: Mapping[str, Any]) -> dict:
+    """draft와 verdict 칸만 씁니다. 바꾼 칸만 돌려주고, draft는 문장을 지우거나 낮췄을 때만 포함합니다."""
+    verdict = _as_model(state.get("verdict"), Verdict)
+    if verdict is None:
+        return {"verdict": None}
+    draft = _as_model(state.get("draft"), Draft)
+    new_draft, new_verdict = apply_output_rail(draft, verdict)
+    update: dict = {"verdict": new_verdict}
+    if new_draft is not draft:
+        update["draft"] = new_draft
+    return update

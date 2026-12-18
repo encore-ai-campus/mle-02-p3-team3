@@ -16,7 +16,8 @@ from integration.supervisor import (
 )
 from members.verify.agent import DEFAULT_FIXTURE, gate1_node, gate2_node, load_state
 from members.verify.tools import decide_hold
-from shared.contracts.schemas import ReasonCode, Verdict
+from shared.answer import compose_answer
+from shared.contracts.schemas import Claim, Draft, ReasonCode, Verdict
 
 R5 = ReasonCode.R5
 
@@ -179,6 +180,62 @@ def test_rewrite_stops_at_limit_with_hold():
     assert result["verdict"].hold_reasons == [R5]
 
 
+def test_input_rail_refusal_calls_no_worker():
+    """입력 레일이 거절하면 검색·검증·추론을 부르지 않고 REFUSED로 끝납니다."""
+    rec = Recorder()
+    result = build_graph(rec.nodes()).invoke(initial_state("이 제품 먹으면 살이 빠지나요?"))
+    assert rec.calls == []
+    assert result["verdict"].status == "REFUSED"
+    assert result["verdict"].rail == "I1"
+
+
+# --- 출력 레일: 모든 끝은 출력 레일을 거칩니다 ------------------------------------------------------------------------
+
+
+def _draft_with(*texts):
+    claims = [Claim(claim_id=f"c{i}", text=t, kind="other", evidence_ids=[]) for i, t in enumerate(texts, 1)]
+    return Draft(answer=compose_answer(claims), claims=claims, evidence_path=[], as_of_used=None)
+
+
+def test_output_rail_softens_a_guarantee_before_the_graph_ends():
+    draft = _draft_with("통관을 보장합니다.")
+    rec = Recorder(gate1=[None], gate2=[_verdict("BLOCKED")])
+    nodes = rec.nodes() | {"reasoning": lambda s: {"draft": draft}}
+    result = build_graph(nodes).invoke(initial_state("질문"))
+    assert result["verdict"].status == "BLOCKED"
+    assert result["verdict"].rail == "O4"
+    assert "보장합니다" not in result["draft"].answer
+
+
+def test_output_rail_turns_an_unsupported_assertion_into_hold():
+    draft = _draft_with("문제없이 대행할 수 있습니다.")
+    rec = Recorder(gate1=[None], gate2=[_verdict("BLOCKED")])
+    nodes = rec.nodes() | {"reasoning": lambda s: {"draft": draft}}
+    result = build_graph(nodes).invoke(initial_state("질문"))
+    assert result["verdict"].status == "HOLD"
+    assert result["verdict"].rail == "O1"
+
+
+def test_output_rail_also_checks_hold_messages():
+    """gate1에서 끝나는 보류도 출력 레일을 거칩니다."""
+    hold = Verdict(status="HOLD", hold_reasons=[ReasonCode.R2], message="목록에 없으니 안전합니다.")
+    result = _run(Recorder(gate1=[hold]))
+    assert result["verdict"].status == "HOLD"
+    assert result["verdict"].rail == "O5"
+
+
+def test_output_rail_leaves_clean_results_alone():
+    result = _run(Recorder(gate1=[None], gate2=[_verdict("BLOCKED")]))
+    assert result["verdict"].rail is None
+
+
+def test_force_hold_goes_through_the_output_rail():
+    rec = Recorder(gate1=[_verdict("RETRY", ReasonCode.R2)] * 3)
+    result = _run(rec)
+    assert result["verdict"].status == "HOLD"
+    assert result["verdict"].rail is None
+
+
 def test_missing_node_is_rejected():
     with pytest.raises(ValueError, match="gate2"):
         build_graph({"search": lambda s: {}, "gate1": lambda s: {}, "reasoning": lambda s: {}})
@@ -233,3 +290,11 @@ def test_real_verify_retries_search_twice_then_holds_on_r2(fixture_state):
     assert result["verdict"].status == "HOLD"
     assert result["verdict"].hold_reasons == [ReasonCode.R2]
 
+
+
+def test_every_end_goes_through_the_output_rail():
+    """시점·기간 확인에서 끝나는 길도 출력 레일을 지나 끝납니다."""
+    edges = {(e.source, e.target) for e in build_graph(Recorder().nodes()).get_graph().edges}
+
+    assert {("check_as_of", "output_rail"), ("check_period", "output_rail"), ("input_rail", "output_rail")} <= edges
+    assert not {src for src, dst in edges if dst == "__end__"} - {"output_rail"}

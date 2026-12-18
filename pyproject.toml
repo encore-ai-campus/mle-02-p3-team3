@@ -10,6 +10,7 @@ requires-python = ">=3.12"
 dependencies = [
     "langgraph>=1,<2",
     "neo4j>=5,<7",
+    "openai>=3,<4",
     "pandas>=3.1.2",
     "pydantic>=2,<3",
     "python-calamine>=0.4.0",
