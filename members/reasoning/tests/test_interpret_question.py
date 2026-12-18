@@ -104,3 +104,39 @@ def test_name_candidates_strip_particles_only(name, expected):
 )
 def test_failure_never_yields_a_basis_date(parse):
     assert interpret_question("에보디아민 되나요?", parse, today=TODAY) == Interpretation(failed=True)
+
+
+def test_unmatched_mentions_keep_unclear_and_excluded_names():
+    result = run(
+        "에보디아민은 빼고 석류피 들어간 것, 라즈베리 유도체는?",
+        ingredients=[("에보디아민", "제외"), ("석류피", "포함"), ("라즈베리", "불분명")],
+    )
+
+    assert result.unmatched_mentions == ("라즈베리", "에보디아민")
+
+
+@pytest.mark.parametrize(
+    ("question", "kind", "text", "as_of", "expected"),
+    [
+        ("에보디아민 되나요?", "none", "", None, False),
+        ("지금 되나요?", "now", "지금", None, False),
+        ("2024년 4월 14일 기준은?", "date", "2024년 4월 14일", None, True),
+        ("2024년 4월은요?", "period", "2024년 4월", None, True),
+        ("2026년 1월에 본 건데요", "unclear", "2026년 1월", None, True),
+        ("에보디아민 되나요?", "none", "", date(2024, 4, 14), True),  # 화면에서 과거 날짜를 입력
+        ("에보디아민 되나요?", "none", "", TODAY, False),
+    ],
+)
+def test_compare_today_when_the_basis_is_not_today_or_the_question_has_a_date(question, kind, text, as_of, expected):
+    result = interpret_question(question, fake(kind=kind, text=text), as_of=as_of, today=TODAY)
+
+    assert result.compare_today is expected
+
+
+def test_compare_today_is_set_when_the_call_fails_with_a_past_screen_date():
+    def parse(system, question):
+        raise RuntimeError("no key")
+
+    result = interpret_question("에보디아민 되나요?", parse, as_of=date(2024, 4, 14), today=TODAY)
+
+    assert result.failed and result.compare_today

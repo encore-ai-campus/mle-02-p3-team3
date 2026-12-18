@@ -71,6 +71,13 @@ class Interpretation:
     as_of: date | None = None
     as_of_start: date | None = None  # 월·연도로 물었을 때의 첫날
     failed: bool = False  # LLM 호출·형식 실패. 확정 답변을 내면 안 됩니다.
+    # 기준일이 오늘이 아니거나 질문에 날짜가 있으면 True. 그 날짜(기간)의 결과가 오늘과 다를 때 오늘 결과를 함께 알립니다.
+    compare_today: bool = False
+
+    @property
+    def unmatched_mentions(self) -> tuple[str, ...]:
+        """버리지 않고 검색에 넘길 이름입니다. 대조표에 없으면 R1로 보류합니다(제외·불분명으로 뽑힌 이름 포함)."""
+        return self.unclear + self.excluded
 
 
 _PARTICLES = re.compile(r"(만으로도|이란|인|은|는|이|가|을|를|만|도)$")
@@ -105,7 +112,7 @@ def interpret_question(question: str, parse: Parse, as_of: date | None = None, t
     try:
         parsed = ParsedQuestion.model_validate(parse(SYSTEM_PROMPT, question))
     except Exception:  # noqa: BLE001 — 호출 실패, 키 없음, 형식 오류를 모두 같은 '실패'로 다룹니다.
-        return Interpretation(as_of=as_of, failed=True)
+        return Interpretation(as_of=as_of, failed=True, compare_today=as_of is not None and as_of != (today or date.today()))
 
     included, unclear, excluded = [], [], []
     for mention in parsed.ingredients:
@@ -119,5 +126,7 @@ def interpret_question(question: str, parse: Parse, as_of: date | None = None, t
 
     products = tuple(name for p in parsed.products if (name := _GENERIC_NOUNS.sub("", p.strip()).strip())
                      and name not in ("제품", "캡슐", "젤리", "식품"))
-    since, until = (None, as_of) if as_of else _resolve_time(parsed.time, question, today or date.today())
-    return Interpretation(tuple(included), tuple(unclear), tuple(excluded), products, until, since)
+    now = today or date.today()
+    since, until = (None, as_of) if as_of else _resolve_time(parsed.time, question, now)
+    compare = (until is not None and until != now) or parsed.time.type in ("date", "period", "unclear")
+    return Interpretation(tuple(included), tuple(unclear), tuple(excluded), products, until, since, compare_today=compare)
