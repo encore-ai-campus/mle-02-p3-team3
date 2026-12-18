@@ -15,6 +15,8 @@
 
 State는 각자 자기 칸만 씁니다. 이 파일이 쓰는 칸은 `retries`, `rewrites`(카운터 노드)뿐입니다.
 예외로 `force_hold`는 상한을 넘은 RETRY가 새어 나왔을 때만 verdict를 HOLD로 바꿉니다(무한 루프 방지용 안전망).
+`output_rail`(검증 담당, members/verify)은 마지막에 `verdict`를 쓰고, 문장을 낮추거나 지웠을 때는 `draft`도 씁니다.
+이렇게 고친 draft는 Gate 2를 다시 거치지 않습니다(설명 문장을 LLM이 쓰게 되면 다시 논의).
 
 route는 부작용 없는 순수 함수입니다. LangGraph의 조건부 엣지는 State를 바꿀 수 없어서, 횟수 증가는
 카운터 노드가 맡습니다.
