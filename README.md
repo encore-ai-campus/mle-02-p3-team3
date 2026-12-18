@@ -143,6 +143,8 @@ flowchart LR
     NEO4J_PASSWORD=your_password_here
     # Langfuse, 공공데이터 키 등 나머지 항목은 .env.example 참고
 
+> `OPENAI_API_KEY`가 있으면 질문 원문이 OpenAI로 전달되어 성분·제품·시점을 뽑는 데 쓰입니다. 키가 없거나 호출이 실패하면 질문에 답하지 않고 보류합니다. 실제 사용자 입력을 받기 전에 OpenAI의 데이터 보존 정책과 사내 규정을 확인하세요.
+>
 > Langfuse 키(`LANGFUSE_*`)가 없으면 추적 없이 그대로 실행됩니다. 키가 있으면 질문 원문과 답변이 Langfuse(일본 서버)에 저장되니, 실제 사용자 입력을 받기 전에 접근 권한과 보존 기간을 확인하세요.
 
 ### 적재 → 검증 → 실행
