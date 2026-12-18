@@ -7,8 +7,9 @@ import time
 import httpx
 import pytest
 
+from integration import tracing
 from integration.supervisor import build_graph, initial_state
-from integration.tracing import LangfuseSink, run_traced
+from integration.tracing import LangfuseSink, default_sink, run_traced
 from members.reasoning.agent import reasoning_node
 from members.verify.agent import DEFAULT_FIXTURE, gate1_node, gate2_node, load_state
 from shared.contracts.schemas import ReasonCode, Verdict
@@ -62,9 +63,15 @@ def test_result_is_identical_to_invoke(base, make):
     assert run_traced(make(base), _start(base), sink=Capture()) == make(base).invoke(_start(base))
 
 
-def test_without_sink_and_without_keys_it_just_runs(base, monkeypatch):
+def _no_langfuse_env(monkeypatch, tmp_path):
+    """환경 변수와 저장소 .env 둘 다 비워, 개발자 PC의 진짜 키가 시험에 섞이지 않게 합니다."""
     for key in ("LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY", "LANGFUSE_BASE_URL"):
         monkeypatch.delenv(key, raising=False)
+    monkeypatch.setattr(tracing, "_DOTENV", tmp_path / "no-such.env")
+
+
+def test_without_sink_and_without_keys_it_just_runs(base, monkeypatch, tmp_path):
+    _no_langfuse_env(monkeypatch, tmp_path)
     assert run_traced(_found(base), _start(base)) == _found(base).invoke(_start(base))
 
 
@@ -300,3 +307,61 @@ def test_from_env_is_off_unless_all_three_are_set(missing):
 
 def test_repr_hides_the_secret():
     assert "sk-very-secret" not in repr(LangfuseSink("https://x.test", "pk-test", "sk-very-secret"))
+
+
+# --- .env에서 키 읽기 --------------------------------------------------------------------------------------------
+
+_KEYS = 'LANGFUSE_BASE_URL=https://x.test\nLANGFUSE_PUBLIC_KEY="pk-file"\nLANGFUSE_SECRET_KEY=sk-file\n'
+
+
+def test_default_sink_reads_keys_from_dotenv(monkeypatch, tmp_path):
+    _no_langfuse_env(monkeypatch, tmp_path)
+    dotenv = tmp_path / ".env"
+    dotenv.write_text("OPENAI_API_KEY=ignored\n" + _KEYS, encoding="utf-8")
+
+    sink = default_sink(dotenv)
+
+    assert sink is not None
+    assert sink.base_url == "https://x.test"
+    assert sink._auth == ("pk-file", "sk-file")
+
+
+def test_default_sink_reads_dotenv_that_starts_with_a_bom(monkeypatch, tmp_path):
+    _no_langfuse_env(monkeypatch, tmp_path)
+    dotenv = tmp_path / ".env"
+    dotenv.write_text(_KEYS, encoding="utf-8-sig")  # 메모장으로 저장하면 맨 앞에 BOM이 붙습니다
+
+    assert default_sink(dotenv) is not None
+
+
+def test_environment_variable_wins_over_dotenv(monkeypatch, tmp_path):
+    _no_langfuse_env(monkeypatch, tmp_path)
+    monkeypatch.setenv("LANGFUSE_PUBLIC_KEY", "pk-env")
+    dotenv = tmp_path / ".env"
+    dotenv.write_text(_KEYS, encoding="utf-8")
+
+    assert default_sink(dotenv)._auth == ("pk-env", "sk-file")
+
+
+@pytest.mark.parametrize("content", [None, "OTHER=1\n", "LANGFUSE_PUBLIC_KEY=pk\nLANGFUSE_SECRET_KEY=sk\n"])
+def test_default_sink_is_off_without_all_three_keys(monkeypatch, tmp_path, content):
+    _no_langfuse_env(monkeypatch, tmp_path)
+    dotenv = tmp_path / ".env"
+    if content is not None:
+        dotenv.write_text(content, encoding="utf-8")
+
+    assert default_sink(dotenv) is None
+
+
+def test_run_traced_without_sink_uses_the_keys_in_dotenv(base, monkeypatch, tmp_path):
+    _no_langfuse_env(monkeypatch, tmp_path)
+    dotenv = tmp_path / ".env"
+    dotenv.write_text(_KEYS, encoding="utf-8")
+    monkeypatch.setattr(tracing, "_DOTENV", dotenv)
+    sent = []
+    monkeypatch.setattr(LangfuseSink, "send", lambda self, record: sent.append(record))
+
+    final = run_traced(_found(base), _start(base))
+
+    assert final == _found(base).invoke(_start(base))
+    assert len(sent) == 1

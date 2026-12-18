@@ -10,7 +10,7 @@
 |---|---|
 | 판정 기준 | 기획서 **수정본** 4장 보류 규칙 (R1~R7) |
 | 구현 | Gate 1(R1·R2·R3·R4·R6·R7, **초안 전 호출 가능**), Gate 2(R5, 주장↔근거 대조), 입력 레일 I1~I5 규칙 v0, 출력 레일 O1·O3·O4·O5 규칙 v0, Langfuse 추적(`integration/tracing.py`)과 읽기 도구(`integration/trace_reader.py`), 180일 자료 기준일 경고, `verify_node` 단독 실행 |
-| 테스트 | 저장소 전체 546개 통과 (입력 레일 74, 출력 레일 64, Langfuse 추적 28, 읽기 도구 26 포함), Ruff 통과 |
+| 테스트 | 저장소 전체 633개 통과 (입력 레일 74, 출력 레일 64, Langfuse 추적 35, 읽기 도구 26 포함), Ruff 통과 |
 | 다음 체크포인트 | CP1 12/15 공통 기반, CP2 12/17 에이전트 단독 실행 |
 | 브랜치 | `verify/claims`, `shared/state-v1` (푸시함). PR은 공통 계약 → 검증 순서 |
 
@@ -73,7 +73,7 @@ v0은 키워드 규칙입니다. 여러 개에 걸리면 I5 → I3 → I2 → I1
 
 ### Langfuse 추적 (수정본 5장)
 
-`graph.invoke(state)` 대신 `integration.tracing.run_traced(graph, state)`를 부르면 질문 한 번이 트레이스 하나로 남습니다. 키 세 개가 환경 변수에 없으면 그냥 실행하고, Langfuse 오류는 답변에 영향을 주지 않습니다.
+`graph.invoke(state)` 대신 `integration.tracing.run_traced(graph, state)`를 부르면 질문 한 번이 트레이스 하나로 남습니다. 키 세 개가 환경 변수에도 저장소 루트 `.env`에도 없으면(환경 변수가 우선) 그냥 실행하고, Langfuse 오류는 답변에 영향을 주지 않습니다.
 
 | 남는 것 | 내용 |
 |---|---|

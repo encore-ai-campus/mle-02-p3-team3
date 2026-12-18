@@ -1,8 +1,8 @@
 """[오너 3] Langfuse 추적: 그래프 실행 한 번을 트레이스 하나로 남깁니다 (기획서 수정본 5장).
 
 쓰는 법은 `graph.invoke(state)`를 `run_traced(graph, state)`로 바꾸는 것뿐입니다. Supervisor와 노드는 그대로입니다.
-`LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_BASE_URL`이 환경 변수에 다 있을 때만 보내고,
-없으면 그냥 실행합니다. Langfuse 쪽 오류는 경고 로그만 남기고 답변에는 영향을 주지 않습니다.
+`LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_BASE_URL`이 다 있을 때만 보내고, 없으면 그냥 실행합니다.
+값은 환경 변수에서 먼저 찾고, 없으면 저장소 루트의 `.env`에서 읽습니다(환경 변수가 우선). Langfuse 쪽 오류는 경고 로그만 남기고 답변에는 영향을 주지 않습니다.
 
 남기는 것
 - 루트 스팬: 질문·기준일 → 판정과 사용자에게 보인 문장, 노드 순서(trajectory), 재검색·재작성 횟수
@@ -26,6 +26,8 @@ from pathlib import Path
 from typing import Any, Protocol
 
 logger = logging.getLogger(__name__)
+
+_DOTENV = Path(__file__).resolve().parents[1] / ".env"  # 시험에서 다른 경로로 바꿔 진짜 키가 섞이지 않게 합니다
 
 
 @dataclass
@@ -156,7 +158,7 @@ def run_traced(graph: Any, state: Mapping, *, sink: Sink | None = None, name: st
     sink를 주지 않으면 환경 변수로 만들고, 키가 없으면 기록 없이 실행합니다.
     노드가 예외를 내면 거기까지 기록해 보낸 뒤 같은 예외를 다시 올립니다.
     """
-    sink = sink if sink is not None else LangfuseSink.from_env()
+    sink = sink if sink is not None else default_sink()
     if sink is None:
         return graph.invoke(state)
 
@@ -283,12 +285,17 @@ def _env_with_dotenv(path: Path) -> dict[str, str]:
     """환경 변수에 없는 LANGFUSE_* 값만 .env에서 읽습니다."""
     env = dict(os.environ)
     if path.exists():
-        for line in path.read_text(encoding="utf-8").splitlines():
+        for line in path.read_text(encoding="utf-8-sig").splitlines():  # 메모장 저장본의 BOM도 읽습니다
             key, sep, value = line.strip().partition("=")
             key = key.strip()
             if sep and key.startswith("LANGFUSE_") and not env.get(key):
                 env[key] = value.strip().strip('"').strip("'")
     return env
+
+
+def default_sink(dotenv: Path | None = None) -> LangfuseSink | None:
+    """환경 변수와 저장소 루트 .env에서 키를 찾아 sink를 만듭니다. 세 값이 다 있어야 하고, 아니면 None입니다."""
+    return LangfuseSink.from_env(_env_with_dotenv(_DOTENV if dotenv is None else dotenv))
 
 
 def main() -> int:
