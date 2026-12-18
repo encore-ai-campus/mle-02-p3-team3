@@ -79,7 +79,7 @@ uv run python -m integration.trace_reader             # 최근 질문 기록 보
 ```
 
 - 키는 `.env`에만 두고 채팅·Git에 올리지 않습니다. 키가 없으면 추적은 꺼지고 나머지는 그대로 실행됩니다.
-- 출력 레일 LLM 점검 층은 `.env`에 `OUTPUT_RAIL_LLM=1`(과 `OPENAI_API_KEY`)을 적어야 켜집니다. 켜면 답변 문장이 OpenAI로 전송되고 답변마다 호출이 한 번 늘어납니다. 꺼져 있으면 외부 호출이 없습니다.
+- 출력 레일 LLM 점검 층은 `.env`에 `OUTPUT_RAIL_LLM=1`(과 `OPENAI_API_KEY`)을 적어야 켜집니다. 켜면 답변 문장이 OpenAI로 전송되고 NOT_LISTED·R4 답변과 거절마다 호출이 한 번 늘어납니다. 호출이 실패하면 키워드 결과만 쓰이고 Langfuse 점수 `output_rail_llm`에 failed가 남습니다. 꺼져 있으면 외부 호출이 없습니다.
 - 노트북은 키 없이도 볼 수 있습니다. 순서는 `notebooks/01_verify_walkthrough.ipynb`부터입니다.
 
 ## 고칠 때 지킬 것

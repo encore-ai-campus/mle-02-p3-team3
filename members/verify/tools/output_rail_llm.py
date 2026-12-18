@@ -4,12 +4,17 @@
 - LLM이 걸었다고 한 문장은 키워드 결과와 합쳐 더 앞선 레일(O5 → O1 → O4 → O3)을 씁니다. 키워드가 잡은 것을 LLM이 풀어 주지는 못합니다.
 - 키가 없거나 호출·응답이 잘못되면 아무것도 더하지 않습니다(키워드 결과 그대로).
 - 기본은 꺼져 있습니다. 환경 변수(또는 저장소 루트 `.env`) `OUTPUT_RAIL_LLM=1`일 때만 켜집니다. 시험과 개발 PC에서 의도치 않게 외부 호출이 나가지 않게 하려는 것입니다.
-- 사용자에게 보일 답변 문장만 보냅니다. 질문 원문은 보내지 않습니다.
+- 사용자에게 보일 답변 문장만 보냅니다. 질문 원문은 보내지 않습니다. 단, 이 전제는 지금 문장에 들어가는 값이 질문이 아니라
+  법령·그래프·날짜에서 온다는 데 기대고 있습니다(자리표시자는 condition·detail·as_of뿐, 시험이 확인합니다).
+  질문에서 온 글자가 문장에 들어가게 바꾸면 그 문장이 OpenAI로 전송되니 먼저 이 점을 다시 따져야 합니다.
+- 호출이 성공했는지는 Langfuse 점수 `output_rail_llm`(ok / failed)로 남습니다(`status_log`). 사용자 화면에는 아무것도 더하지 않습니다.
+  점수가 없으면 꺼져 있거나 보낼 문장이 없었던 것입니다. 켠 채 측정할 때는 failed가 없는지 먼저 확인하세요(failed면 키워드 결과뿐입니다).
 """
 
 import json
 import os
 from collections.abc import Callable, Sequence
+from contextvars import ContextVar
 from pathlib import Path
 from typing import Any
 
@@ -58,6 +63,10 @@ SCHEMA: dict[str, Any] = {
     "additionalProperties": False,
 }
 
+# run_traced가 한 번 실행하는 동안 호출 결과("ok"/"failed")를 모으는 목록입니다. 추적 밖에서는 None이라 아무것도 남기지 않습니다.
+# 노드가 다른 스레드의 복사된 문맥에서 돌아도 같은 목록 객체를 보므로, 값을 바꾸지 않고 목록에 덧붙입니다.
+status_log: ContextVar[list[str] | None] = ContextVar("output_rail_llm_status", default=None)
+
 Complete = Callable[..., dict]
 Judge = Callable[[Sequence[str]], dict[str, str]]
 
@@ -84,13 +93,18 @@ def judge_sentences(sentences: Sequence[str], complete: Complete | None = None) 
     texts = [s for s in sentences if s and s.strip()]
     if not texts:
         return {}
+    log = status_log.get()
     try:
         if complete is None:
             from shared.llm import complete_json as complete
         payload = json.dumps({"sentences": [{"index": i, "text": t} for i, t in enumerate(texts)]}, ensure_ascii=False)
         results = complete(SYSTEM_PROMPT, payload, SCHEMA, name="output_rail")["results"]
     except Exception:  # noqa: BLE001 — 키 없음, 네트워크, 형식 오류를 모두 '더하지 않음'으로 다룹니다.
+        if log is not None:
+            log.append("failed")
         return {}
+    if log is not None:
+        log.append("ok")
     hits: dict[str, str] = {}
     for item in results if isinstance(results, list) else []:
         index, rail = item.get("index") if isinstance(item, dict) else None, item.get("rail") if isinstance(item, dict) else None

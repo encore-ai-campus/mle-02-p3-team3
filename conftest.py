@@ -1,0 +1,15 @@
+"""모든 시험에 공통으로 적용합니다. 개발자 PC의 환경 변수와 .env가 시험 결과를 바꾸지 않게 합니다.
+
+출력 레일 LLM 점검은 기본이 꺼져 있지만, OUTPUT_RAIL_LLM=1이 켜진 PC에서 다른 폴더(integration, eval 등)의 시험이
+실제 출력 레일 노드를 돌려도 외부 호출이 나가지 않게 저장소 루트에 둡니다.
+"""
+
+import pytest
+
+from members.verify.tools import output_rail_llm
+
+
+@pytest.fixture(autouse=True)
+def _output_rail_llm_off(monkeypatch, tmp_path):
+    monkeypatch.delenv(output_rail_llm.ENV_FLAG, raising=False)
+    monkeypatch.setattr(output_rail_llm, "_ROOT", tmp_path)

@@ -276,3 +276,41 @@ def test_when_enabled_a_failure_keeps_the_keyword_result(monkeypatch):
 
     assert [c.text for c in new_draft.claims] == [_status().text, SOFTENED_SENTENCE, MISSED]
     assert new_verdict.rail == "O4"
+
+
+# --- 호출 결과 기록(status_log)과 질문 원문 비전송 전제 ------------------------------------------------------------
+
+
+def test_status_log_records_ok_and_failed_only_when_a_log_is_set():
+    log = []
+    token = layer.status_log.set(log)
+    try:
+        layer.judge_sentences(["문장."], _complete([{"index": 0, "rail": "none"}]))
+        layer.judge_sentences(["문장."], lambda *a, **k: (_ for _ in ()).throw(RuntimeError("실패")))
+        layer.judge_sentences([], _complete([]))  # 보낼 문장이 없으면 부르지도 기록하지도 않음
+    finally:
+        layer.status_log.reset(token)
+
+    assert log == ["ok", "failed"]
+    assert layer.status_log.get() is None
+    assert layer.judge_sentences(["문장."], _complete([])) == {}  # 로그가 없어도 그대로 동작
+
+
+def test_message_placeholders_never_carry_the_question():
+    """사용자 문장 틀의 자리표시자는 법령·그래프·날짜에서 온 값뿐이어야 합니다.
+
+    질문에서 온 글자가 들어가는 자리표시자를 만들면 그 문장이 OpenAI로 전송됩니다(질문 원문 비전송 전제가 깨짐).
+    새 자리표시자가 필요하면 이 시험을 고치기 전에 그 값이 질문에서 오지 않는지 확인하세요.
+    """
+    from string import Formatter
+
+    from members.verify.tools.decide_hold import NOT_BLOCKED_MESSAGES
+
+    fields = {
+        name
+        for message in [*MESSAGES.values(), *NOT_BLOCKED_MESSAGES.values(), R2_HISTORY_NOT_FOUND]
+        for _, name, _, _ in Formatter().parse(message)
+        if name
+    }
+
+    assert fields <= {"condition", "detail", "as_of"}
