@@ -1,0 +1,55 @@
+# integration — 통합 (Supervisor·추적·앱)
+
+세 에이전트(검색·추론·검증)와 입출력 레일을 **하나의 LangGraph로 이어 붙이는 곳**입니다.
+각 에이전트의 로직은 `members/`에 있고, 여기에는 연결과 흐름 제어만 둡니다. 통합일에 함께 수정합니다.
+
+## 파일
+
+| 파일 | 오너 | 역할 |
+|---|---|---|
+| `supervisor.py` | 2 (추론) | 그래프 조립(`build_graph`), 시작 State(`initial_state`), 재검색·재작성·보류 분기 |
+| `tracing.py` | 3 (검증) | Langfuse 추적. `graph.invoke(state)` 대신 `run_traced(graph, state)`를 부르면 질문 한 번이 트레이스 하나로 남습니다 |
+| `trace_reader.py` | 3 (검증) | 남은 기록을 터미널에서 읽는 도구(읽기 전용) |
+| `app.py` | 1 (검색) | Streamlit 앱 (예정) |
+| `tests/` | | Supervisor·추적·읽기 도구 시험 |
+
+## 그래프 흐름
+
+    input_rail ─┬ 거절 → output_rail
+                └ 통과 → interpret ─┬ 해석 실패(R1)·날짜 불명(R4) → output_rail
+                                    └ 통과 → search → check_period ─┬ 기간 중 기준 변경(R4) → output_rail
+                                                                    └ 통과 → gate1
+
+    gate1 ─┬ 통과 → reasoning → gate2 ─┬ 확정·보류 → today_note → output_rail
+           ├ RETRY → count_retry → search      ├ RETRY(R5) → count_rewrite → reasoning
+           └ HOLD  → today_note → output_rail  └ RETRY(그 외) → count_retry → search
+
+- **재검색은 질문당 최대 2회, 재작성은 1회**입니다. 상한을 넘으면 보류(`force_hold`)로 닫습니다.
+- `input_rail`과 `output_rail`은 **고정 노드**입니다. `nodes`로 바꿔 끼우지 않고, 어느 길로 끝나든 사용자에게 보이는 문장은 마지막에 한 번 검사받습니다.
+- 질문 해석(`interpret`)은 기본 그래프에서만 LLM을 씁니다. `nodes`를 직접 넘길 때는 `"interpret"`를 넣어야 하고, 넣지 않으면 단어 규칙(`check_as_of`)을 씁니다(시험이 LLM을 부르지 않도록).
+
+## 규칙
+
+- **State는 각자 자기 칸만 씁니다.** 이 폴더의 Supervisor가 쓰는 칸은 `retries`, `rewrites`(카운터 노드)뿐입니다. 예외는 `force_hold`로, 상한을 넘은 RETRY가 새어 나왔을 때만 `verdict`를 HOLD로 바꾸는 안전망입니다.
+- **`route`는 부작용 없는 순수 함수**입니다. 조건부 엣지는 State를 바꿀 수 없어서 횟수 증가는 카운터 노드가 맡습니다.
+- **시작 State는 `initial_state(question, as_of, read_question=...)`로 만듭니다.** 질문 해석 노드를 쓰는 그래프는 `read_question=False`로 시작합니다. 그러면 `as_of`에는 화면에서 입력한 날짜만 담기고(없으면 `None`), 질문 속 날짜는 해석 노드가 읽습니다. 입력하지 않았는데 오늘 날짜를 넣으면 질문 속 날짜가 무시됩니다.
+
+## 실행과 시험
+
+    uv run pytest integration
+    uv run ruff check integration
+
+    # 추적 기록 읽기 (Langfuse 키 필요, 읽기 전용)
+    uv run python -m integration.trace_reader                  # 최근 1시간 질문 10개
+    uv run python -m integration.trace_reader --status HOLD    # 보류로 끝난 질문만
+    uv run python -m integration.trace_reader <ID 앞 8자리>    # 한 질문의 노드별 기록
+
+- 키(`LANGFUSE_*`)는 환경 변수 또는 저장소 루트 `.env`에서 읽습니다. 키가 없으면 추적 없이 그대로 실행됩니다.
+- 키가 있으면 질문 원문과 답변이 Langfuse에 저장되니, 실제 사용자 입력을 받기 전에 접근 권한과 보존 기간을 확인하세요.
+- 기록은 `run_traced`로 돌린 질문만 남습니다. 화면과 평가가 아직 `run_traced`를 부르지 않아서, 연결되기 전에는 목록이 비어 있을 수 있습니다.
+
+## 더 읽을 것
+
+- 에이전트별 설명: [`members/reasoning/`](../members/reasoning/README.md) · `members/search/` · `members/verify/`
+- State·그래프 계약: [`shared/contracts/`](../shared/contracts/)
+- 골든셋 평가: [`eval/`](../eval/README.md)
