@@ -10,7 +10,7 @@
 |---|---|
 | 판정 기준 | 기획서 **수정본** 4장 보류 규칙 (R1~R7) |
 | 구현 | Gate 1(R1·R2·R3·R4·R6·R7, **초안 전 호출 가능**), Gate 2(R5, 주장↔근거 대조), 입력 레일 I1~I5 규칙 v0, 출력 레일 O1·O3·O4·O5 규칙 v0, Langfuse 추적(`integration/tracing.py`)과 읽기 도구(`integration/trace_reader.py`), 180일 자료 기준일 경고, `verify_node` 단독 실행 |
-| 테스트 | 저장소 전체 633개 통과 (입력 레일 74, 출력 레일 64, Langfuse 추적 35, 읽기 도구 26 포함), Ruff 통과 |
+| 테스트 | `uv run pytest members/verify integration` 364개 통과 (2026-12-18), `ruff check .` 통과. 저장소 전체 통과 여부는 CI에서 확인 |
 | 다음 체크포인트 | CP1 12/15 공통 기반, CP2 12/17 에이전트 단독 실행 |
 | 브랜치 | `verify/claims`, `shared/state-v1` (푸시함). PR은 공통 계약 → 검증 순서 |
 
