@@ -1,6 +1,7 @@
 """평가가 부르는 파이프라인: 문항 하나를 받아 최종 State(verdict 포함)를 돌려줍니다.
 
-실제 그래프가 만들어지면 `--pipeline 모듈:함수`로 연결합니다. 그 전에는 fixture 파이프라인으로 배선만 확인합니다.
+`--pipeline eval.pipelines:fake_path_pipeline`(가짜 경로 E2E), `eval.pipelines:graph_pipeline`(실제 노드)로 그래프를 돌립니다.
+`fixture`는 검증만 돌리는 배선 확인용입니다.
 """
 
 import importlib
@@ -21,6 +22,34 @@ def fixture_pipeline(item: GoldenItem) -> GraphState:
         state["as_of"] = item.as_of
     state["verdict"] = verify_node(state)["verdict"]
     return state
+
+
+def _run_graph(item: GoldenItem, nodes: dict | None) -> GraphState:
+    """문항의 기준일(item.as_of)이 없으면 None으로 넘기고, 오늘 날짜를 채워 넣지 않습니다.
+
+    질문 해석 노드(interpret)를 쓰는 그래프(기본 그래프, 또는 nodes에 "interpret"를 넣은 경우)는 질문 속 날짜를 그 노드가
+    읽으므로 `read_question=False`로 시작합니다. 그렇지 않으면 단어 규칙(check_as_of)이 읽도록 기본값으로 시작합니다.
+    """
+    from integration.supervisor import build_graph, initial_state
+
+    uses_interpret = nodes is None or "interpret" in nodes
+    start = initial_state(item.question, item.as_of, read_question=not uses_interpret)
+    return build_graph(nodes).invoke(start)
+
+
+def graph_pipeline(item: GoldenItem) -> GraphState:
+    """실제 노드 전체(입력 레일 → 검색 → 관문 → 추론 → 출력 레일)를 돌립니다. 검색의 경로가 비어 있으면 R2로 보류됩니다."""
+    return _run_graph(item, None)
+
+
+def fake_path_pipeline(item: GoldenItem) -> GraphState:
+    """진짜 노드에 검수 완료 4개 성분의 가짜 경로만 덧붙여 돌립니다. 배선 확인용이라 점수는 최종 성능이 아닙니다."""
+    from eval.fake_paths import with_fake_paths
+    from integration.supervisor import default_nodes
+
+    nodes = default_nodes()
+    nodes["search"] = with_fake_paths(nodes["search"])
+    return _run_graph(item, nodes)
 
 
 def resolve_pipeline(spec: str) -> Pipeline:
