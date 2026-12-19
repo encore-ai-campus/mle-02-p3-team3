@@ -14,12 +14,13 @@ from members.reasoning.tools.interpret_question import (
 TODAY = date(2026, 12, 17)
 
 
-def fake(ingredients=(), products=(), kind="none", text=""):
+def fake(ingredients=(), products=(), kind="none", text="", question_type="status"):
     """LLM이 이렇게 답했다고 치는 함수입니다."""
     answer = {
         "ingredients": [{"text": name, "use": use} for name, use in ingredients],
         "products": list(products),
         "time": {"type": kind, "text": text},
+        "question_type": question_type,
     }
     return lambda system, question: answer
 
@@ -113,3 +114,23 @@ def test_unmatched_mentions_keep_unclear_and_excluded_names():
     )
 
     assert result.unmatched_mentions == ("라즈베리", "에보디아민")
+
+
+# --- 질문 유형 (2026-12-19) ----------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("question_type", ["status", "basis", "law", "unclear"])
+def test_question_type_is_passed_through(question_type):
+    assert run("에보디아민은요?", question_type=question_type).question_type == question_type
+
+
+def test_question_type_is_unclear_when_the_model_fails_or_answers_outside_the_list():
+    assert interpret_question("x", lambda s, q: (_ for _ in ()).throw(RuntimeError("no key")), today=TODAY).question_type == "unclear"
+    assert interpret_question("x", fake(question_type="chat"), today=TODAY) == InterpretedQuestion(failed=True)
+
+
+def test_prompt_keeps_the_v1_rules_and_adds_the_question_type_rules():
+    for kept in ("날짜가 반입 상태가 아니라 다른 일", '"date"와 "period"는 그 날짜·기간에', '성분 이름을 그대로 적어 물으면 use는 "포함"'):
+        assert kept in SYSTEM_PROMPT
+    for added in ("question_type:", '"status"', '"basis"', '"law"', '"unclear"', '"law"가 아니라 "status"나 "basis"'):
+        assert added in SYSTEM_PROMPT
