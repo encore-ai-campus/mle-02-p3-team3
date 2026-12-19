@@ -157,3 +157,13 @@ def test_write_batches_once_and_rerun_adds_nothing(articles, monkeypatch):
 def test_query_never_overwrites_or_deletes():
     assert "DELETE" not in load_chunks._MERGE and "ON MATCH" not in load_chunks._MERGE
     assert load_chunks._MERGE.count("SET") == load_chunks._MERGE.count("ON CREATE SET")
+
+
+def test_rows_carry_paragraph_and_item_and_the_query_stores_them_once(articles):
+    rows = load_chunks.build_plan(articles).rows
+
+    assert {(row["paragraph"], row["item"]) for row in rows} == {(1, None), (2, None)}
+    assert (
+        "c.paragraph = row.paragraph, c.item = row.item"
+        in load_chunks._MERGE.split("ON CREATE SET", 1)[1]
+    )

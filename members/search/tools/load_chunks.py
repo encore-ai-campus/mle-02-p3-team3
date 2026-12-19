@@ -7,6 +7,7 @@
 
 ``--check``로 확인한 해시·대상·건수를 팀에 공유해 승인받은 뒤 ``--write``합니다. 실행 시점의 값이 다르면 멈춥니다.
 제약은 만들지 않습니다. ``Chunk.doc_id`` 유일 제약(graph_schema.md 7절)이 없으면 쓰지 않습니다.
+``paragraph``(항 번호)와 ``item``(호 번호)는 원문 조각에서 읽어 채우고, 없으면 null입니다.
 ``embedding``과 ``published_at``(원문 게시일, 원천에 없음)은 채우지 않습니다.
 접속 정보는 환경변수 ``NEO4J_URI``, ``NEO4J_USERNAME``, ``NEO4J_PASSWORD``에서만 읽고 출력하지 않습니다.
 """
@@ -47,7 +48,8 @@ _MERGE = """
 UNWIND $rows AS row
 MATCH (v:ArticleVersion {version_id: row.version_id})
 MERGE (c:Chunk {doc_id: row.doc_id})
-ON CREATE SET c.url = row.url, c.text = row.text, c.observed_at = row.observed_at, c.created_run = $run_id
+ON CREATE SET c.url = row.url, c.text = row.text, c.paragraph = row.paragraph, c.item = row.item,
+    c.observed_at = row.observed_at, c.created_run = $run_id
 MERGE (v)-[e:EVIDENCED_BY]->(c)
 ON CREATE SET e.created_run = $run_id
 RETURN count(*) AS processed
@@ -65,7 +67,10 @@ class Plan:
 
 
 def _row(chunk: LawChunk) -> dict:
-    row = {key: asdict(chunk)[key] for key in ("doc_id", "version_id", "url", "text")}
+    row = {
+        key: asdict(chunk)[key]
+        for key in ("doc_id", "version_id", "paragraph", "item", "url", "text")
+    }
     row["observed_at"] = date.fromisoformat(chunk.observed_at)
     return row
 
