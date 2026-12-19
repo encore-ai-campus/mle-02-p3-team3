@@ -12,8 +12,8 @@ from shared.graph.law import CITES
 class FakeDB:
     """청크·관계가 MERGE처럼 한 번만 생기는 가짜 DB입니다."""
 
-    def __init__(self, constraint=1, versions=None):
-        self.constraint, self.versions = constraint, versions
+    def __init__(self, constraint=1, versions=None, stale=0):
+        self.constraint, self.versions, self.stale = constraint, versions, stale
         self.chunks: dict[str, str] = {}
         self.writes: list[int] = []
         self.databases: list[str] = []
@@ -41,6 +41,8 @@ class FakeDB:
             value = self.constraint
         elif "count(v)" in query:
             value = len(parameters["ids"]) if self.versions is None else self.versions
+        elif "c.text <>" in query:
+            value = self.stale
         elif "count(c)" in query:
             value = len(self.chunks.keys() & set(parameters["ids"]))
         elif "count(e)" in query:
@@ -93,7 +95,7 @@ def _approved(articles, **change):
         "chunks": len(plan.rows),
         "links": len(plan.rows),
     } | change
-    return ["--write", "--confirm-host", "localhost", "--run-id", "run-1", "--expect-hash", values["hash"],
+    return ["--write", "--confirm-host", "localhost", "--run-id", "run-1", "--expect-database", "neo4j", "--expect-hash", values["hash"],
             "--expect-chunks", str(values["chunks"]), "--expect-links", str(values["links"])]  # fmt: skip
 
 
@@ -157,3 +159,85 @@ def test_write_batches_once_and_rerun_adds_nothing(articles, monkeypatch):
 def test_query_never_overwrites_or_deletes():
     assert "DELETE" not in load_chunks._MERGE and "ON MATCH" not in load_chunks._MERGE
     assert load_chunks._MERGE.count("SET") == load_chunks._MERGE.count("ON CREATE SET")
+
+
+def test_rows_carry_paragraph_and_item_and_the_query_stores_them_once(articles):
+    rows = load_chunks.build_plan(articles).rows
+
+    assert {(row["paragraph"], row["item"]) for row in rows} == {(1, None), (2, None)}
+    assert (
+        "c.paragraph = row.paragraph, c.item = row.item"
+        in load_chunks._MERGE.split("ON CREATE SET", 1)[1]
+    )
+
+
+@pytest.mark.parametrize(
+    "database", [["--database", "other"], ["--expect-database", "other"]]
+)
+def test_write_stops_when_the_database_differs_from_the_approved_one(
+    articles, monkeypatch, database
+):
+    db = FakeDB()
+
+    code, _ = _main(articles, db, monkeypatch, *_approved(articles), *database)
+
+    assert code == 2
+    assert db.writes == []
+
+
+def test_write_requires_the_approved_database(articles, monkeypatch):
+    db = FakeDB()
+    args = _approved(articles)
+    args.remove("--expect-database")
+    args.remove("neo4j")
+
+    assert _main(articles, db, monkeypatch, *args)[0] == 2
+    assert db.writes == []
+
+
+def test_check_reports_counts_and_problems_even_when_the_target_is_not_ready(
+    articles, monkeypatch
+):
+    db = FakeDB(constraint=0, versions=1)
+
+    code, output = _main(articles, db, monkeypatch, "--check")
+
+    assert code == 0
+    assert "새 청크" in output and "Chunk.doc_id 유일 제약이 없습니다" in output
+    assert db.writes == []
+
+
+def test_existing_chunk_with_a_different_text_stops_the_write_and_is_reported_by_check(
+    articles, monkeypatch
+):
+    db = FakeDB(stale=2)
+
+    code, output = _main(articles, db, monkeypatch, "--check")
+    assert code == 0 and "본문·URL·항·호가 다른 청크 2개" in output
+
+    assert _main(articles, db, monkeypatch, *_approved(articles))[0] == 2
+    assert db.writes == []
+
+
+class _GoesStaleAfterWrite(FakeDB):
+    """쓴 직후 사후 확인에서 문제가 보이는 가짜 DB입니다."""
+
+    def run(self, query, **parameters):
+        result = super().run(query, **parameters)
+        if "MERGE" in query:
+            self.stale = 1
+        return result
+
+
+def test_failed_check_after_the_write_is_reported_as_such_with_its_own_exit_code(
+    articles, monkeypatch, capsys
+):
+    db = _GoesStaleAfterWrite()
+
+    code, _ = _main(articles, db, monkeypatch, *_approved(articles))
+
+    assert code == 3
+    message = capsys.readouterr().err
+    assert "쓰기 후 확인 실패" in message and "run-1" in message
+    assert "중단:" not in message
+    assert db.chunks  # 이미 커밋된 배치가 있다

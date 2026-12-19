@@ -3,10 +3,11 @@
     python -m members.search.tools.load_chunks            # 드라이런(연결 없음)
     python -m members.search.tools.load_chunks --check    # 대상 DB를 읽기만 해서 실제 예정 건수 확인
     python -m members.search.tools.load_chunks --write --confirm-host <호스트> [--allow-remote] \
-        --run-id <회차> --expect-hash <해시> --expect-chunks <건수> --expect-links <건수>
+        --run-id <회차> --expect-database <DB> --expect-hash <해시> --expect-chunks <건수> --expect-links <건수>
 
 ``--check``로 확인한 해시·대상·건수를 팀에 공유해 승인받은 뒤 ``--write``합니다. 실행 시점의 값이 다르면 멈춥니다.
 제약은 만들지 않습니다. ``Chunk.doc_id`` 유일 제약(graph_schema.md 7절)이 없으면 쓰지 않습니다.
+``paragraph``(항 번호)와 ``item``(호 번호)는 원문 조각에서 읽어 채우고, 없으면 null입니다.
 ``embedding``과 ``published_at``(원문 게시일, 원천에 없음)은 채우지 않습니다.
 접속 정보는 환경변수 ``NEO4J_URI``, ``NEO4J_USERNAME``, ``NEO4J_PASSWORD``에서만 읽고 출력하지 않습니다.
 """
@@ -37,6 +38,15 @@ RETURN count(*) AS n
 """
 _VERSIONS = "MATCH (v:ArticleVersion) WHERE v.version_id IN $ids RETURN count(v) AS n"
 _CHUNKS = "MATCH (c:Chunk) WHERE c.doc_id IN $ids RETURN count(c) AS n"
+# ID에는 본문 해시가 들어 있어 정상이면 0입니다. 다른 경로로 만든 청크가 있으면 ON CREATE라 덮어쓰지 못합니다.
+_STALE = """
+UNWIND $rows AS row
+MATCH (c:Chunk {doc_id: row.doc_id})
+WHERE c.text <> row.text OR c.text IS NULL OR c.url <> row.url OR c.url IS NULL
+   OR coalesce(toString(c.paragraph), '') <> coalesce(toString(row.paragraph), '')
+   OR coalesce(toString(c.item), '') <> coalesce(toString(row.item), '')
+RETURN count(c) AS n
+"""
 _LINKS = """
 UNWIND $rows AS row
 MATCH (:ArticleVersion {version_id: row.version_id})-[e:EVIDENCED_BY]->(:Chunk {doc_id: row.doc_id})
@@ -47,7 +57,8 @@ _MERGE = """
 UNWIND $rows AS row
 MATCH (v:ArticleVersion {version_id: row.version_id})
 MERGE (c:Chunk {doc_id: row.doc_id})
-ON CREATE SET c.url = row.url, c.text = row.text, c.observed_at = row.observed_at, c.created_run = $run_id
+ON CREATE SET c.url = row.url, c.text = row.text, c.paragraph = row.paragraph, c.item = row.item,
+    c.observed_at = row.observed_at, c.created_run = $run_id
 MERGE (v)-[e:EVIDENCED_BY]->(c)
 ON CREATE SET e.created_run = $run_id
 RETURN count(*) AS processed
@@ -65,7 +76,10 @@ class Plan:
 
 
 def _row(chunk: LawChunk) -> dict:
-    row = {key: asdict(chunk)[key] for key in ("doc_id", "version_id", "url", "text")}
+    row = {
+        key: asdict(chunk)[key]
+        for key in ("doc_id", "version_id", "paragraph", "item", "url", "text")
+    }
     row["observed_at"] = date.fromisoformat(chunk.observed_at)
     return row
 
@@ -93,6 +107,7 @@ def _read_state(tx: Any, plan: Plan) -> dict[str, int]:
         "constraint": _count(tx, _CONSTRAINTS),
         "versions": _count(tx, _VERSIONS, ids=plan.version_ids),
         "chunks": _count(tx, _CHUNKS, ids=[row["doc_id"] for row in plan.rows]),
+        "stale": _count(tx, _STALE, rows=plan.rows),
         "links": _count(
             tx,
             _LINKS,
@@ -101,18 +116,27 @@ def _read_state(tx: Any, plan: Plan) -> dict[str, int]:
     }
 
 
-def check_target(session: Any, plan: Plan) -> tuple[int, int]:
-    """읽기만 합니다. 적재 조건을 확인하고 새로 생길 (청크, 관계) 건수를 돌려줍니다."""
+class PostWriteCheckError(Exception):
+    """쓰기를 마친 뒤 확인에서 문제가 보였습니다. 이미 커밋된 배치가 있을 수 있습니다."""
+
+
+def read_target(session: Any, plan: Plan) -> tuple[int, int, list[str]]:
+    """읽기만 합니다. 새로 생길 (청크, 관계) 건수와, 쓰기 전에 해결할 문제 목록을 돌려줍니다."""
     state = session.execute_read(_read_state, plan)
+    problems = []
     if not state["constraint"]:
-        raise UsageError(
+        problems.append(
             "Chunk.doc_id 유일 제약이 없습니다. 팀 승인 후 먼저 만들어야 합니다"
         )
     if state["versions"] != len(plan.version_ids):
-        raise UsageError(
+        problems.append(
             f"ArticleVersion이 {len(plan.version_ids)}개 필요한데 {state['versions']}개만 있습니다"
         )
-    return len(plan.rows) - state["chunks"], len(plan.rows) - state["links"]
+    if state["stale"]:
+        problems.append(
+            f"같은 ID인데 본문·URL·항·호가 다른 청크 {state['stale']}개가 이미 있습니다"
+        )
+    return len(plan.rows) - state["chunks"], len(plan.rows) - state["links"], problems
 
 
 def _merge_batch(tx: Any, rows: list[dict], run_id: str) -> None:
@@ -152,6 +176,9 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--confirm-host")
     parser.add_argument("--allow-remote", action="store_true")
     parser.add_argument("--run-id")
+    parser.add_argument(
+        "--expect-database", help="승인받은 대상 database. --database와 같아야 쓴다"
+    )
     parser.add_argument("--expect-hash")
     parser.add_argument("--expect-chunks", type=int)
     parser.add_argument("--expect-links", type=int)
@@ -193,29 +220,42 @@ def main(
                 raise UsageError(
                     "--run-id가 필요하고 --expect-hash가 이번 입력 해시와 같아야 합니다"
                 )
+            if args.expect_database != args.database:
+                raise UsageError(
+                    "--expect-database가 승인받은 database이고 --database와 같아야 합니다"
+                )
         driver = driver_factory(uri)
         try:
             with driver.session(database=args.database) as session:
-                new_chunks, new_links = check_target(session, plan)
+                new_chunks, new_links, problems = read_target(session, plan)
                 print(
                     f"대상 database {args.database}: 새 청크 {new_chunks}건, 새 관계 {new_links}건",
                     file=out,
                 )
                 if args.check:
+                    for problem in problems:
+                        print(f"주의: {problem}", file=out)
                     return 0
+                if problems:
+                    raise UsageError("; ".join(problems))
                 if (args.expect_chunks, args.expect_links) != (new_chunks, new_links):
                     raise UsageError(
                         "승인받은 건수와 지금 예정 건수가 다릅니다. 다시 확인받아야 합니다"
                     )
                 batches = write_chunks(session, plan, args.run_id, args.batch_size)
                 print(f"회차 {args.run_id}: 커밋한 배치 {batches}개", file=out)
-                left = check_target(session, plan)
-                if left != (0, 0):
-                    raise RuntimeError(
-                        f"적재 후에도 빠진 건수가 있습니다: 청크 {left[0]}, 관계 {left[1]}"
+                left_chunks, left_links, problems = read_target(session, plan)
+                if (left_chunks, left_links) != (0, 0) or problems:
+                    raise PostWriteCheckError(
+                        f"쓰기 후 확인 실패(회차 {args.run_id}): 빠진 청크 {left_chunks}, "
+                        f"빠진 관계 {left_links}, 주의 {problems or '없음'}. "
+                        "이미 커밋된 배치가 있을 수 있으니 다시 쓰지 말고 --check로 상태를 먼저 본다"
                     )
         finally:
             driver.close()
+    except PostWriteCheckError as exc:
+        print(str(exc), file=sys.stderr)
+        return 3
     except (UsageError, ValueError, OSError) as exc:
         print(f"중단: {exc}", file=sys.stderr)
         return 2
