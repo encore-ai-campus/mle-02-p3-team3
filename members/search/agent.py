@@ -348,4 +348,6 @@ def search_node(state) -> dict[str, RetrievalResult]:
     if driver is not None:
         rows = fetch_path_rows(driver, ingredients, _as_of(state))
         retrieval = multi_hop_paths(retrieval, _with_law_basis(rows))
+        # 요청받은 방식(decisions의 search_mode)과 상관없이 실제로 쓴 방식을 적습니다. 지금은 그래프뿐입니다.
+        retrieval = retrieval.model_copy(update={"search_mode": "graph"})
     return {"retrieval": retrieval}

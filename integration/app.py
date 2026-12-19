@@ -112,11 +112,22 @@ def show(state: dict) -> None:
         if _get(path, "condition_text"):
             st.text(f"조건: {_get(path, 'condition_text')}")
 
-    for item in [*(_get(retrieval, "chunks") or []), *nodes]:
+    # 조문 청크는 조문 본문의 일부라 따로 늘어놓지 않고 그 조문 아래에 모읍니다.
+    node_ids = {_get(node, "evidence_id") for node in nodes}
+    folded: dict[str, list[str]] = {}
+    items = []
+    for chunk in _get(retrieval, "chunks") or []:
+        if _get(chunk, "node_id") in node_ids:
+            folded.setdefault(_get(chunk, "node_id"), []).append(_get(chunk, "evidence_id"))
+        else:
+            items.append(chunk)
+    for item in [*items, *nodes]:
         with st.expander(label(_get(item, "evidence_id"), names)):
             st.text(_get(item, "text"))
             if _get(item, "url"):
                 st.text(_get(item, "url"))
+            if chunk_ids := folded.get(_get(item, "evidence_id")):
+                st.caption(f"원문 조각 {len(chunk_ids)}개: {', '.join(chunk_ids)}")
 
 
 def main() -> None:

@@ -331,3 +331,31 @@ def test_chemical_prefix_before_a_name_is_held(question):
 @pytest.mark.parametrize("question", ["해외직구로 에보디아민 반입되나요?", "이 제품에 에보디아민 있나요?"])
 def test_ordinary_words_before_a_name_still_confirm(question):
     assert _search(question).entities == ["ING-000001"]
+
+
+@pytest.mark.parametrize("requested", ["graph", "vector", "hybrid"])
+def test_retrieval_records_the_method_actually_used(monkeypatch, requested):
+    """벡터 검색이 아직 없으므로, 무엇을 요청받았든 그래프로 찾았으면 graph로 적습니다."""
+
+    class EmptyDriver:
+        def session(self, **kwargs):
+            return self
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def run(self, query, **parameters):
+            return []
+
+    monkeypatch.setattr(agent, "_graph_driver", lambda: EmptyDriver())
+    decision = {"point": "first_search", "action": "search", "search_mode": requested}
+    state = {"question": "에보디아민 반입되나요?", "decisions": [decision]}
+
+    assert agent.search_node(state)["retrieval"].search_mode == "graph"
+
+
+def test_retrieval_without_a_graph_lookup_records_no_method():
+    assert agent.search_node({"question": "에보디아민 반입되나요?"})["retrieval"].search_mode is None

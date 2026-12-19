@@ -24,7 +24,11 @@ ORDER BY a.work_id, v.effective_from
 RETURN i.canonical_id AS ingredient_id, properties(i) AS ingredient,
        r.rule_id AS rule_id, properties(r) AS rule, properties(e) AS edge,
        count(DISTINCT a) > count(DISTINCT CASE WHEN v IS NOT NULL THEN a END) AS has_unversioned_basis,
-       collect(CASE WHEN v IS NOT NULL THEN {work_id: a.work_id, version: properties(v)} END) AS versions
+       collect(CASE WHEN v IS NOT NULL THEN {work_id: a.work_id, version: properties(v)} END) AS versions,
+       collect(CASE WHEN v IS NOT NULL THEN {
+           version_id: v.version_id,
+           chunks: [(v)-[:EVIDENCED_BY]->(c:Chunk) | c {.doc_id, .url, .text}]
+       } END) AS version_chunks
 ORDER BY ingredient_id, edge.designated_at, rule_id
 """
 
@@ -66,6 +70,24 @@ def _versions_for(versions: Sequence[dict[str, Any]], as_of: date) -> list[Evide
     return chosen
 
 
+def _chunks_for(version_chunks: Sequence[dict[str, Any]], laws: Sequence[Evidence]) -> list[Evidence]:
+    """고른 조문 버전의 원문 청크입니다. 시행 기간은 버전의 것을 따릅니다. 청크가 없으면 빈 목록입니다."""
+    by_version = {item["version_id"]: item["chunks"] for item in version_chunks}
+    return [
+        Evidence(
+            evidence_id=chunk["doc_id"],
+            source="law_article",
+            text=chunk["text"],
+            url=chunk.get("url"),
+            node_id=law.evidence_id,
+            effective_date=law.effective_date,
+            effective_to=law.effective_to,
+        )
+        for law in laws
+        for chunk in sorted(by_version.get(law.evidence_id, []), key=lambda chunk: chunk["doc_id"])
+    ]
+
+
 def _row(record: Any, as_of: date) -> GraphPathRow:
     ingredient_id, rule_id = record["ingredient_id"], record["rule_id"]
     edge, rule = record["edge"], record["rule"]
@@ -76,6 +98,9 @@ def _row(record: Any, as_of: date) -> GraphPathRow:
         node_id=rule_id,
     )
     laws = _versions_for(record["versions"], as_of)
+    chunks = _chunks_for(record.get("version_chunks", []), laws)
+    urls = {chunk.node_id: chunk.url for chunk in chunks if chunk.url}
+    laws = [law.model_copy(update={"url": urls.get(law.evidence_id)}) for law in laws]
     path = EvidencePath(
         node_ids=[ingredient_id, rule_id, *(law.evidence_id for law in laws)],
         edge=PathEdge(
@@ -96,7 +121,7 @@ def _row(record: Any, as_of: date) -> GraphPathRow:
         has_unversioned_basis=record.get("has_unversioned_basis", False),
         # 성분 근거는 검색 노드가 원천 스냅샷에서 이미 만들었으므로 여기서 다시 만들지 않습니다.
         nodes=[item.model_dump(mode="json") for item in (rule_evidence, *laws)],
-        chunks=[],
+        chunks=[chunk.model_dump(mode="json") for chunk in chunks],
     )
 
 

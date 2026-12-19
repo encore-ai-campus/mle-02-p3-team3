@@ -163,3 +163,47 @@ def test_graph_is_off_without_neo4j_uri(monkeypatch):
     monkeypatch.delenv("NEO4J_URI", raising=False)
 
     assert agent._graph_driver() is None
+
+
+def _with_chunks(record, *version_ids):
+    record["version_chunks"] = [
+        {
+            "version_id": version_id,
+            "chunks": [
+                {"doc_id": f"DOC-MOLEG-{version_id}-{n}", "url": "https://example.test/law", "text": f"{n}호 원문"}
+                for n in ("002", "001")
+            ],
+        }
+        for version_id in version_ids
+    ]
+    return record
+
+
+def test_article_chunks_and_url_come_with_the_version_in_force():
+    old, new = _version(date(2024, 1, 1), date(2026, 1, 1)), _version(date(2026, 1, 1))
+    ids = [item["version"]["version_id"] for item in (old, new)]
+
+    result = _result([_with_chunks(_record([old, new]), *ids)], date(2026, 12, 19))
+
+    assert [c.evidence_id for c in result.chunks] == [f"DOC-MOLEG-{ids[1]}-001", f"DOC-MOLEG-{ids[1]}-002"]
+    assert {(c.source, c.node_id, c.url, c.effective_date) for c in result.chunks} == {
+        ("law_article", ids[1], "https://example.test/law", date(2026, 1, 1))
+    }
+    assert next(n for n in result.nodes if n.evidence_id == ids[1]).url == "https://example.test/law"
+
+
+def test_chunks_do_not_change_the_path_or_the_gate_verdict():
+    version = _version(date(2024, 1, 1))
+    version_id = version["version"]["version_id"]
+    plain = _result([_record([version])], date(2026, 12, 19))
+    two_rules = [_with_chunks(_record([version]), version_id), _with_chunks(_record([version]), version_id)]
+
+    result = _result(two_rules, date(2026, 12, 19))
+
+    assert result.paths == plain.paths
+    assert len(result.chunks) == 2
+    assert decide_gate1(result, date(2026, 12, 19)) == decide_gate1(plain, date(2026, 12, 19))
+
+
+def test_query_reads_only_the_chunk_fields_it_returns():
+    assert "(v)-[:EVIDENCED_BY]->(c:Chunk) | c {.doc_id, .url, .text}" in _PATHS

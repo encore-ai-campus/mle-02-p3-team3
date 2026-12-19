@@ -60,3 +60,22 @@ def test_label_turns_ids_into_names():
     assert label("LAW-NARCOTICS-제5조의2-ALL-20261112", names).startswith("마약류 관리에 관한 법률 제5조의2")
     assert label("44조의3①-2", names) == "시행규칙 44조의3①-2"
     assert label("LAW-UNKNOWN-제1조-ALL-20260101", names) == "LAW-UNKNOWN-제1조-ALL-20260101"
+
+
+def test_chunks_are_folded_into_their_article(monkeypatch):
+    fixture = json.loads((ROOT / "shared/data/fixtures/state_after_search.json").read_text(encoding="utf-8"))
+    retrieval = fixture["retrieval"]
+    article = next(n for n in retrieval["nodes"] if n["source"] == "law_article")
+    chunk = {"source": "law_article", "text": "1호 원문", "url": "https://example.test/law"}
+    retrieval["chunks"] = [
+        {**chunk, "evidence_id": "DOC-A-001", "node_id": article["evidence_id"]},
+        {**chunk, "evidence_id": "DOC-A-002", "node_id": article["evidence_id"]},
+        {**chunk, "evidence_id": "DOC-ORPHAN-001", "node_id": None},
+    ]
+
+    app = _run(monkeypatch, lambda state: {"retrieval": retrieval})
+
+    labels = [e.label for e in app.expander]
+    assert "DOC-A-001" not in labels and "DOC-A-002" not in labels
+    assert "DOC-ORPHAN-001" in labels  # 조문 노드가 없는 청크는 버리지 않습니다.
+    assert any("원문 조각 2개" in c.value and "DOC-A-002" in c.value for c in app.caption)
