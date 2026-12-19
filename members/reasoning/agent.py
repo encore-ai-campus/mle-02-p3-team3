@@ -53,6 +53,7 @@ def interpret_node(state: GraphState, parse: Callable | None = None, today: date
             excluded=list(result.excluded),
             products=list(result.products),
             failed=result.failed,
+            question_type=result.question_type,
         ),
         "as_of": result.as_of,
         "as_of_start": result.as_of_start,
