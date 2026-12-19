@@ -25,6 +25,8 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
+from neo4j.exceptions import DriverError, Neo4jError
+
 from members.search.tools.chunk_law import LawChunk, build_chunks
 from shared.graph.law import ARTICLES, build_law
 from shared.graph.run_load import UsageError, check_write_target
@@ -253,6 +255,13 @@ def main(
                     )
         finally:
             driver.close()
+    except Neo4jError as exc:
+        # 메시지에는 접속 주소가 들어갈 수 있어 코드만 출력합니다.
+        print(f"중단: Neo4j가 요청을 거부했습니다({exc.code})", file=sys.stderr)
+        return 2
+    except DriverError as exc:
+        print(f"중단: Neo4j 연결 실패({type(exc).__name__})", file=sys.stderr)
+        return 2
     except PostWriteCheckError as exc:
         print(str(exc), file=sys.stderr)
         return 3
