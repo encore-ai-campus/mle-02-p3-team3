@@ -221,7 +221,9 @@ def test_conditional_ingredient_holds_with_condition_text(state):
     verdict = _verdict(state)
 
     assert (verdict.status, verdict.hold_reasons) == ("HOLD", [ReasonCode.R3])
-    assert verdict.message == "이 성분은 조건부 차단 대상입니다. 조건: 미니컵젤리에 한함"
+    assert verdict.message == (
+        "이 성분은 조건부 차단 대상입니다. 조건: 미니컵젤리에 한함 제품이 미니컵젤리인지 알려 주세요."
+    )
 
 
 def test_legal_rule_mismatch_is_r6_and_wins_over_r3(state):
