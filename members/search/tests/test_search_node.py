@@ -7,6 +7,7 @@ import pytest
 from members.search import agent
 from members.search.tools.resolve_entity import EntityResolver
 from members.verify.agent import verify_node
+from shared.contracts.schemas import Interpretation
 
 AS_OF = date(2026, 12, 15)
 
@@ -140,6 +141,78 @@ def test_unconfirmed_mention_stays_unmatched_and_holds_r1(question):
     verdict = verify_node(state, today=AS_OF)["verdict"]
     assert verdict.status == "HOLD"
     assert verdict.hold_reasons == ["R1"]
+
+
+def _search(question, **interpretation):
+    state = {"question": question, "as_of": AS_OF}
+    if interpretation:
+        state["interpretation"] = Interpretation(**interpretation)
+    return agent.search_node(state)["retrieval"]
+
+
+@pytest.mark.parametrize(
+    ("question", "name"),
+    [
+        ("에보디아민 때문에 통관이 막힌 근거를 알려 주세요", "에보디아민"),
+        ("에보디아민은 무슨 조항으로 지정됐나요?", "에보디아민은"),
+        ("Evo Test 관련 규정이 궁금해요", "Evo Test"),
+    ],
+)
+def test_interpreted_name_confirms_an_approved_ingredient(question, name):
+    retrieval = _search(question, included=[name])
+
+    assert retrieval.entities == ["ING-000001"]
+    assert retrieval.unmatched_mentions == []
+
+
+@pytest.mark.parametrize(
+    ("question", "interpretation"),
+    [
+        ("에보디아민 때문인지 모르겠어요", {"unclear": ["에보디아민"]}),
+        ("에보디아민 빼고 나머지 근거는요?", {"excluded": ["에보디아민"]}),
+        ("에보디아민 근거는요?", {"included": ["에보디아민"], "failed": True}),
+        ("에보디아민이 안 들어간 제품 근거는요?", {"included": ["에보디아민"]}),
+        ("그 성분 근거는요?", {"included": ["에보디아민"]}),
+        ("에보디아민 염산염 근거는요?", {"included": ["에보디아민"]}),
+        ("Evodiamine sulfate 근거는요?", {"included": ["Evodiamine"]}),
+        ("에보디아민산 근거는요?", {"included": ["에보디아민"]}),
+        ("에보디아민 수화물 근거는요?", {"included": ["에보디아민"]}),
+        ("Dehydro Evodiamine 근거는요?", {"included": ["Evodiamine"]}),
+        ("디하이드로 에보디아민 근거는요?", {"included": ["에보디아민"]}),
+        ("에보디아민 유사체 근거는요?", {"included": ["에보디아민"]}),
+        ("에보디아민(염산염) 근거가 궁금해요", {"included": ["에보디아민"]}),
+        ("미검수성분 근거는요?", {"included": ["미검수성분"]}),
+        ("에보디아민이랑 석류피 근거는요?", {"included": ["에보디아민", "석류피"]}),
+        ("에보디아민이랑 처음보는물질 근거는요?", {"included": ["에보디아민", "처음보는물질"]}),
+    ],
+)
+def test_interpretation_never_confirms_what_the_rules_must_hold(question, interpretation):
+    retrieval = _search(question, **interpretation)
+
+    assert not (retrieval.entities and not retrieval.unmatched_mentions)
+    assert retrieval.unmatched_mentions
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "에보디아민은 어느 법 때문인지가 아니라 원료명 뜻이 궁금해요.",
+        "디하이드로 에보디아민은 어느 법 몇 조 때문에 막혔나요?",
+    ],
+)
+def test_law_question_rule_does_not_confirm_corrections_or_prefixed_names(question):
+    retrieval = _search(question)
+
+    assert retrieval.entities == []
+    assert retrieval.unmatched_mentions
+
+
+@pytest.mark.parametrize("question", ["에보디아민은 어느 법 몇 조 때문에 막혔나요?", "에보디아민은 어느 조문 때문인가요?"])
+def test_rules_alone_confirm_a_which_law_question(question):
+    retrieval = _search(question)
+
+    assert retrieval.entities == ["ING-000001"]
+    assert retrieval.unmatched_mentions == []
 
 
 def test_exact_product_does_not_confirm_unreviewed_ingredient_links():
