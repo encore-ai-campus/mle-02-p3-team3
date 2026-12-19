@@ -26,7 +26,7 @@ route는 부작용 없는 순수 함수입니다. LangGraph의 조건부 엣지�
 
 from collections.abc import Callable, Mapping
 from datetime import date
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 from members.reasoning.tools.resolve_as_of import (
     describe_changes,
@@ -36,6 +36,9 @@ from members.reasoning.tools.resolve_as_of import (
 )
 from shared.contracts.schemas import ReasonCode, RetrievalResult, Verdict
 from shared.contracts.state import GraphState
+
+if TYPE_CHECKING:
+    from integration.supervisor_policy import Ask
 
 MAX_RETRIES = 2  # 재검색은 질문당 최대 2회 (수정본 4장). 검증의 MAX_RETRIES와 같아야 하며 테스트가 확인합니다.
 MAX_REWRITES = 1  # 재작성은 1회 (수정본 4장 R5)
@@ -167,6 +170,39 @@ def check_period(state: GraphState) -> dict:
     }
 
 
+def make_decide_nodes(ask: "Ask | None" = None) -> dict[str, NodeFn]:
+    """결정 지점 ①②③을 기록하는 노드입니다. ask가 없으면 규칙표, 있으면 LLM이 고르고 코드가 허용 목록을 지킵니다.
+
+    각 노드는 `decisions`에 Decision을 하나 덧붙입니다. 첫 검색에서 hold를 고르면 R1로 닫습니다.
+    (검색 노드가 마지막 Decision의 search_mode를 읽는 연결은 검색 담당과 합의한 뒤에 붙입니다.)
+    """
+    # supervisor_policy가 이 모듈의 상수를 쓰므로 늦게 가져옵니다.
+    from integration.supervisor_policy import decide
+
+    def _record(point: str, state: GraphState) -> dict:
+        decision = decide(point, state, ask)
+        return {"decisions": [*(state.get("decisions") or []), decision]}
+
+    def decide_first(state: GraphState) -> dict:
+        update = _record("first_search", state)
+        if update["decisions"][-1].action == "hold":
+            update["verdict"] = Verdict(status="HOLD", hold_reasons=[ReasonCode.R1], message=HOLD_MESSAGE)
+        return update
+
+    return {
+        "decide_first": decide_first,
+        "decide_gate1": lambda state: _record("gate1", state),
+        "decide_gate2": lambda state: _record("gate2", state),
+    }
+
+
+def after_decision(state: GraphState) -> Literal["hold", "rewrite", "search"]:
+    """마지막 결정을 다음 목적지로 바꿉니다. hold면 닫고, rewrite면 재작성, 그 밖(fallback)은 재검색입니다."""
+    decisions = state.get("decisions") or []
+    action = _field(decisions[-1], "action") if decisions else "hold"
+    return "hold" if action == "hold" else "rewrite" if action == "rewrite" else "search"
+
+
 def default_nodes() -> dict[str, NodeFn]:
     """실제 에이전트 노드입니다. 검색 노드는 성분을 찾지만 그래프 경로(paths)는 비워 반환하므로, 그대로 돌리면 R2로 보류됩니다."""
     from members.reasoning.agent import reasoning_node
@@ -176,8 +212,12 @@ def default_nodes() -> dict[str, NodeFn]:
     return {"search": search_node, "gate1": gate1_node, "reasoning": reasoning_node, "gate2": gate2_node}
 
 
-def build_graph(nodes: Mapping[str, NodeFn] | None = None):
-    """LangGraph를 조립해 컴파일합니다. nodes로 search·gate1·reasoning·gate2를 바꿔 끼울 수 있습니다(테스트·mock)."""
+def build_graph(nodes: Mapping[str, NodeFn] | None = None, *, supervise: bool = False, ask: "Ask | None" = None):
+    """LangGraph를 조립해 컴파일합니다. nodes로 search·gate1·reasoning·gate2를 바꿔 끼울 수 있습니다(테스트·mock).
+
+    supervise=True이면 결정 지점 ①②③에서 Supervisor가 행동을 고르고 `decisions`에 기록합니다. ask를 주지 않으면 규칙표입니다.
+    fallback은 질문당 1회라서 재검색이 연속으로 RETRY여도 두 번째는 보류됩니다. 기본(False)은 이전 동작 그대로입니다.
+    """
     from langgraph.graph import END, START, StateGraph
 
     from members.reasoning.agent import today_note_node
@@ -205,6 +245,9 @@ def build_graph(nodes: Mapping[str, NodeFn] | None = None):
     graph.add_node("count_retry", count_retry)
     graph.add_node("count_rewrite", count_rewrite)
     graph.add_node("force_hold", force_hold)
+    if supervise:
+        for name, fn in make_decide_nodes(ask).items():
+            graph.add_node(name, fn)
 
     after_verify = {
         "reasoning": "reasoning",
@@ -215,16 +258,30 @@ def build_graph(nodes: Mapping[str, NodeFn] | None = None):
     }
     graph.add_edge(START, "input_rail")
     graph.add_conditional_edges("input_rail", after_input_rail, {"search": first, "end": "output_rail"})
+    to_search = "decide_first" if supervise else "search"
     graph.add_conditional_edges(
-        first, lambda s: "end" if s.get("verdict") else "search", {"search": "search", "end": "output_rail"}
+        first, lambda s: "end" if s.get("verdict") else "search", {"search": to_search, "end": "output_rail"}
     )
+    if supervise:
+        graph.add_conditional_edges(
+            "decide_first", lambda s: "end" if s.get("verdict") else "search", {"search": "search", "end": "output_rail"}
+        )
     graph.add_edge("search", "check_period")
     graph.add_conditional_edges(
         "check_period", lambda s: "end" if s.get("verdict") else "gate1", {"gate1": "gate1", "end": "output_rail"}
     )
-    graph.add_conditional_edges("gate1", route, after_verify)
+    if supervise:
+        # Gate 1의 재검색과 Gate 2 R5의 재작성은 Supervisor를 거칩니다. Gate 2의 그 밖의 RETRY는 그대로 재검색입니다.
+        gate1_verify = {**after_verify, "search": "decide_gate1"}
+        gate2_verify = {**after_verify, "rewrite": "decide_gate2"}
+        after_decide = {"hold": "force_hold", "rewrite": "count_rewrite", "search": "count_retry"}
+        graph.add_conditional_edges("decide_gate1", after_decision, after_decide)
+        graph.add_conditional_edges("decide_gate2", after_decision, after_decide)
+    else:
+        gate1_verify = gate2_verify = after_verify
+    graph.add_conditional_edges("gate1", route, gate1_verify)
     graph.add_edge("reasoning", "gate2")
-    graph.add_conditional_edges("gate2", route, after_verify)
+    graph.add_conditional_edges("gate2", route, gate2_verify)
     graph.add_edge("count_retry", "search")
     graph.add_edge("count_rewrite", "reasoning")
     graph.add_edge("force_hold", "today_note")
