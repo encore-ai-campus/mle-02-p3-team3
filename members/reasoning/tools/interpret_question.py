@@ -13,8 +13,10 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict
 
 from members.reasoning.tools.resolve_as_of import date_in_question, period_in_question
+from shared.contracts.schemas import QuestionType
 
-# 2026-12-17에 gpt-6-luna(추론 none)로 시험한 V1 지시문입니다. 문구를 바꾸면 다시 시험해야 합니다.
+# 2026-12-17에 gpt-6-luna(추론 none)로 시험한 V1 지시문에 question_type(12/19)만 더한 V2입니다. 성분·제품·시점 문구는 V1 그대로이며,
+# 문구를 바꾸면 다시 시험해야 합니다(eval/check_question_type.py).
 SYSTEM_PROMPT = """너는 해외직구 반입차단 조회 서비스의 질문 해석기다. 판정하지 말고 질문에서 정보만 뽑는다.
 
 ingredients: 질문에 나온 성분 이름. 질문에 적힌 글자 그대로, 조사만 뗀다. 비슷한 다른 이름으로 바꾸지 말고, 앞뒤에 붙은 말까지 포함한 전체 이름을 적는다.
@@ -27,11 +29,17 @@ time: 질문이 어느 시점의 반입 가능 여부를 묻는가.
   "period" = 어느 달·어느 해 같은 기간의 상태를 묻는다.
   "unclear" = 날짜가 있지만 그때를 묻는지 지금을 묻는지 알 수 없다.
   text: 그 시점을 나타내는 말을 질문에 적힌 그대로. none이면 빈 문자열.
+question_type: 질문이 무엇을 묻는가. 특정 성분·제품에는 "이 제품"처럼 가리키는 말도 포함한다.
+  "status" = 특정 성분·제품을 들여와도 되는지, 차단 대상인지, 어느 시점에 차단이었는지를 묻는다.
+  "basis" = 특정 성분·제품이 왜, 어느 법·조문·호 때문에 차단됐는지 이유와 근거를 묻는다.
+  "law" = 특정 성분·제품이 아니라 법·제도·절차·기준 자체를 묻는다(해제 기준, 처분 기준, 조문이 가리키는 내용, 지정 절차 등).
+  "unclear" = 위 셋에 해당하지 않거나 알 수 없다(인사, 이 서비스와 무관한 말 등).
 
 반드시 지킨다.
 - 날짜가 반입 상태가 아니라 다른 일(보기, 사기, 받기, 담아 두기, 듣기, 누가 쓰기, 출시 등)을 꾸미고, 질문이 지금 해도 되는지를 물으면 type은 "now"다.
 - "date"와 "period"는 그 날짜·기간에 반입이 됐는지, 차단이었는지를 물을 때만 쓴다.
-- 성분 이름을 그대로 적어 물으면 use는 "포함"이다. "불분명"은 질문에 유도체·비슷한·계열처럼 적힌 경우에만 쓴다."""
+- 성분 이름을 그대로 적어 물으면 use는 "포함"이다. "불분명"은 질문에 유도체·비슷한·계열처럼 적힌 경우에만 쓴다.
+- 특정 성분·제품의 반입 가능 여부나 차단 이유가 질문에 하나라도 섞여 있으면 question_type은 "law"가 아니라 "status"나 "basis"다. "law"는 법·제도만 물을 때만 쓴다."""
 
 
 class _Strict(BaseModel):
@@ -54,6 +62,7 @@ class ParsedQuestion(_Strict):
     ingredients: list[IngredientMention]
     products: list[str]
     time: TimeMention
+    question_type: QuestionType
 
 
 # (지시문, 질문) → ParsedQuestion 또는 같은 모양의 dict
@@ -78,6 +87,7 @@ class InterpretedQuestion:
     as_of: date | None = None
     as_of_start: date | None = None  # 월·연도로 물었을 때의 첫날
     failed: bool = False  # LLM 호출·형식 실패. 확정 답변을 내면 안 됩니다.
+    question_type: QuestionType = "unclear"  # 호출이 실패했거나 분류하지 못하면 unclear
 
     @property
     def unmatched_mentions(self) -> tuple[str, ...]:
@@ -132,4 +142,6 @@ def interpret_question(question: str, parse: Parse, as_of: date | None = None, t
     products = tuple(name for p in parsed.products if (name := _GENERIC_NOUNS.sub("", p.strip()).strip())
                      and name not in ("제품", "캡슐", "젤리", "식품"))
     since, until = (None, as_of) if as_of else _resolve_time(parsed.time, question, today or date.today())
-    return InterpretedQuestion(tuple(included), tuple(unclear), tuple(excluded), products, until, since)
+    return InterpretedQuestion(
+        tuple(included), tuple(unclear), tuple(excluded), products, until, since, question_type=parsed.question_type
+    )
