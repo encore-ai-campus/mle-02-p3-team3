@@ -1,6 +1,6 @@
 # 검증 에이전트 — 설계와 작업 현황
 
-> 담당: 오너 3 (유종혁) · 최종 갱신: 2026-12-18
+> 담당: 오너 3 (유종혁) · 최종 갱신: 2026-12-20
 > 이 문서는 **현재 상태**를 보여 줍니다. 날짜별 기록은 [DEVLOG.md](DEVLOG.md)에 씁니다. 이 폴더가 무엇인지(역할·구조·실행법)는 [README.md](README.md)에 있습니다.
 > 노션 공유: 전체를 복사해 노션 페이지에 붙여 넣으면 표·체크박스·코드 블록이 그대로 들어갑니다. 아래 "공유와 갱신" 참고.
 
@@ -153,10 +153,13 @@ v0은 키워드 규칙입니다. 여러 개에 걸리면 I5 → I3 → I2 → I1
 | `tools/timeline.py` | 기준일 상태 계산 (`status_at`) |
 | `tools/decide_hold.py` | Gate 1 + 최종 `Verdict` 조립, 사용자 문장 |
 | `tools/check_claims.py` | Gate 2 주장 대조 |
+| `tools/check_law.py` | `law` 질문 관문: `is_law_path`, L1~L8 검사(`check_law`), 판정(`decide_law_gate1`·`decide_law`) |
+| `tools/law_answer.py` | `law` 답변 틀(원문 인용·출처·고지문), `cut_quote`, 출력 레일이 쓰는 `rebuild_law_answer` |
 | `tools/input_rail.py` | 입력 레일 I1~I5 규칙, `input_rail_node`, `after_input_rail` |
 | `tools/output_rail.py` | 출력 레일 O1·O3·O4·O5 규칙, `apply_output_rail`, `output_rail_node` |
 | `tools/freshness.py` | 출처 최종 갱신일 180일 초과 경고 (`Evidence.source_updated_at`) |
 | `tests/test_verify.py`, `tests/fixtures/state_hold_r4.json` | 테스트와 보류 샘플 |
+| `tests/test_law_gate.py` | `law` 관문 테스트(가짜 청크, L1~L8, 판정 매핑, 분기, 출력 레일, 그래프 끝까지) |
 | `tests/test_output_rail.py` | 출력 레일 테스트 (걸릴 문장, 걸리면 안 되는 부정·유보 문장, 우리가 만드는 모든 문구) |
 | `tests/test_input_rail.py` | 입력 레일 테스트 (걸릴 질문, 막으면 안 되는 질문, 골든셋 15문항) |
 | `eval.py` | 검증 평가 지표(보류 정확도, 사유 코드 정확도, 인용 불일치 등). 공통 실행기가 읽음 |
@@ -193,6 +196,8 @@ v0은 키워드 규칙입니다. 여러 개에 걸리면 I5 → I3 → I2 → I1
 - [x] 노트북·현황 문서·개발일지
 - [x] 공통 평가 실행기 뼈대(`eval/`)와 검증 지표(`members/verify/eval.py`). RAGAS 연결은 판정 모델 확정 뒤 (`eval/README.md`)
 - [x] 입력 레일 I1~I5 키워드 규칙 v0 (12/18 예정분을 앞당김)
+- [x] `law` 질문 관문(명세 #79): `is_law_path`, L1~L8, `ANSWERED` 판정, 출력 레일의 설명 문장 검사, Langfuse `law_gate`·`law_checks` 점수 (12/20, PR 리뷰 전)
+- [ ] `law` 관문 후속: 설명 문장 fail-closed(LLM 점검 호출 실패 시 설명 제거), Writer(LLM)·검색 연결, `REQUIRE_URL=True`, 법령명 칸(`shared/` 3인 리뷰), `shared/answer.py`로 틀 이동
 - [ ] 입력 레일 LLM 자체 점검 층 + NeMo 연결, 한국어 품질 확인
 - [x] 출력 레일 O1·O3·O4·O5 키워드 규칙 v0 + Supervisor 고정 노드 연결 (O2는 Gate 2의 R5)
 - [x] 출력 레일 LLM 점검 층(`output_rail_llm.py`): 키워드 위에 더 엄격하게만 얹고 기본은 꺼짐(`OUTPUT_RAIL_LLM=1`), 실패하면 키워드 결과 유지

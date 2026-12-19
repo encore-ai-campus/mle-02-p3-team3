@@ -6,6 +6,34 @@
 
 ---
 
+## 2026-12-20 (일) — `law` 질문 관문 구현
+
+법·제도 일반 질문(`question_type == "law"`)에 조문 원문 인용으로 답할 때 코드가 확인하는 관문을 명세(`docs/review/2026-12-19_law_관문_명세_초안.md`, #79)대로 구현했습니다. 기존 Gate 1·2 코드와 테스트는 바꾸지 않았고 `shared/`도 건드리지 않았습니다.
+
+**만든 것**
+
+| 파일 | 내용 |
+|---|---|
+| `tools/check_law.py` | `is_law_path(state)`(성분·제품이 섞이면 거절), L1~L8 검사 `check_law`, `decide_law_gate1`(청크 없음 → hybrid 재검색 1회 뒤 R2 보류, 시행 중 조문 없음 → R4), `decide_law`(통과 → `ANSWERED`, 실패 → RETRY(R5) 한 번 뒤 HOLD(R5), 설명 0개 → R2) |
+| `tools/law_answer.py` | 답변 틀: 설명 문장 + 원문 인용 + 출처 줄 + 고지문. `cut_quote`(LLM은 구간만 고르고 글자는 코드가 원문에서 자름), `rebuild_law_answer` |
+| `agent.py` | `gate1_node`·`gate2_node`가 `is_law_path`이면 law 경로를 탑니다. 경고는 덮어쓰지 않고 합칩니다 |
+| `tools/output_rail.py` | `ANSWERED`는 설명 문장만 검사합니다(원문·출처·고지문은 제외). O5·O1은 보류, O4는 고정 문장으로 낮춤, O3는 그 설명을 지움. 설명이 하나도 안 남으면 R2 보류(법 질문용 문구) |
+| `integration/tracing.py` | `ANSWERED`는 답변 문장을 기록하고, law 질문이면 `law_gate`(answered/retry/hold:R2 …)와 `law_checks`(걸린 L1~L8) 점수를 남깁니다 |
+
+**시험:** `members/verify/tests/test_law_gate.py` 64개(정상, L1~L8, 판정 매핑, `is_law_path`, gate 노드, 출력 레일, 그래프 끝까지)와 `integration/tests/test_tracing.py` 4개. 전체 994개 통과, `ruff check .` 통과.
+
+**지금 한계(그대로 적습니다)**
+- Writer(LLM)와 검색의 청크 반환(벡터)이 아직 없어서, 실제 질문이 이 경로로 `ANSWERED`까지 가지는 않습니다. 가짜 청크·가짜 Writer로 관문만 시험했습니다.
+- 설명 문장이 인용의 **뜻을 넘는지**는 코드로 못 잡습니다(명세 2절). 평가 문항으로 잽니다.
+- L3는 숫자를 하나씩 대조합니다(`제44조의5`를 통째로 대조하지는 않음). 조문 번호는 청크 원문과 조문 버전 ID에 있는 숫자만 허용합니다.
+- 출처 줄에 법령명이 없습니다(Evidence에 칸이 없음, 조문 번호와 청크 ID만). 칸을 더하려면 `shared/` 3인 리뷰가 필요합니다.
+- 승인 성분명은 `ingredient_id_map.csv`의 APPROVED 행입니다(이 PC 기준 이름 997개 중 88개가 3자 이하). 한 글자·숫자만·괄호 깨진 이름은 뺐고 검색의 이름 경계 규칙을 씁니다.
+- LLM 점검 호출이 **실패하면 설명을 빼는** fail-closed는 아직 아닙니다. 지금은 실패하면 키워드 결과만 씁니다(후속).
+
+**팀 결정이 필요한 것:** URL 없는 청크 인용을 막는 시점(`REQUIRE_URL`, 지금은 경고만), `shared/answer.py`로 틀 이동, 그래프의 분기 연결(`is_law_path`는 gate 노드 안에서 이미 씁니다. 그래프에서 reasoning 대신 law Writer로 보내는 연결은 승우님 몫).
+
+---
+
 ## 2026-12-18 (금) — 출력 레일 LLM 점검 층
 
 ### 한 일

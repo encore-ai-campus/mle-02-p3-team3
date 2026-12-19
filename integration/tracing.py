@@ -16,6 +16,7 @@
 import json
 import logging
 import os
+import re
 import secrets
 import sys
 import time
@@ -139,7 +140,7 @@ def _finish(record: TraceRecord, state: Mapping, error: BaseException | None) ->
 
     verdict = state.get("verdict")
     status = _get(verdict, "status")
-    answered = status in ("BLOCKED", "NOT_LISTED")
+    answered = status in ("BLOCKED", "NOT_LISTED", "ANSWERED")
     text = _get(state.get("draft"), "answer") if answered else _get(verdict, "message")
     record.output = {"status": status, "text": text}
     if status:
@@ -149,6 +150,22 @@ def _finish(record: TraceRecord, state: Mapping, error: BaseException | None) ->
         record.scores["hold_reason"] = str(reasons[0])
     if _get(verdict, "rail"):
         record.scores["rail"] = _get(verdict, "rail")
+    _law_scores(record, state, verdict)
+
+
+_LAW_CODE = re.compile(r"\bL[1-8]\b")
+
+
+def _law_scores(record: TraceRecord, state: Mapping, verdict: Any) -> None:
+    """law 질문(법·제도 일반 질문)이면 `law_gate`(answered / retry / hold:R2 …)와 걸린 검사 ID `law_checks`(L1~L8)를 남깁니다."""
+    if _get(state.get("interpretation"), "question_type") != "law" or not _get(verdict, "status"):
+        return
+    status = str(_get(verdict, "status"))
+    reasons = _get(verdict, "hold_reasons") or []
+    record.scores["law_gate"] = "hold:" + str(reasons[0]) if status == "HOLD" and reasons else status.lower()
+    notes = " ".join(_get(c, "note") or "" for c in _get(verdict, "claim_checks") or [])
+    if codes := sorted(set(_LAW_CODE.findall(notes))):
+        record.scores["law_checks"] = ",".join(codes)
 
 
 # --- 그래프 감싸기 -----------------------------------------------------------------------------------------------

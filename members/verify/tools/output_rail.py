@@ -33,6 +33,7 @@ from shared.answer import compose_answer
 from shared.contracts.schemas import Draft, ReasonCode, Verdict
 
 from .decide_hold import MESSAGES, R2_HISTORY_NOT_FOUND
+from .law_answer import NO_BASIS_MESSAGE, answer_blocks, rebuild_law_answer
 from .output_rail_llm import Judge, default_judge
 
 Action = Literal["hold_r2", "hold", "soften", "drop"]
@@ -43,6 +44,8 @@ SOFTENED_SENTENCE = "공식 자료 기준 안내입니다."
 
 # 화면이 답변 문장(draft)을 보여 주는 판정입니다. HOLD·REFUSED는 message만 보여 주므로 draft는 검사하지 않습니다.
 ANSWER_SHOWN = ("BLOCKED", "NOT_LISTED")
+# ANSWERED(law 질문 인용 답변)는 설명 문장만 검사합니다. 원문 인용·출처·고지문은 코드가 만든 줄이라 레일이 바꾸면 인용 위조가 됩니다.
+LAW_ANSWER = "ANSWERED"
 
 
 @dataclass(frozen=True)
@@ -187,13 +190,54 @@ def _clean_sentences(text: str, check: Checker = check_output) -> tuple[str, set
 def _judged_texts(draft: Draft | None, verdict: Verdict) -> list[str]:
     """LLM 점검에 보낼 문장입니다. 검사 대상 중 코드가 만든 고정 문구는 뺍니다."""
     texts: list[str] = []
-    if draft is not None and verdict.status in ANSWER_SHOWN:
+    if draft is not None and verdict.status == LAW_ANSWER:
+        texts += [c.text for c in draft.claims if c.text != SOFTENED_SENTENCE]
+        texts += _answer_loose_lines(draft)
+    elif draft is not None and verdict.status in ANSWER_SHOWN:
         texts += [c.text for c in draft.claims if c.kind not in _TEMPLATE_KINDS]
         if draft.answer and draft.answer != compose_answer(draft.claims):
             texts += _sentences(draft.answer)
     if verdict.message:
         texts += _sentences(verdict.message)
     return list(dict.fromkeys(t for t in texts if t not in _FIXED_SENTENCES))
+
+
+def _answer_loose_lines(draft: Draft) -> list[str]:
+    """ANSWERED 답변에서 어느 claim에도 속하지 않는 줄(원문·출처·고지문이 아닌 말)입니다."""
+    return answer_blocks(draft.answer, draft.claims)[1]
+
+
+def _apply_law_rail(draft: Draft, verdict: Verdict, check: Checker) -> tuple[Draft, Verdict]:
+    """ANSWERED: 설명 문장을 하나씩 검사합니다. O5·O1은 보류, O4는 고정 문장으로 낮추고, O3는 그 설명을 지웁니다.
+
+    설명이 하나도 남지 않으면(모두 지워졌거나 낮춰졌으면) 근거 없음 보류(R2, 법 질문용 문구)로 바꿉니다. 레일 앞뒤에서 같은 답이
+    다르게 판정되지 않게 하려는 것이고, 설명 없이 원문만 나가는 답은 만들지 않습니다(명세 7절).
+    """
+    fired: set[str] = set()
+    kept = []
+    for claim in draft.claims:
+        hit = check(claim.text)
+        if hit is None:
+            kept.append(claim)
+            continue
+        fired.add(hit.rail_id)
+        if hit.action == "soften":
+            kept.append(claim.model_copy(update={"text": SOFTENED_SENTENCE}))
+    for line in _answer_loose_lines(draft):  # Gate 2(L8)가 막지만, 그래도 새어 든 말은 보류로 돌립니다.
+        if (hit := check(line)) is not None:
+            fired.update({hit.rail_id, "O1"})
+    if not fired:
+        return draft, verdict
+    if fired & {"O5", "O1"}:
+        return draft, _hold(verdict, fired)
+    if not any(c.text != SOFTENED_SENTENCE for c in kept):
+        return draft, verdict.model_copy(update={
+            "status": "HOLD", "hold_reasons": [ReasonCode.R2], "message": NO_BASIS_MESSAGE, "rail": _label(fired),
+        })
+    new_draft = draft.model_copy(update={
+        "claims": kept, "answer": rebuild_law_answer(draft.answer, draft.claims, kept),
+    })
+    return new_draft, verdict.model_copy(update={"rail": _label(fired)})
 
 
 def apply_output_rail(
@@ -212,6 +256,9 @@ def apply_output_rail(
 
     def check(text: str | None) -> OutputRail | None:
         return _stricter(check_output(text), extra.get(text or ""))
+
+    if draft is not None and verdict.status == LAW_ANSWER:
+        return _apply_law_rail(draft, verdict, check)
 
     fired: set[str] = set()
     new_draft = draft
