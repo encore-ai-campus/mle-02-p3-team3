@@ -31,7 +31,11 @@ REASON_DEFINITIONS: dict[ReasonCode, str] = {
 }
 
 Source = Literal["block_ingredient", "block_product", "law_article", "dur", "raw_material", "notice"]
-ClaimKind = Literal["status", "rule", "article", "date", "condition", "other"]
+# explanation: LLM이 쓰는 설명 문장입니다. 청크 ID를 인용하고 quote에 원문 구절을 담아야 하며, 지금은 검증이 문장 틀을 만들 수 없어 모두 반려합니다.
+ClaimKind = Literal["status", "rule", "article", "date", "condition", "explanation", "other"]
+# 질문 유형: status 판정, basis 근거·Multi-hop, law 법·제도 일반, unclear 분류하지 못함
+QuestionType = Literal["status", "basis", "law", "unclear"]
+SearchMode = Literal["graph", "vector", "hybrid"]
 
 
 class Interpretation(BaseModel):
@@ -42,6 +46,7 @@ class Interpretation(BaseModel):
     excluded: list[str] = Field(default_factory=list)  # 없다·뺐다고 한 성분
     products: list[str] = Field(default_factory=list)
     failed: bool = False  # LLM 호출·형식 실패. 확정 답변을 내면 안 됩니다.
+    question_type: QuestionType = "unclear"  # Supervisor가 검색 방식을 고를 때 참고합니다. 분류하지 못하면 unclear
 
 
 class Evidence(BaseModel):
@@ -90,6 +95,8 @@ class RetrievalResult(BaseModel):
     entities: list[str]
     match_tier: int | None
     unmatched_mentions: list[str] = Field(default_factory=list)
+    search_mode: SearchMode | None = None  # 이 결과를 만든 검색 방식. 없으면 기록하지 않은 것
+    fallback_used: bool = False  # 첫 검색이 부족해 다른 방식으로 다시 찾은 결과인지
     chunks: list[Evidence]
     nodes: list[Evidence] = Field(default_factory=list)
     paths: list[EvidencePath]
@@ -106,6 +113,8 @@ class Claim(BaseModel):
     text: str
     kind: ClaimKind
     evidence_ids: list[str] = Field(default_factory=list)
+    # kind="explanation"일 때 인용한 청크 원문의 구절입니다. 검증이 청크 text에 실제로 있는지 대조합니다.
+    quote: str | None = None
 
 
 class Draft(BaseModel):
@@ -129,7 +138,8 @@ class ClaimCheck(BaseModel):
 class Verdict(BaseModel):
     """검증 결과와 보류 사유, 근거를 확인하지 못한 주장을 전달합니다."""
 
-    status: Literal["BLOCKED", "NOT_LISTED", "HOLD", "REFUSED", "RETRY"]
+    # ANSWERED: 법·제도 일반 질문에 인용 근거로 답했다는 뜻이며 차단 여부를 판정한 것이 아닙니다. 이름은 팀 협의로 바뀔 수 있습니다.
+    status: Literal["BLOCKED", "NOT_LISTED", "ANSWERED", "HOLD", "REFUSED", "RETRY"]
     hold_reasons: list[ReasonCode] = Field(default_factory=list)
     unsupported_claims: list[str] = Field(default_factory=list)
     claim_checks: list[ClaimCheck] = Field(default_factory=list)
@@ -137,3 +147,13 @@ class Verdict(BaseModel):
     rail: str | None = None
     # 판정과 별개로 사용자에게 알릴 주의. 예: 출처 최종 갱신일이 180일을 넘으면 "자료 기준일" 경고(수정본 8쪽).
     warnings: list[str] = Field(default_factory=list)
+
+
+class Decision(BaseModel):
+    """Supervisor가 결정 지점마다 고른 행동의 기록입니다. 화면·추적·trajectory 평가가 읽습니다."""
+
+    point: Literal["first_search", "gate1", "gate2"]  # 결정 지점 ① 첫 검색 ② Gate 1 불통과 ③ Gate 2 불통과
+    action: Literal["search", "fallback", "rewrite", "hold"]
+    search_mode: SearchMode | None = None  # search·fallback일 때만
+    reason: str = ""  # 고른 이유 한 줄
+    source: Literal["llm", "rule"] = "rule"  # LLM이 골랐는지, LLM 실패·목록 밖 값이라 규칙표가 대신했는지

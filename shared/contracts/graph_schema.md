@@ -89,6 +89,8 @@ flowchart LR
 ### Chunk (벡터 검색·인용 검증의 단위)
 `doc_id`(= `DOC-{기관}-{문서 해시}-{청크 번호}`), `url`, `text`, `embedding`, `published_at`(원문 게시일), `observed_at`.
 
+**청크 종류와 성분 레코드 청크 (제안, 미결 10).** 지금까지 `Chunk`는 조문·공고 원문만 가리켰다. 벡터 검색이 성분 지정 사유도 찾을 수 있도록 성분 레코드(한글명·영문명·기타명칭·지정사유·공고번호·지정일·해제일을 한 문단으로 펼친 것)를 `source="block_ingredient"` 청크로 둔다. 이 청크는 **관계를 만들지 않고** `Chunk.ingredient_id`(= `Ingredient.canonical_id`) 속성으로만 가리킨다. 속성 하나를 더하는 것이고 기존 청크에는 영향이 없다. 청크가 그래프 경로 없이 단독으로 나온 경우 차단 여부를 확정하지 않는 원칙(2절)은 그대로다.
+
 ## 4. 관계 (9종)
 
 | 관계 | 방향 | 속성 | 만드는 규칙 |
@@ -150,6 +152,10 @@ State 계약(`PathEdge`, `EvidencePath`)은 수정본 용어를 쓰고, 그래�
 | `GraphState.as_of` | `query_as_of`(질문의 기준일). 계약에는 `data_as_of`가 없다. 180일 자료 기준일 경고는 `source_updated_at`으로 판정한다 |
 | `RetrievalResult.entities` / `unmatched_mentions` | `CONTAINS.reviewed=true`인 성분 → `entities`. `reviewed=false`이거나 매칭 실패한 표기 → `unmatched_mentions` (2절 원칙 4) |
 | `Evidence.source_updated_at` | 원천의 최종 갱신일. 후보: 제품은 I2715 `LAST_UPDT_DTM`, 법·공고 청크는 `Chunk.published_at`. 성분 목록(15132686)에는 갱신일 필드가 없다. 모르면 null로 두며, null이면 경고하지 않는다 (9절 미결 5) |
+| `Interpretation.question_type` | 그래프에 대응 없음. 질문 해석 결과(`status`/`basis`/`law`/`unclear`)로 Supervisor가 검색 방식을 고를 때 참고 |
+| `RetrievalResult.search_mode` / `fallback_used` | 그래프에 대응 없음. 이 결과를 만든 검색 방식(`graph`/`vector`/`hybrid`)과 fallback 여부 |
+| `GraphState.decisions` | 그래프에 대응 없음. Supervisor가 결정 지점마다 고른 행동(`Decision`)을 쌓는 기록 |
+| `Claim.quote` | `Chunk.text` 안의 구절. `kind="explanation"` 주장이 인용한 청크 원문에 실제로 있어야 한다 |
 
 #### 검색 에이전트가 지킬 전달 규칙 (검증 구현 기준)
 
@@ -214,3 +220,4 @@ OPTIONS {indexConfig: {`vector.dimensions`: <DIM>, `vector.similarity_function`:
 7. **`match_tier` 4단계(퍼지 매칭)를 R1로 볼지**: 검증은 `match_tier` 값을 보지 않는다. 4단계 연결을 확정 근거로 쓸지 정한다.
 8. **항·호 범위 속성**: Article이 항·호 단위까지 가리킬 때 `paragraph_no`와 `item_no`를 나눌지, 키의 `ALL` 자리 표기(예: `①-0`)와 속성을 어떻게 맞출지. v1은 조 전체만이라 필요해질 때 정한다.
 9. **같은 본문, 다른 시행일**: 같은 키·같은 버전에 다른 본문이 오면 적재를 보류한다(12/16 결정안). 서로 다른 시행일에 같은 본문이 오는 경우를 별도 법적 버전으로 유지할지.
+10. **성분 레코드 청크와 청크 종류**(12/19 제안, `docs/review/2026-12-19_구조_전수검토와_전환_제안.md` 5.5절): 성분 레코드를 `source="block_ingredient"` 청크로 두고 `Chunk.ingredient_id` 속성으로 가리키는 안. `kind`를 따로 두지 않고 `Evidence.source`를 그대로 쓴다. 임베딩 모델·차원(미결 3)과 함께 정한다.
