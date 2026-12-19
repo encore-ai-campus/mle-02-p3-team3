@@ -24,11 +24,12 @@ from shared.contracts.schemas import (
 TODAY = date(2026, 12, 18)
 
 
-def fake(ingredients=(), products=(), kind="none", text=""):
+def fake(ingredients=(), products=(), kind="none", text="", question_type="status"):
     answer = {
         "ingredients": [{"text": name, "use": use} for name, use in ingredients],
         "products": list(products),
         "time": {"type": kind, "text": text},
+        "question_type": question_type,
     }
     return lambda system, question: answer
 
@@ -212,3 +213,17 @@ def test_days_in_the_same_state_are_merged_into_one_sentence():
     notes = today_notes(blocked_since_feb_2026(), [date(2026, 1, 1), date(2026, 1, 31)], TODAY)
 
     assert notes == ["2026-01-01·2026-01-31에는 성분 ING-000200은 지정 전 상태였지만, 오늘(2026-12-18)은 반입차단 대상입니다."]
+
+
+def test_question_type_is_written_to_the_interpretation_and_failure_leaves_it_unclear():
+    state = initial_state("해제 기준이 뭐예요?", read_question=False)
+
+    law = interpret_node(state, fake(question_type="law"), TODAY)
+    assert law["interpretation"].question_type == "law"
+
+    def broken(system, question):
+        raise RuntimeError("no key")
+
+    failed = interpret_node(state, broken, TODAY)
+    assert failed["interpretation"].failed
+    assert failed["interpretation"].question_type == "unclear"

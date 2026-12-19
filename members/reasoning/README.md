@@ -9,7 +9,7 @@
 
 | 노드 | 파일 | 읽는 칸 → 쓰는 칸 | 역할 |
 |---|---|---|---|
-| `interpret_node` | `agent.py` | question, as_of → interpretation, as_of, as_of_start, verdict | LLM이 질문에서 성분·제품·시점만 뽑고, 기준일은 코드가 계산합니다. 해석 실패는 R1, 날짜 불명은 R4 보류입니다. |
+| `interpret_node` | `agent.py` | question, as_of → interpretation, as_of, as_of_start, verdict | LLM이 질문에서 성분·제품·시점과 질문 유형(`question_type`: status·basis·law·unclear)만 뽑고, 기준일은 코드가 계산합니다. 해석 실패는 R1, 날짜 불명은 R4 보류입니다. |
 | `reasoning_node` | `agent.py` | question, as_of, retrieval → draft | 경로를 조립하고 답변 초안을 만듭니다. 경로가 하나라도 미완성이면 **빈 초안**을 내서 재작성·보류로 이어지게 합니다. |
 | `today_note_node` | `agent.py` | verdict, retrieval → verdict.warnings | 기준일 결과가 오늘과 다르면 두 결과를 경고로 함께 보입니다. 판정값은 바꾸지 않습니다. |
 

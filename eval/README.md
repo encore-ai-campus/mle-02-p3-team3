@@ -44,6 +44,16 @@ DERIVED = {"my_summary": ["metric_a", "metric_b"]}   # 선택: 구성 지표 평
 지표 이름이 에이전트 사이에서 겹치면 오류입니다. 검증 에이전트 지표(`members/verify/eval.py`)는 이미 들어 있습니다:
 `status_accuracy`, `hold_on_hold`, `answer_on_confirmed`, `hold_accuracy`(앞 둘의 평균, 수정본 6장 보류 정확도), `reason_code_accuracy`, `citation_mismatch`(목표 0건).
 
+## 질문 유형 측정 (`check_question_type.py`)
+
+질문 해석의 `question_type` 분류를 문장 세트(`interpretation_set.jsonl`)로 잽니다. 실제 OpenAI를 부르며 문장이 전송됩니다.
+
+```
+uv run python -m eval.check_question_type --repeat 3
+```
+
+문장은 구현자가 쓴 것이라 최종 성능이 아니라 지시문을 바꿀 때의 회귀 확인용입니다. 구현자가 아닌 사람이 쓴 문장으로 다시 확인해야 합니다.
+
 ## 리포트
 
 `meta`(골든셋, 문항 수, 반복, 파이프라인, 시작 시각), `summary`(지표별 `n`, `mean`, `std`, `total`, `per_repeat_mean`),
