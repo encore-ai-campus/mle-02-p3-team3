@@ -27,6 +27,7 @@ EXAMPLES = (
 STATUS_LABELS = {
     "BLOCKED": "반입차단 대상",
     "NOT_LISTED": "반입차단 목록에 해당 없음",
+    "ANSWERED": "법령 근거 안내 (반입 가능 여부 판정 아님)",
     "HOLD": "보류 (확정하지 않음)",
     "REFUSED": "답변 거절",
 }
@@ -71,11 +72,11 @@ def _get(obj: Any, name: str, default: Any = None) -> Any:
 def show(state: dict) -> None:
     verdict = state.get("verdict")
     status = _get(verdict, "status")
-    answered = status in ("BLOCKED", "NOT_LISTED")
+    answered = status in ("BLOCKED", "NOT_LISTED", "ANSWERED")
     # 확정하지 않은 판정에서는 초안 문장을 보여 주지 않습니다.
     text = _get(state.get("draft"), "answer") if answered else _get(verdict, "message")
 
-    box = {"BLOCKED": st.error, "NOT_LISTED": st.success}.get(status, st.warning)
+    box = {"BLOCKED": st.error, "NOT_LISTED": st.success, "ANSWERED": st.info}.get(status, st.warning)
     box(STATUS_LABELS.get(status, f"알 수 없는 상태: {status}"))
     if text:
         st.text(text)

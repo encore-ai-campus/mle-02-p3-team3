@@ -7,6 +7,7 @@ import pytest
 from streamlit.testing.v1 import AppTest
 
 from integration import supervisor
+from shared.contracts.schemas import Verdict
 
 ROOT = Path(__file__).resolve().parents[2]
 APP = str(ROOT / "integration" / "app.py")
@@ -38,6 +39,27 @@ def test_verdict_and_path_are_shown(monkeypatch):
 
     assert app.code[0].value == " → ".join(fixture["retrieval"]["paths"][0]["node_ids"])
     assert [e.value for e in app.error]  # 지정 중인 성분은 반입차단으로 표시
+
+
+def test_answered_shows_the_answer_without_a_verdict_colour(monkeypatch):
+    fixture = json.loads((ROOT / "shared/data/fixtures/state_after_reasoning.json").read_text(encoding="utf-8"))
+    real = supervisor.default_nodes()
+    nodes = {
+        **real,
+        "search": lambda state: {"retrieval": fixture["retrieval"]},
+        "gate1": lambda state: {"verdict": None},
+        "reasoning": lambda state: {"draft": fixture["draft"]},
+        "gate2": lambda state: {"verdict": Verdict(status="ANSWERED")},
+    }
+    monkeypatch.setattr(supervisor, "default_nodes", lambda: nodes)
+    app = AppTest.from_file(APP, default_timeout=30).run()
+    app.button[0].click().run()
+    next(b for b in app.button if b.label == "확인").click().run()
+
+    assert not app.exception
+    assert [i.value for i in app.info] == ["법령 근거 안내 (반입 가능 여부 판정 아님)"]
+    assert fixture["draft"]["answer"] in [t.value for t in app.text]
+    assert not app.error and not app.success
 
 
 @pytest.mark.parametrize("exc", [FileNotFoundError("secret-path"), RuntimeError("bolt://secret-host")])
