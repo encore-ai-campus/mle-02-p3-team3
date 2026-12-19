@@ -217,3 +217,27 @@ def test_existing_chunk_with_a_different_text_stops_the_write_and_is_reported_by
 
     assert _main(articles, db, monkeypatch, *_approved(articles))[0] == 2
     assert db.writes == []
+
+
+class _GoesStaleAfterWrite(FakeDB):
+    """쓴 직후 사후 확인에서 문제가 보이는 가짜 DB입니다."""
+
+    def run(self, query, **parameters):
+        result = super().run(query, **parameters)
+        if "MERGE" in query:
+            self.stale = 1
+        return result
+
+
+def test_failed_check_after_the_write_is_reported_as_such_with_its_own_exit_code(
+    articles, monkeypatch, capsys
+):
+    db = _GoesStaleAfterWrite()
+
+    code, _ = _main(articles, db, monkeypatch, *_approved(articles))
+
+    assert code == 3
+    message = capsys.readouterr().err
+    assert "쓰기 후 확인 실패" in message and "run-1" in message
+    assert "중단:" not in message
+    assert db.chunks  # 이미 커밋된 배치가 있다

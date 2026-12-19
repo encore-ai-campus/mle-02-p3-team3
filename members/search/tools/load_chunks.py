@@ -116,6 +116,10 @@ def _read_state(tx: Any, plan: Plan) -> dict[str, int]:
     }
 
 
+class PostWriteCheckError(Exception):
+    """쓰기를 마친 뒤 확인에서 문제가 보였습니다. 이미 커밋된 배치가 있을 수 있습니다."""
+
+
 def read_target(session: Any, plan: Plan) -> tuple[int, int, list[str]]:
     """읽기만 합니다. 새로 생길 (청크, 관계) 건수와, 쓰기 전에 해결할 문제 목록을 돌려줍니다."""
     state = session.execute_read(_read_state, plan)
@@ -133,14 +137,6 @@ def read_target(session: Any, plan: Plan) -> tuple[int, int, list[str]]:
             f"같은 ID인데 본문·URL·항·호가 다른 청크 {state['stale']}개가 이미 있습니다"
         )
     return len(plan.rows) - state["chunks"], len(plan.rows) - state["links"], problems
-
-
-def check_target(session: Any, plan: Plan) -> tuple[int, int]:
-    """쓰기 전 확인입니다. 문제가 있으면 멈추고, 없으면 새로 생길 (청크, 관계) 건수를 돌려줍니다."""
-    new_chunks, new_links, problems = read_target(session, plan)
-    if problems:
-        raise UsageError("; ".join(problems))
-    return new_chunks, new_links
 
 
 def _merge_batch(tx: Any, rows: list[dict], run_id: str) -> None:
@@ -248,13 +244,18 @@ def main(
                     )
                 batches = write_chunks(session, plan, args.run_id, args.batch_size)
                 print(f"회차 {args.run_id}: 커밋한 배치 {batches}개", file=out)
-                left = check_target(session, plan)
-                if left != (0, 0):
-                    raise RuntimeError(
-                        f"적재 후에도 빠진 건수가 있습니다: 청크 {left[0]}, 관계 {left[1]}"
+                left_chunks, left_links, problems = read_target(session, plan)
+                if (left_chunks, left_links) != (0, 0) or problems:
+                    raise PostWriteCheckError(
+                        f"쓰기 후 확인 실패(회차 {args.run_id}): 빠진 청크 {left_chunks}, "
+                        f"빠진 관계 {left_links}, 주의 {problems or '없음'}. "
+                        "이미 커밋된 배치가 있을 수 있으니 다시 쓰지 말고 --check로 상태를 먼저 본다"
                     )
         finally:
             driver.close()
+    except PostWriteCheckError as exc:
+        print(str(exc), file=sys.stderr)
+        return 3
     except (UsageError, ValueError, OSError) as exc:
         print(f"중단: {exc}", file=sys.stderr)
         return 2
