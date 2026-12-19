@@ -24,7 +24,7 @@ uv run --no-project --python 3.12 --with-requirements requirements.txt python -m
 
 ## 골든셋 형식 (`shared/data/golden_set.jsonl`, 한 줄에 한 문항)
 
-필수(업무분장 PDF): `question`, `ground_truth`, `expected_status`(BLOCKED / NOT_LISTED / HOLD / REFUSED), `expected_path`.
+필수(업무분장 PDF): `question`, `ground_truth`, `expected_status`(BLOCKED / NOT_LISTED / ANSWERED / HOLD / REFUSED), `expected_path`.
 선택: `id`(있으면 중복 불가), `qtype`, `as_of`(시점 문항 기준일), `expected_reasons`(HOLD 문항에서 인정하는 대표 사유, 예 `["R3"]`).
 모르는 칸은 오타를 막으려고 거부합니다. 칸을 늘릴 때는 `eval/golden.py`의 `GoldenItem`을 고칩니다.
 잘못된 줄은 줄 번호와 함께 한꺼번에 보고합니다. 예시는 `eval/tests/fixtures/golden_sample.jsonl`(가상 데이터)입니다.
