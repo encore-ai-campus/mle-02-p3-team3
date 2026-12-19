@@ -110,7 +110,7 @@ def test_default_input_paths_are_inside_repo():
 )
 def test_include_pending_loads_all_ingredients_but_default_stays_reviewed_scope():
     default = run_load.build_bundle(run_load.PRODUCTS, run_load.INGREDIENTS, run_load.ID_MAP)
-    assert (len(default.ingredients), len(default.blocked_by), len(default.exclusions)) == (4, 4, 314)
+    assert (len(default.ingredients), len(default.blocked_by), len(default.exclusions)) == (317, 317, 1)
 
     full = run_load.build_bundle(
         run_load.PRODUCTS, run_load.INGREDIENTS, run_load.ID_MAP, include_pending=True
@@ -123,7 +123,7 @@ def test_include_pending_loads_all_ingredients_but_default_stays_reviewed_scope(
     assert full.contains == ()
     assert full.exclusions == ()
     assert full.manifest.snapshot_manifest_id == run_load.ALL_MANIFEST_ID
-    # 승인된 4건은 두 범위에서 같은 값이어야 한다
+    # 승인된 성분은 두 범위에서 같은 값이어야 한다
     assert {i.canonical_id for i in default.ingredients} <= {i.canonical_id for i in full.ingredients}
 
 
