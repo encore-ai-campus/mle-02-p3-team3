@@ -89,6 +89,14 @@ flowchart LR
 ### Chunk (벡터 검색·인용 검증의 단위)
 `doc_id`(= `DOC-{기관}-{문서 해시}-{청크 번호}`), `url`, `text`, `embedding`, `published_at`(원문 게시일), `observed_at`.
 
+조문 청크는 아래 속성을 더 가진다(12/20 추가, `members/search/tools/load_chunks.py`가 만든다).
+
+| 속성 | 의미 |
+|---|---|
+| `paragraph` | 청크가 속한 항 번호. 항이 없으면 null |
+| `item` | 청크가 속한 호 번호. 호가 없으면 null |
+| `created_run` | 이 청크를 만든 적재 회차 ID. 되돌릴 때 이 값으로 고른다. 기존 청크를 갱신해도 바꾸지 않는다 |
+
 ## 4. 관계 (9종)
 
 | 관계 | 방향 | 속성 | 만드는 규칙 |
@@ -101,7 +109,7 @@ flowchart LR
 | `HAS_VERSION` | Article, Rule → ArticleVersion | | 시행일별 조문·호 본문 |
 | `RELATED_BASIS` | Product → ArticleVersion | `evidence_doc_id`(필수) | 개별 처분 근거 CANDIDATE |
 | `DISPOSED_UNDER` | Product → ArticleVersion | `evidence_doc_id`(필수) | 개별 처분 근거 VERIFIED |
-| `EVIDENCED_BY` | ArticleVersion → Chunk | | 조문 원문 청크 |
+| `EVIDENCED_BY` | ArticleVersion → Chunk | `created_run`(이 관계를 만든 적재 회차 ID) | 조문 원문 청크 |
 
 공고 원문은 `EVIDENCED_BY`가 아니라 `BLOCKED_BY.notice_doc_id`로 연결한다. 다른 성분의 공고가 섞이지 않게 하기 위해서다. Retriever는 공고 청크와 조문 청크를 모두 `evidence_ids`에 넣는다.
 
