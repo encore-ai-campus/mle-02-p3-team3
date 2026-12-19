@@ -1,5 +1,7 @@
 # Neo4j 데이터 적재 구조 조사
 
+> 이 문서는 아래 조사 기준 절에 기록한 과거 `origin/main` 스냅샷을 보존한 보고서이며 현재 코드 현황표가 아닙니다. 갱신된 검색 모듈 상태는 [데이터·검색 현황](../sections/search.md)에서 확인하세요.
+
 ## 1. 한 줄 결론
 
 `origin/main`에는 승인 범위의 변환기와 적재기(머지된 PR #33)가 있지만 실행 래퍼 `shared/graph/run_load.py`는 열린 PR #36 브랜치에만 있고, 제품·성분·규칙 및 지정/해제 이력까지만 적재하며 제품-성분 연결·조문·청크·벡터는 아직 적재하지 않는다 (`shared/graph/transform.py:5-6,267-377`; `shared/graph/loader.py:43-90,258-287`; PR #36 `shared/graph/run_load.py:25-35`).
