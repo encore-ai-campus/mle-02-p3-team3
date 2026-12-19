@@ -17,11 +17,13 @@ from .multi_hop import GraphPathRow
 _PATHS = """
 MATCH (i:Ingredient)-[e:BLOCKED_BY]->(r:Rule)
 WHERE i.canonical_id IN $ingredient_ids
-OPTIONAL MATCH (r)-[:BASED_ON]->(a:Article)-[:HAS_VERSION]->(v:ArticleVersion)
+OPTIONAL MATCH (r)-[:BASED_ON]->(a:Article)
+OPTIONAL MATCH (a)-[:HAS_VERSION]->(v:ArticleVersion)
 WITH i, e, r, a, v
 ORDER BY a.work_id, v.effective_from
 RETURN i.canonical_id AS ingredient_id, properties(i) AS ingredient,
        r.rule_id AS rule_id, properties(r) AS rule, properties(e) AS edge,
+       count(DISTINCT a) > count(DISTINCT CASE WHEN v IS NOT NULL THEN a END) AS has_unversioned_basis,
        collect(CASE WHEN v IS NOT NULL THEN {work_id: a.work_id, version: properties(v)} END) AS versions
 ORDER BY ingredient_id, edge.designated_at, rule_id
 """
@@ -91,6 +93,7 @@ def _row(record: Any, as_of: date) -> GraphPathRow:
     return GraphPathRow(
         ingredient_id=ingredient_id,
         paths=[path.model_dump(mode="json")],
+        has_unversioned_basis=record.get("has_unversioned_basis", False),
         # 성분 근거는 검색 노드가 원천 스냅샷에서 이미 만들었으므로 여기서 다시 만들지 않습니다.
         nodes=[item.model_dump(mode="json") for item in (rule_evidence, *laws)],
         chunks=[],

@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Iterable, Mapping
-from typing import Any, TypedDict
+from typing import Any, NotRequired, TypedDict
 
 from shared.contracts.schemas import Evidence, EvidencePath, RetrievalResult
 
@@ -29,6 +29,7 @@ class GraphPathRow(TypedDict):
     paths: list[dict[str, Any]]
     nodes: list[dict[str, Any]]
     chunks: list[dict[str, Any]]
+    has_unversioned_basis: NotRequired[bool]
 
 
 def _merge_evidence(

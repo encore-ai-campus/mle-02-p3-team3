@@ -181,9 +181,17 @@ def _with_law_basis(rows: list[GraphPathRow]) -> list[GraphPathRow]:
     검증은 조문 근거가 없는 경로를 시행 중으로 보고, 이력 일부만 보내면 기준일 상태가 달라질 수 있습니다.
     경로의 node_ids가 성분과 Rule뿐이면 조문 버전이 없는 것입니다.
     """
-    unsupported = {row["ingredient_id"] for row in rows if any(len(p["node_ids"]) <= 2 for p in row["paths"])}
+    unsupported = {
+        row["ingredient_id"]
+        for row in rows
+        if row.get("has_unversioned_basis")
+        or any(len(p["node_ids"]) <= 2 for p in row["paths"])
+    }
     if unsupported:
-        _LOG.warning("근거 조문 버전이 없는 지정이 있어 경로를 보내지 않습니다: %s", sorted(unsupported))
+        _LOG.warning(
+            "근거 조문 버전이 없는 지정이 있어 경로를 보내지 않습니다: %s",
+            sorted(unsupported),
+        )
     return [row for row in rows if row["ingredient_id"] not in unsupported]
 
 

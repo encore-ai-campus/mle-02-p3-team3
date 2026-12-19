@@ -23,6 +23,7 @@ from shared.contracts.schemas import (
 )
 
 from .check_claims import ClaimReport
+from .follow_up import follow_up_questions
 from .timeline import blocking_paths, ingredient_statuses, is_active
 
 R1, R2, R3, R4, R5, R6, R7 = (ReasonCode(f"R{i}") for i in range(1, 8))
@@ -107,6 +108,7 @@ def decide_gate1(retrieval: RetrievalResult | None, as_of: date, retries: int = 
     active = [p for p in paths if is_active(p.edge, as_of)]
     reasons: set[ReasonCode] = {R2} if missing else set()
     details: dict[ReasonCode, str] = {}
+    follow_up = ""
 
     if active:
         # 조문 시행일 이전: 경로 위 법 조문이 기준일에 아직 시행되지 않았으면 그 경로는 쓸 수 없습니다.
@@ -118,7 +120,9 @@ def decide_gate1(retrieval: RetrievalResult | None, as_of: date, retries: int = 
         conditional = [p for p in active if p.condition_text]
         if conditional:
             reasons.add(R3)
-            details[R3] = conditional[0].condition_text
+            conditions = list(dict.fromkeys(p.condition_text for p in conditional if p.condition_text))
+            details[R3] = " / ".join(conditions)
+            follow_up = follow_up_questions(conditions)
 
         for p in active:
             if p.edge.legal_rule_id and p.edge.legal_rule_id != p.edge.rule_id:
@@ -151,6 +155,8 @@ def decide_gate1(retrieval: RetrievalResult | None, as_of: date, retries: int = 
         return _r2_only(missing, retries, statuses)  # 다른 사유가 없으면 재검색으로 경로를 찾아볼 수 있음
     top = ordered[0]
     text = _message(top, condition=details.get(R3, ""), detail=details.get(R6, ""))
+    if top == R3:
+        text = f"{text} {follow_up}"  # 조건에 해당하는지는 질문만으로 알 수 없어 되묻습니다.
     return Gate1Result("HOLD", ordered, text, statuses)
 
 
