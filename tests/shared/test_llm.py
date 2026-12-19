@@ -83,7 +83,7 @@ def test_missing_key_is_llm_unavailable(tmp_path, content):
 
 
 def test_interpretation_defaults_to_empty_and_not_failed():
-    assert Interpretation().model_dump() == {"included": [], "unclear": [], "excluded": [], "products": [], "failed": False}
+    assert Interpretation().model_dump() == {"included": [], "unclear": [], "excluded": [], "products": [], "failed": False, "question_type": "unclear"}
 
 
 def test_model_defaults_and_can_be_changed_by_environment_or_dotenv(tmp_path):

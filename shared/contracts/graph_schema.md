@@ -150,6 +150,10 @@ State 계약(`PathEdge`, `EvidencePath`)은 수정본 용어를 쓰고, 그래�
 | `GraphState.as_of` | `query_as_of`(질문의 기준일). 계약에는 `data_as_of`가 없다. 180일 자료 기준일 경고는 `source_updated_at`으로 판정한다 |
 | `RetrievalResult.entities` / `unmatched_mentions` | `CONTAINS.reviewed=true`인 성분 → `entities`. `reviewed=false`이거나 매칭 실패한 표기 → `unmatched_mentions` (2절 원칙 4) |
 | `Evidence.source_updated_at` | 원천의 최종 갱신일. 후보: 제품은 I2715 `LAST_UPDT_DTM`, 법·공고 청크는 `Chunk.published_at`. 성분 목록(15132686)에는 갱신일 필드가 없다. 모르면 null로 두며, null이면 경고하지 않는다 (9절 미결 5) |
+| `Interpretation.question_type` | 그래프에 대응 없음. 질문 해석 결과(`status`/`basis`/`law`/`unclear`)로 Supervisor가 검색 방식을 고를 때 참고 |
+| `RetrievalResult.search_mode` / `fallback_used` | 그래프에 대응 없음. 이 결과를 만든 검색 방식(`graph`/`vector`/`hybrid`)과 fallback 여부 |
+| `GraphState.decisions` | 그래프에 대응 없음. Supervisor가 결정 지점마다 고른 행동(`Decision`)을 쌓는 기록 |
+| `Claim.quote` | `Chunk.text` 안의 구절. `kind="explanation"` 주장이 인용한 청크 원문에 실제로 있어야 한다 |
 
 #### 검색 에이전트가 지킬 전달 규칙 (검증 구현 기준)
 

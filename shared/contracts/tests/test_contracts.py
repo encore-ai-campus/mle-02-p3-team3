@@ -54,7 +54,7 @@ def test_verdict_accepts_documented_reasons_only():
 def test_claim_requires_declared_kind():
     assert Claim(claim_id="c1", text="x", kind="other").evidence_ids == []
     with pytest.raises(ValidationError):
-        Claim(claim_id="c1", text="x", kind="explanation")
+        Claim(claim_id="c1", text="x", kind="chat")
 
 
 def test_source_updated_at_and_warnings_are_optional_additions():
