@@ -39,13 +39,13 @@
 
 ![mockup](docs/images/mockup.png)
 
-> **예시 데이터로 만든 목업**이며 실제 검색과 연결되어 있지 않습니다([docs/mockups](docs/mockups/README.md)). Streamlit 통합 앱은 아직 구현 전입니다.
+> **예시 데이터로 만든 목업**이며 실제 검색과 연결되어 있지 않습니다([docs/mockups](docs/mockups/README.md)). 실제 연결된 최소 시연 화면은 `integration/app.py`입니다.
 
-### 처리 흐름과 구현 현황 (2026-12-18 기준)
+### 목표 처리 흐름과 구현 현황 (2026-12-19 기준)
 
 ![architecture](docs/images/architecture.png)
 
-> 보라색은 main에 반영됨, 주황 점선은 제안·진행 중, 회색 점선은 미구현입니다.
+> 구조는 [구조 전수 검토와 전환 제안](docs/review/2026-12-19_구조_전수검토와_전환_제안.md) 5.2의 목표 구조입니다(팀 합의 전). 보라색은 main에 반영됨, 노란색은 일부만 구현, 주황 점선은 PR #70(합의 전), 회색 점선은 미구현입니다.
 
 ## 3. 주요 기능
 
@@ -58,22 +58,28 @@
 ## 4. 아키텍처
 
 ```mermaid
-flowchart LR
-    Q([질문·기준일]) --> IR[입력 레일]
+flowchart TB
+    Q([Streamlit 질문 입력]) --> IR["입력 레일 (NeMo)<br/>키워드 규칙 → 자체 점검"]
     IR -->|거절| OR
-    IR -->|통과| S[검색]
-    S --> G1{검증 Gate 1}
-    G1 -->|근거 확인| R[추론]
-    G1 -->|미확인·충돌| RT[재검색 최대 2회]
-    RT --> S
-    R --> G2{검증 Gate 2}
-    G2 -->|인용 불일치| RW[재작성 1회]
-    RW --> R
-    G2 -->|통과·보류| OR[출력 레일]
-    G1 -->|보류| OR
-    OR --> A([답변 · 근거 경로 · 보류 사유])
-    KG[(Neo4j 그래프)] -.- S
-    LF[[Langfuse 추적]] -.- IR
+    IR -->|통과| INT["질의 분석 (LLM)<br/>성분 · 제품 · 시점 · 질문 유형"]
+    INT --> SV{{"LLM Supervisor<br/>① 첫 검색 방식 선택"}}
+    RT["규칙표<br/>LLM 실패 시 대체 · 기대 경로"] -.-> SV
+    SV -->|"search_mode: graph / vector / hybrid"| S["검색 에이전트<br/>그래프 ∥ 벡터 → 융합(RRF)"]
+    KG[("Neo4j<br/>그래프 + Chunk 벡터 인덱스")] -.- S
+    S --> CP[기간 확인]
+    CP --> G1{"Gate 1 (코드)<br/>R1~R4 · R6 · R7"}
+    G1 -->|통과| W["추론 · LLM Writer<br/>핵심 사실 = 코드 틀<br/>설명 문장 = LLM + 인용 구절"]
+    G1 -->|"② RETRY"| SV
+    W --> G2{"Gate 2 (코드)<br/>R5 대조 + 설명 문장 인용 대조"}
+    G2 -->|"③ RETRY"| SV
+    SV -->|"②③ fallback 검색 (벡터 · 하이브리드)"| S
+    SV -->|재작성 1회| W
+    SV -->|"상한 초과 · hold"| TN
+    G1 -->|보류| TN
+    G2 -->|통과 · 보류| TN[오늘 결과 병기]
+    TN --> OR["출력 레일 (NeMo)<br/>키워드 규칙 → 자체 점검"]
+    OR --> UI["Streamlit<br/>답변 · 검색 방식 · 근거 경로<br/>인용 구절 · 원문 URL"]
+    LF[[Langfuse 추적]] -.- OR
 ```
 
 - **세 에이전트**가 공통 State(`shared/contracts/`)의 자기 칸만 채웁니다. 서로의 코드를 몰라도 병합됩니다.
