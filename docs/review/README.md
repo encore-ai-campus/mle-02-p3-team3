@@ -9,3 +9,4 @@
 - 2026-12-18: [`2026-12-15_product_ingredient_link_review_worklist.csv`](2026-12-15_product_ingredient_link_review_worklist.csv) 100행 검수 완료(주승우, MATCH 75 / HOLD 25). `review_status`는 팀 확정 전이라 PENDING으로 둡니다.
 - 우피유래 등 조건부 성분 처리: [`2026-12-18_BSE_36개국_조건.md`](2026-12-18_BSE_36개국_조건.md)
 - 2026-12-18: 골든 4성분 제품 연결 21행 검수 완료(MATCH 12 / NO_MATCH 9). 13~21행은 대조용 행이니 [읽는 법](2026-12-18_golden4_제품연결_검수_읽는법.md)을 먼저 읽으세요.
+- 2026-12-19: 성분 ID 매핑 318행 검수 완료(주승우, APPROVE 317 / CORRECT 1). 기존 승인 4건(#27)은 그대로입니다. `ingredient_id_map.csv`는 APPROVE한 317행만 APPROVED로 바꿨고, ING-000198(양귀비)은 영문명 정정이 필요해 PENDING으로 둡니다. 적재 매니페스트의 대조표 해시와 승인 목록을 함께 갱신했습니다. 팀 승인 전입니다.
