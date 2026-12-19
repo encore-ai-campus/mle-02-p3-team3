@@ -3,7 +3,7 @@ from datetime import date
 import pytest
 
 from members.search import agent
-from members.search.tools.graph_query import fetch_path_rows
+from members.search.tools.graph_query import _PATHS, fetch_path_rows
 from members.search.tools.multi_hop import multi_hop_paths
 from members.search.tools.resolve_entity import EntityResolver
 from members.verify.tools.decide_hold import decide_gate1
@@ -67,6 +67,22 @@ def _result(records, as_of):
     )
     rows = fetch_path_rows(FakeDriver(records), retrieval.entities, as_of)
     return multi_hop_paths(retrieval, rows)
+
+
+def test_query_marks_a_rule_when_any_based_on_article_has_no_version():
+    assert "OPTIONAL MATCH (r)-[:BASED_ON]->(a:Article)" in _PATHS
+    assert "OPTIONAL MATCH (a)-[:HAS_VERSION]->(v:ArticleVersion)" in _PATHS
+    assert (
+        "OPTIONAL MATCH (r)-[:BASED_ON]->(a:Article)-[:HAS_VERSION]->(v:ArticleVersion)"
+        not in _PATHS
+    )
+    assert (
+        "count(DISTINCT a) > count(DISTINCT CASE WHEN v IS NOT NULL THEN a END) "
+        "AS has_unversioned_basis"
+    ) in _PATHS
+    assert (
+        "collect(CASE WHEN v IS NOT NULL THEN {work_id: a.work_id, version: properties(v)} END) AS versions"
+    ) in _PATHS
 
 
 def test_only_the_version_in_force_on_the_date_is_used():
