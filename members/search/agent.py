@@ -9,7 +9,8 @@ import unicodedata
 from datetime import date, datetime
 from typing import Any
 
-from shared.contracts.schemas import Evidence, RetrievalResult
+from members.reasoning.tools.interpret_question import name_candidates
+from shared.contracts.schemas import Evidence, Interpretation, RetrievalResult
 
 from .tools.graph_query import fetch_path_rows
 from .tools.multi_hop import GraphPathRow, multi_hop_paths
@@ -49,8 +50,69 @@ _POSITIVE_MENTION_TAIL = re.compile(
 )
 
 
-def _ingredient_mentions(question: str, resolver: EntityResolver) -> tuple[set[str], set[str]]:
-    """Return positive identities and candidates covered by longer registered names."""
+# 앞뒤에 다른 말이 붙으면 유도체·복합명처럼 다른 물질일 수 있습니다. 허용한 자리에 적힌 이름만 인정합니다.
+_CLEAR_START = re.compile(
+    r"""(?:(?:^|[.!?,])[\s"'“”‘’(\[]*|\d{1,2}\s*[일월](?:\s*기준)?(?:에|로)?\s+)$"""
+)
+_CLEAR_END = re.compile(
+    r"""^(?:(?:은|는|이|가|을|를|도|만|만으로도)(?=$|[\s.!?,])|"""
+    r"""["'”’)\]]*(?:\s*(?:$|[.!?,])|\s+(?:때문|관련|근거)))"""
+)
+# "어느 법 때문인지가 아니라"처럼 뒤에서 뒤집는 문장은 받지 않도록 끝까지 맞춥니다.
+_LAW_QUESTION_TAIL = re.compile(
+    r"^\s*어느\s*(?:법령|법|조문)(?:\s*몇\s*조)?\s*때문"
+    r"(?:에\s*(?:막혔|차단됐|차단되었)(?:나요|어요|습니까)|인가요|이에요)[.!?\s]*$"
+)
+
+# 이름 앞에 띄어 쓴 화학 접두어는 목록에 없는 유도체를 가리킵니다. 모든 접두어를 담은 목록은 아닙니다.
+_CHEMICAL_PREFIX = re.compile(
+    r"(?:하이드로|하이드록시|메틸|에틸|아세틸|옥소|이소|아이소|데스|노르|알파|베타|감마|시스|트랜스)"
+    + _NAME_SEPARATORS
+    + "$"
+)
+
+
+def _mention_pattern(name: str) -> str:
+    spelling = _NAME_SEPARATORS.join(map(re.escape, name))
+    return (
+        rf"(?:^|(?<={_MENTION_BOUNDARY})){spelling}{_MENTION_ENDING}"
+        rf"(?=$|{_MENTION_BOUNDARY})"
+    )
+
+
+def _interpreted_ids(
+    question: str, names: list[str], resolver: EntityResolver
+) -> tuple[set[str], list[str]]:
+    """질문 해석이 뽑은 포함 성분명을 대조표의 ID로 바꿉니다. 바꾸지 못한 이름은 따로 돌려줍니다.
+
+    질문에 그 이름이 온전히 적혀 있을 때만 인정합니다. 모델이 긴 이름을 잘라 읽으면 다른 물질이 확정될 수 있습니다.
+    """
+    query = unicodedata.normalize("NFKC", question).casefold()
+    found: set[str] = set()
+    unresolved: list[str] = []
+    for name in names:
+        ids: set[str] = set()
+        for candidate in name_candidates(name):
+            key = normalize_name(candidate)
+            hits = resolver.ingredient_names.get(key, set()) | resolver.ingredient_aliases.get(key, set())
+            spellings = re.finditer(_NAME_SEPARATORS.join(map(re.escape, key)), query) if hits else ()
+            if any(
+                _CLEAR_START.search(query[: found_at.start()]) and _CLEAR_END.match(query[found_at.end() :])
+                for found_at in spellings
+            ):
+                ids = hits
+                break
+        if ids:
+            found.update(ids)
+        else:
+            unresolved.append(name)
+    return found, unresolved
+
+
+def _ingredient_mentions(
+    question: str, resolver: EntityResolver
+) -> tuple[set[str], set[str], set[str]]:
+    """Return positive identities, candidates covered by longer registered names, and negated ones."""
     query = unicodedata.normalize("NFKC", question).casefold()
     compact_query = normalize_name(query)
     observed: dict[tuple[int, int], set[str]] = {}
@@ -60,12 +122,7 @@ def _ingredient_mentions(question: str, resolver: EntityResolver) -> tuple[set[s
         for name, ids in index.items():
             if not name or name not in compact_query:
                 continue
-            spelling = _NAME_SEPARATORS.join(map(re.escape, name))
-            pattern = (
-                rf"(?:^|(?<={_MENTION_BOUNDARY})){spelling}{_MENTION_ENDING}"
-                rf"(?=$|{_MENTION_BOUNDARY})"
-            )
-            for mention in re.finditer(pattern, query):
+            for mention in re.finditer(_mention_pattern(name), query):
                 span = mention.span()
                 observed.setdefault(span, set()).update(ids)
                 before = query[:mention.start()]
@@ -75,9 +132,13 @@ def _ingredient_mentions(question: str, resolver: EntityResolver) -> tuple[set[s
                     rf"[a-z][a-z0-9]*{_NAME_SEPARATORS}$", before
                 ):
                     continue
+                if _CHEMICAL_PREFIX.search(before):
+                    continue
                 if _NEGATED_MENTION.match(after) or _NEGATED_ACTION_TAIL.match(after):
                     negated.update(ids)
-                elif _POSITIVE_MENTION_TAIL.match(after):
+                elif _POSITIVE_MENTION_TAIL.match(after) or (
+                    _CLEAR_START.search(before) and _LAW_QUESTION_TAIL.match(after)
+                ):
                     positive.add(span)
 
     matches: set[str] = set()
@@ -91,7 +152,7 @@ def _ingredient_mentions(question: str, resolver: EntityResolver) -> tuple[set[s
             remaining.update(ids)
             if span in positive:
                 matches.update(ids)
-    return matches - negated, covered - remaining
+    return matches - negated, covered - remaining, negated
 
 
 def _as_date(value: Any) -> date | None:
@@ -209,7 +270,15 @@ def search_node(state) -> dict[str, RetrievalResult]:
         raise ValueError("Search Node requires a non-empty question")
 
     resolver = _resolver()
-    positive_ids, covered_ids = _ingredient_mentions(question, resolver)
+    positive_ids, covered_ids, negated_ids = _ingredient_mentions(question, resolver)
+    raw = state.get("interpretation")
+    interpretation = Interpretation.model_validate(raw) if raw is not None else Interpretation()
+    interpreted_ids, unresolved = _interpreted_ids(question, interpretation.included, resolver)
+    positive_ids |= interpreted_ids - negated_ids - covered_ids
+    # 해석이 불확실·제외로 본 이름과 대조표에서 찾지 못한 이름은 버리지 않고 R1 근거로 넘깁니다.
+    doubtful = [*unresolved, *interpretation.unclear, *interpretation.excluded]
+    if interpretation.failed:
+        positive_ids, doubtful = set(), [question.strip()]
     candidates = [
         item for item in resolve_entity(question, resolver)
         if item["kind"] != "성분" or item["id"] not in covered_ids
@@ -219,7 +288,7 @@ def search_node(state) -> dict[str, RetrievalResult]:
         candidates.append({"kind": "성분", "id": entity_id, "tier": 3})
     unique_ingredient = len(ingredient_ids | positive_ids) == 1
     entities: list[str] = []
-    unmatched: list[str] = []
+    unmatched: list[str] = list(doubtful)
     nodes: dict[str, Evidence] = {}
     match_tiers = [
         min(item["tier"], 3) if item["id"] in positive_ids else item["tier"]
