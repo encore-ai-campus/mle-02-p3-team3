@@ -44,7 +44,7 @@ search_mode:
 기본 기준(question_type):
   status(판정) → graph. basis(근거) → hybrid. law(법·제도) → vector. unclear → 이름이 있으면 graph, 없으면 hold.
   retry_reasons가 R1(성분을 확정하지 못함)이면 vector로 이름 후보를 넓히고, R2(근거 경로 없음)이면 hybrid로 원문을 더한다.
-  재작성(rewrite)은 답변 문장의 인용이 틀렸을 때, 같은 근거로 문장만 다시 쓰는 행동이다.
+  R5(답변 문장의 인용이 근거와 맞지 않음)이면 같은 근거로 문장만 다시 쓰는 rewrite가 기본이다. 근거가 아예 모자라서 문장이 안 맞는 것으로 보일 때만 fallback을 고르고, 그 이유를 reason에 적는다.
   더 찾아도 나아질 것이 없으면 hold를 고른다.
 
 기본 기준과 다르게 고르려면 reason에 그 이유를 적는다."""
