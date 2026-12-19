@@ -311,3 +311,23 @@ def test_real_snapshot_never_answers_blocked_without_a_graph_path(monkeypatch):
             assert retrieval.unmatched_mentions == []
         verdict = verify_node(state, today=state.get("as_of", date.today()))["verdict"]
         assert verdict.status in {"HOLD", "RETRY"}, (row["id"], verdict.status)
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "디하이드로 에보디아민 반입되나요?",
+        "N-데스메틸 에보디아민 제품 반입되나요?",
+        "하이드록시 에보디아민이 든 제품",
+    ],
+)
+def test_chemical_prefix_before_a_name_is_held(question):
+    retrieval = _search(question)
+
+    assert retrieval.entities == []
+    assert retrieval.unmatched_mentions
+
+
+@pytest.mark.parametrize("question", ["해외직구로 에보디아민 반입되나요?", "이 제품에 에보디아민 있나요?"])
+def test_ordinary_words_before_a_name_still_confirm(question):
+    assert _search(question).entities == ["ING-000001"]

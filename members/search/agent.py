@@ -64,6 +64,13 @@ _LAW_QUESTION_TAIL = re.compile(
     r"(?:에\s*(?:막혔|차단됐|차단되었)(?:나요|어요|습니까)|인가요|이에요)[.!?\s]*$"
 )
 
+# 이름 앞에 띄어 쓴 화학 접두어는 목록에 없는 유도체를 가리킵니다. 모든 접두어를 담은 목록은 아닙니다.
+_CHEMICAL_PREFIX = re.compile(
+    r"(?:하이드로|하이드록시|메틸|에틸|아세틸|옥소|이소|아이소|데스|노르|알파|베타|감마|시스|트랜스)"
+    + _NAME_SEPARATORS
+    + "$"
+)
+
 
 def _mention_pattern(name: str) -> str:
     spelling = _NAME_SEPARATORS.join(map(re.escape, name))
@@ -124,6 +131,8 @@ def _ingredient_mentions(
                 if re.match(r"[a-z]", name) and re.search(
                     rf"[a-z][a-z0-9]*{_NAME_SEPARATORS}$", before
                 ):
+                    continue
+                if _CHEMICAL_PREFIX.search(before):
                     continue
                 if _NEGATED_MENTION.match(after) or _NEGATED_ACTION_TAIL.match(after):
                     negated.update(ids)
