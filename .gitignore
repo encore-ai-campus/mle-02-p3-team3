@@ -21,3 +21,7 @@ shared/data/raw/*
 .agents/
 skills-lock.json
 my-notes/
+
+# 실제 LLM 측정 결과(재현 가능한 산출물이라 커밋하지 않습니다)
+eval/reports/*
+!eval/reports/.gitkeep
