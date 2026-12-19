@@ -1,0 +1,62 @@
+"""화면이 판정과 보류를 그대로 보여 주는지 확인합니다(LLM·Neo4j·원천 데이터 없이)."""
+
+import json
+from pathlib import Path
+
+import pytest
+from streamlit.testing.v1 import AppTest
+
+from integration import supervisor
+
+ROOT = Path(__file__).resolve().parents[2]
+APP = str(ROOT / "integration" / "app.py")
+QUESTION = "에보디아민 제품 직구해도 되나요?"
+
+
+def _run(monkeypatch, search):
+    real = supervisor.default_nodes()
+    monkeypatch.setattr(supervisor, "default_nodes", lambda: {**real, "search": search})
+    app = AppTest.from_file(APP, default_timeout=30).run()
+    app.button[0].click().run()
+    next(b for b in app.button if b.label == "확인").click().run()
+    assert not app.exception
+    return app
+
+
+def test_no_path_is_shown_as_hold(monkeypatch):
+    empty = {"entities": ["ING-000200"], "match_tier": 1, "chunks": [], "paths": []}
+    app = _run(monkeypatch, lambda state: {"retrieval": empty})
+
+    assert [w.value for w in app.warning] == ["보류 (확정하지 않음)"]
+    assert any("R2" in c.value for c in app.caption)
+    assert not app.success
+
+
+def test_verdict_and_path_are_shown(monkeypatch):
+    fixture = json.loads((ROOT / "shared/data/fixtures/state_after_search.json").read_text(encoding="utf-8"))
+    app = _run(monkeypatch, lambda state: {"retrieval": fixture["retrieval"]})
+
+    assert app.code[0].value == " → ".join(fixture["retrieval"]["paths"][0]["node_ids"])
+    assert [e.value for e in app.error]  # 지정 중인 성분은 반입차단으로 표시
+
+
+@pytest.mark.parametrize("exc", [FileNotFoundError("secret-path"), RuntimeError("bolt://secret-host")])
+def test_failure_shows_only_the_error_type(monkeypatch, exc):
+    def search(state):
+        raise exc
+
+    app = _run(monkeypatch, search)
+
+    assert type(exc).__name__ in app.error[0].value
+    assert "secret" not in app.error[0].value
+
+
+def test_label_turns_ids_into_names():
+    from integration.app import label
+
+    names = {"ING-000200": "에보디아민"}
+    assert label("ING-000200", names) == "에보디아민"
+    assert label("LAW-PHARM-제2조-ALL-20261112", names) == "약사법 제2조 (2026-11-12 시행)"
+    assert label("LAW-NARCOTICS-제5조의2-ALL-20261112", names).startswith("마약류 관리에 관한 법률 제5조의2")
+    assert label("44조의3①-2", names) == "시행규칙 44조의3①-2"
+    assert label("LAW-UNKNOWN-제1조-ALL-20260101", names) == "LAW-UNKNOWN-제1조-ALL-20260101"
