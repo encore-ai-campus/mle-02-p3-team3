@@ -22,8 +22,8 @@ class GoldenItem(BaseModel):
 
     question: str = Field(min_length=1)
     ground_truth: str
-    # 최종 판정. RETRY는 중간 상태라 정답이 될 수 없습니다.
-    expected_status: Literal["BLOCKED", "NOT_LISTED", "HOLD", "REFUSED"]
+    # 최종 판정. ANSWERED는 법·제도 일반 질문에 인용 근거로 답한 경우입니다. RETRY는 중간 상태라 정답이 될 수 없습니다.
+    expected_status: Literal["BLOCKED", "NOT_LISTED", "ANSWERED", "HOLD", "REFUSED"]
     # 정답 근거 경로의 ID(rule_id, 조문 ID 등). 근거 경로 정확도 비교용 [뜻 확정 필요: 12/15 CP1].
     expected_path: list[str] = Field(default_factory=list)
 

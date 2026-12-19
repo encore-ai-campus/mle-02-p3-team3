@@ -63,3 +63,14 @@ def test_shared_golden_set_loads_and_covers_core_types():
     assert {i.expected_status for i in items} == {"BLOCKED", "NOT_LISTED", "HOLD", "REFUSED"}
     # 시점 문항은 기준일이 있어야 정답이 정해집니다
     assert all(i.as_of is not None for i in items if i.qtype == "temporal")
+
+
+def test_answered_is_a_valid_expected_status(tmp_path):
+    items = load_golden(_write(tmp_path, _row(expected_status="ANSWERED")))
+
+    assert items[0].expected_status == "ANSWERED"
+
+
+def test_retry_is_still_not_a_valid_expected_status(tmp_path):
+    with pytest.raises(GoldenSetError):
+        load_golden(_write(tmp_path, _row(expected_status="RETRY")))
