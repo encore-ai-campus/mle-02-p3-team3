@@ -126,3 +126,44 @@ def test_after_decision_maps_actions():
     assert after_decision(state("rewrite")) == "rewrite"
     assert after_decision(state("fallback")) == "search"
     assert after_decision({}) == "hold"
+
+
+# --- 모든 끝길이 출력 레일을 지납니다 (supervise=True에서도) ---------------------------------------------------
+
+
+def _scenarios():
+    unclear = Interpretation(question_type="unclear")
+    named = Interpretation(included=["x"], question_type="status")
+    return {
+        "happy": Recorder(gate1=[None], gate2=[_verdict("NOT_LISTED")], interpretation=named),
+        "first_search_hold": Recorder(interpretation=unclear),
+        "gate1_hold": Recorder(gate1=[_verdict("HOLD", R1)]),
+        "gate1_fallback_then_ok": Recorder(gate1=[_verdict("RETRY", R2), None], gate2=[_verdict("NOT_LISTED")]),
+        "gate1_fallback_then_hold": Recorder(gate1=[_verdict("RETRY", R2)] * 2),
+        "gate2_rewrite_then_ok": Recorder(gate1=[None], gate2=[_verdict("RETRY", R5), _verdict("BLOCKED")]),
+        "gate2_rewrite_then_hold": Recorder(gate1=[None], gate2=[_verdict("RETRY", R5)] * 2),
+        "gate2_other_retry_then_hold": Recorder(gate1=[None, None, None], gate2=[_verdict("RETRY", R2)] * 3),
+    }
+
+
+def _last_node(rec, **kwargs):
+    graph = build_graph(rec.nodes(), supervise=True, **kwargs)
+    last = None
+    for update in graph.stream(initial_state("질문"), stream_mode="updates"):
+        last = next(iter(update))
+    return last
+
+
+def test_every_ending_passes_the_output_rail_with_rule_table():
+    for name, rec in _scenarios().items():
+        assert _last_node(rec) == "output_rail", name
+
+
+def test_every_ending_passes_the_output_rail_with_a_fake_llm_that_always_holds():
+    """LLM이 hold만 골라도, 목록 밖 값을 내도 끝은 출력 레일입니다."""
+
+    def ask(system, summary):
+        return {"action": "hold", "search_mode": "none", "reason": "찾지 않는다"}
+
+    for name, rec in _scenarios().items():
+        assert _last_node(rec, ask=ask) == "output_rail", name
