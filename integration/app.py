@@ -1,1 +1,146 @@
-"""[오너 1] Streamlit 화면"""
+"""[오너 1] Streamlit 화면: 질문과 기준일을 받아 판정, 보류 사유, 근거 경로를 보여 줍니다.
+
+실행(저장소 루트): `uv run streamlit run integration/app.py`
+그래프 경로를 보려면 NEO4J_URI·NEO4J_USERNAME·NEO4J_PASSWORD 환경 변수가 필요합니다(.env는 검색이 읽지 않음).
+"""
+
+import re
+import sys
+from datetime import date
+from pathlib import Path
+from typing import Any
+
+# `streamlit run`은 이 파일의 폴더만 import 경로에 넣으므로 저장소 루트를 더합니다.
+ROOT = str(Path(__file__).resolve().parents[1])
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
+
+import streamlit as st
+
+from integration.supervisor import build_graph, default_nodes, initial_state
+
+EXAMPLES = (
+    "에보디아민 제품 직구해도 되나요?",
+    "석류씨는 2024년 5월 1일 기준 반입차단 대상인가요?",
+    "라즈베리 케톤은 2024년 4월 14일 기준 반입차단 대상인가요?",
+)
+STATUS_LABELS = {
+    "BLOCKED": "반입차단 대상",
+    "NOT_LISTED": "반입차단 목록에 해당 없음",
+    "HOLD": "보류 (확정하지 않음)",
+    "REFUSED": "답변 거절",
+}
+
+
+LAW_NAMES = {
+    "IMPORT_ACT": "수입식품안전관리 특별법",
+    "IMPORT_RULE": "수입식품안전관리 특별법 시행규칙",
+    "NARCOTICS": "마약류 관리에 관한 법률",
+    "PHARM": "약사법",
+    "FOOD_SANIT": "식품위생법",
+    "HEALTH_FOOD": "건강기능식품에 관한 법률",
+}
+_VERSION_ID = re.compile(r"LAW-([A-Z_]+)-(제[0-9조의]+)-ALL-(\d{4})(\d{2})(\d{2})")
+_RULE_ID = re.compile(r"\d+조(의\d+)?[①-⑳]-\d+")
+
+
+def label(node_id: str, names: dict[str, str]) -> str:
+    """내부 ID를 사람이 읽는 이름으로 바꿉니다. 모르는 ID는 그대로 둡니다."""
+    if node_id in names:
+        return names[node_id]
+    version = _VERSION_ID.fullmatch(node_id)
+    if version and version[1] in LAW_NAMES:
+        return f"{LAW_NAMES[version[1]]} {version[2]} ({version[3]}-{version[4]}-{version[5]} 시행)"
+    if _RULE_ID.fullmatch(node_id):
+        return f"시행규칙 {node_id}"
+    return node_id
+
+
+def ask(question: str, as_of: date | None, use_llm: bool) -> dict:
+    """그래프를 한 번 실행합니다. LLM 해석을 끄면 단어 규칙만 씁니다."""
+    graph = build_graph() if use_llm else build_graph(default_nodes())
+    return graph.invoke(initial_state(question, as_of, read_question=not use_llm))
+
+
+def _get(obj: Any, name: str, default: Any = None) -> Any:
+    if isinstance(obj, dict):
+        return obj.get(name, default)
+    return getattr(obj, name, default)
+
+
+def show(state: dict) -> None:
+    verdict = state.get("verdict")
+    status = _get(verdict, "status")
+    answered = status in ("BLOCKED", "NOT_LISTED")
+    # 확정하지 않은 판정에서는 초안 문장을 보여 주지 않습니다.
+    text = _get(state.get("draft"), "answer") if answered else _get(verdict, "message")
+
+    box = {"BLOCKED": st.error, "NOT_LISTED": st.success}.get(status, st.warning)
+    box(STATUS_LABELS.get(status, f"알 수 없는 상태: {status}"))
+    if text:
+        st.text(text)
+    reasons = [str(r) for r in _get(verdict, "hold_reasons") or []]
+    if reasons:
+        st.caption(f"보류 사유: {', '.join(reasons)}")
+    if state.get("as_of"):
+        st.caption(f"기준일: {state['as_of']}")
+    for warning in _get(verdict, "warnings") or []:
+        st.warning(warning)
+
+    retrieval = state.get("retrieval")
+    nodes = _get(retrieval, "nodes") or []
+    # 성분 근거의 첫 항목이 성분명입니다(검색 노드의 원천 행).
+    names = {
+        _get(node, "evidence_id"): _get(node, "text").split("; ")[0]
+        for node in nodes
+        if _get(node, "source") == "block_ingredient"
+    }
+
+    st.subheader("근거 경로")
+    paths = _get(retrieval, "paths") or []
+    if not paths:
+        st.write("조회된 경로가 없습니다.")
+    for path in paths:
+        node_ids = _get(path, "node_ids")
+        st.text(" → ".join(label(node_id, names) for node_id in node_ids))
+        st.code(" → ".join(node_ids), language=None)
+        edge = _get(path, "edge")
+        if edge:
+            st.caption(
+                f"{_get(edge, 'relation')} · 시작 {_get(edge, 'valid_from') or '-'} · 종료 {_get(edge, 'valid_to') or '-'}"
+            )
+        if _get(path, "condition_text"):
+            st.text(f"조건: {_get(path, 'condition_text')}")
+
+    for item in [*(_get(retrieval, "chunks") or []), *nodes]:
+        with st.expander(label(_get(item, "evidence_id"), names)):
+            st.text(_get(item, "text"))
+            if _get(item, "url"):
+                st.text(_get(item, "url"))
+
+
+def main() -> None:
+    st.title("반입차단 성분 근거 추적")
+    use_llm = st.sidebar.toggle("LLM 질문 해석 사용", value=False)
+
+    for example in EXAMPLES:
+        if st.button(example):
+            st.session_state["question"] = example
+
+    with st.form("ask"):
+        question = st.text_input("질문", key="question")
+        as_of = st.date_input("기준일 (비우면 질문의 날짜, 없으면 오늘)", value=None, min_value=date(2000, 1, 1))
+        submitted = st.form_submit_button("확인")
+
+    if not submitted or not question.strip():
+        return
+    try:
+        state = ask(question.strip(), as_of, use_llm)
+    except Exception as exc:  # noqa: BLE001 - 접속 주소·키가 화면에 나오지 않게 종류만 보입니다.
+        st.error(f"실행하지 못했습니다 ({type(exc).__name__}). 원천 데이터(shared/data/raw)와 환경 변수를 확인해 주세요.")
+        return
+    show(state)
+
+
+if __name__ == "__main__":
+    main()

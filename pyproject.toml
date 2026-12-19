@@ -15,6 +15,7 @@ dependencies = [
     "pandas>=3.1.2",
     "pydantic>=2,<3",
     "python-calamine>=0.4.0",
+    "streamlit>=1.40,<2",
 ]
 
 [dependency-groups]
