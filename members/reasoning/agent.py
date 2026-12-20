@@ -54,7 +54,7 @@ def law_writer_node(state: GraphState, write: LawWriter | None = None) -> dict:
     raw_as_of = state.get("as_of")
     as_of = date.fromisoformat(raw_as_of) if isinstance(raw_as_of, str) else raw_as_of or date.today()
     # 설명이 없는 초안: 답변은 고지문만 있고 claims가 비어 있다. 관문이 "Writer가 쓸 설명이 없다"로 읽어 바로 보류(R2)한다.
-    from members.verify.tools.law_answer import compose_law_answer
+    from shared.answer import compose_law_answer
 
     empty = {"draft": Draft(answer=compose_law_answer([], {}), claims=[], evidence_path=[], as_of_used=as_of)}
     raw_retrieval = state.get("retrieval")

@@ -15,14 +15,15 @@ from members.verify.tools.check_law import (
     decide_law_gate1,
     law_codes,
 )
-from members.verify.tools.law_answer import (
+from members.verify.tools.output_rail import apply_output_rail
+from shared.answer import (
     LAW_DISCLAIMER,
     NO_BASIS_MESSAGE,
+    compose_answer,
     compose_law_answer,
     cut_quote,
+    rule_sentence,
 )
-from members.verify.tools.output_rail import apply_output_rail
-from shared.answer import compose_answer, rule_sentence
 from shared.contracts.schemas import (
     Claim,
     Draft,

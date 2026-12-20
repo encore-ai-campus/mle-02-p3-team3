@@ -17,7 +17,12 @@ from datetime import date
 from functools import lru_cache
 from pathlib import Path
 
-from shared.answer import is_allowed_other_text
+from shared.answer import (
+    NO_BASIS_MESSAGE,
+    compose_law_answer,
+    is_allowed_other_text,
+    normalize_space,
+)
 from shared.contracts.schemas import (
     ClaimCheck,
     Draft,
@@ -30,7 +35,6 @@ from shared.contracts.schemas import (
 
 from .check_claims import MARK_PATTERN, ClaimReport
 from .decide_hold import MAX_REWRITES, MESSAGES, _law_in_force
-from .law_answer import NO_BASIS_MESSAGE, compose_law_answer, normalize_space
 
 R2, R4, R5 = ReasonCode.R2, ReasonCode.R4, ReasonCode.R5
 
