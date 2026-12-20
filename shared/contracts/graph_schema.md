@@ -89,6 +89,35 @@ flowchart LR
 ### Chunk (벡터 검색·인용 검증의 단위)
 `doc_id`(= `DOC-{기관}-{문서 해시}-{청크 번호}`), `url`, `text`, `embedding`, `published_at`(원문 게시일), `observed_at`.
 
+조문 청크는 아래 속성을 더 가진다(12/20 추가, `members/search/tools/load_chunks.py`가 만든다).
+
+| 속성 | 의미 |
+|---|---|
+| `paragraph` | 청크가 속한 항 번호. 항이 없으면 null |
+| `item` | 청크가 속한 호 번호. 호가 없으면 null |
+| `created_run` | 이 청크를 만든 적재 회차 ID. 되돌릴 때 이 값으로 고른다. 기존 청크를 갱신해도 바꾸지 않는다 |
+
+#### 조문 청크의 경계와 ID (`members/search/tools/chunk_law.py` 기준, 12/20)
+
+아래는 현재 코드가 하는 일을 적은 것이다. 코드가 바뀌면 이 절도 함께 바꾼다.
+
+| 항목 | 규칙 |
+|---|---|
+| 경계 | 줄 맨 앞에 항 표지(①~⑳)가 나오면 새 청크, 호 표지(`N.`, `N의M.`)가 나오면 새 청크. 첫 줄만 제목 뒤 항 표지도 인식한다. 목과 덧붙은 설명은 바로 앞 청크에 둔다. 항 표지는 ⑳까지만 인식한다 |
+| 첫 줄 | "제N조(제목) ① …"처럼 제목 뒤에 첫 항이 붙은 줄은 한 청크에 통째로 들어간다. 표지가 나오기 전 본문은 `paragraph`·`item`이 null인 청크가 된다 |
+| `text` | 원문 줄을 그대로 LF로 이은 것이다. 비어 있거나 공백 문자만 있는 줄은 뺀다. 인용 구절이 원문에 있는지 대조할 수 있다 |
+| `paragraph` | 정수 1~20. 호 청크는 직전 항 번호를 이어받는다 |
+| `item` | 문자열(`"3"`, `"3의2"`) |
+| `doc_id` | `DOC-MOLEG-{해시 12자}-{번호 3자리}`. 해시는 `sha256("{version_id}\n{조문 전체 원문}")`의 앞 12자, 번호는 그 조문 안에서 1부터 매긴 조각 순서 |
+| 연결 | 모든 청크는 그 조문의 `ArticleVersion`(조 전체, `...-ALL-{시행일자}`) 하나에 `EVIDENCED_BY`로 이어진다. 항·호 단위 Article 노드는 만들지 않는다. 항·호 정보는 Chunk 속성에만 있다 |
+
+같은 `version_id`, 같은 원문, 같은 분할 규칙이면 ID가 항상 같다. ID의 해시는 `version_id`와 조문 원문에서만 나오고 분할 규칙과 무관하다. 그래서 아래 두 경우가 다르다(코드를 읽고, 호 분할을 끄고 DB 없이 돌려 확인했다).
+
+- 분할 규칙만 바뀌면 같은 ID가 다른 본문을 가리킬 수 있다. 번호가 조각 순서이기 때문이다. `load_chunks.py --check`가 경고하고 `--write`는 중단한다.
+- 조문 원문이 한 글자라도 바뀌면 그 조문의 청크 ID가 전부 새로 생긴다.
+
+법 개정은 새 `version_id`를 만들어 별개 버전으로 다루므로 문제가 아니다. 같은 `version_id`에서 원문만 정정되면 새 ID의 청크가 생기고 예전 청크는 남는다. 적재 코드는 `ArticleVersion`의 존재와 개수만 보고 본문은 비교하지 않으므로, 정정된 청크가 옛 본문의 버전에 붙을 수 있고 검색이 옛 청크와 함께 돌려줄 수 있다. 이 경우의 처리는 정하지 않았다(9절 미결 9와 함께 정한다). 청킹 규칙이나 정규화를 바꾸면 재적재와 재색인이 필요하므로 PR에서 알린다.
+
 ## 4. 관계 (9종)
 
 | 관계 | 방향 | 속성 | 만드는 규칙 |
@@ -101,7 +130,7 @@ flowchart LR
 | `HAS_VERSION` | Article, Rule → ArticleVersion | | 시행일별 조문·호 본문 |
 | `RELATED_BASIS` | Product → ArticleVersion | `evidence_doc_id`(필수) | 개별 처분 근거 CANDIDATE |
 | `DISPOSED_UNDER` | Product → ArticleVersion | `evidence_doc_id`(필수) | 개별 처분 근거 VERIFIED |
-| `EVIDENCED_BY` | ArticleVersion → Chunk | | 조문 원문 청크 |
+| `EVIDENCED_BY` | ArticleVersion → Chunk | `created_run`(이 관계를 만든 적재 회차 ID) | 조문 원문 청크 |
 
 공고 원문은 `EVIDENCED_BY`가 아니라 `BLOCKED_BY.notice_doc_id`로 연결한다. 다른 성분의 공고가 섞이지 않게 하기 위해서다. Retriever는 공고 청크와 조문 청크를 모두 `evidence_ids`에 넣는다.
 
@@ -217,4 +246,4 @@ OPTIONS {indexConfig: {`vector.dimensions`: <DIM>, `vector.similarity_function`:
 6. **호(Rule) 노드의 `Evidence.source`와 ID**: 6절 ID 표에 Rule 행이 없다. 어떤 `source` 값을 쓸지 정해야 한다. 규칙 ID 표기는 `44조의3①-2`("제" 없음)로 통일했고(12/15, PR #18) 검증 쪽 fixture도 맞췄다.
 7. **`match_tier` 4단계(퍼지 매칭)를 R1로 볼지**: 검증은 `match_tier` 값을 보지 않는다. 4단계 연결을 확정 근거로 쓸지 정한다.
 8. **항·호 범위 속성**: Article이 항·호 단위까지 가리킬 때 `paragraph_no`와 `item_no`를 나눌지, 키의 `ALL` 자리 표기(예: `①-0`)와 속성을 어떻게 맞출지. v1은 조 전체만이라 필요해질 때 정한다.
-9. **같은 본문, 다른 시행일**: 같은 키·같은 버전에 다른 본문이 오면 적재를 보류한다(12/16 결정안). 서로 다른 시행일에 같은 본문이 오는 경우를 별도 법적 버전으로 유지할지.
+9. **같은 본문, 다른 시행일**: 같은 키·같은 버전에 다른 본문이 오면 적재를 보류한다(12/16 결정안). 이미 적재된 청크가 있을 때 옛 청크를 정리하거나 교체하는 절차도 여기서 함께 정한다. 서로 다른 시행일에 같은 본문이 오는 경우를 별도 법적 버전으로 유지할지.
