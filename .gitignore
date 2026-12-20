@@ -28,3 +28,6 @@ eval/reports/*
 
 # 청크 적재 배치 완료 기록(로컬 전용)
 shared/data/processed/chunk_load_ledger.jsonl
+
+# 법령 청크 임베딩 캐시(API로 다시 만들 수 있어 커밋하지 않습니다)
+shared/data/processed/law_chunk_embeddings.json

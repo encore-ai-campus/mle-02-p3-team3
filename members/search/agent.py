@@ -13,8 +13,11 @@ from members.reasoning.tools.interpret_question import name_candidates
 from members.verify import is_law_path
 from shared.contracts.schemas import Evidence, Interpretation, RetrievalResult
 from shared.graph.law import ARTICLES
+from shared.llm import LLMUnavailable, embed_texts
 
 from .tools.graph_query import fetch_path_rows
+from .tools.law_embeddings import CACHE as EMBEDDINGS
+from .tools.law_embeddings import StaleEmbeddings, load_vectors
 from .tools.law_search import search_law_chunks
 from .tools.multi_hop import GraphPathRow, multi_hop_paths
 from .tools.resolve_entity import EntityResolver, normalize_name, resolve_entity
@@ -259,6 +262,31 @@ def _with_law_basis(rows: list[GraphPathRow]) -> list[GraphPathRow]:
     return [row for row in rows if row["ingredient_id"] not in unsupported]
 
 
+def _requested_search(state) -> tuple[str | None, bool]:
+    """Supervisor가 마지막으로 요청한 (검색 방식, fallback 여부). 결정이 없으면 (None, False)입니다."""
+    for decision in reversed(state.get("decisions") or []):
+        action = getattr(decision, "action", None)
+        if action in ("search", "fallback"):
+            return decision.search_mode, action == "fallback"
+    return None, False
+
+
+def _law_search(question: str, requested: str | None) -> tuple[list[Evidence], str | None]:
+    """(청크, 실제로 쓴 방식). 임베딩을 쓸 수 없으면 글자 겹침으로 찾고 방식을 적지 않습니다."""
+    if requested in ("vector", "hybrid"):
+        try:
+            vectors = load_vectors(ARTICLES, EMBEDDINGS)
+            [query_vector] = embed_texts([question])
+        except (FileNotFoundError, StaleEmbeddings, LLMUnavailable) as exc:
+            _LOG.warning("%s 검색을 할 수 없어 글자 겹침으로 찾습니다: %s", requested, exc)
+        else:
+            chunks = search_law_chunks(
+                question, ARTICLES, mode=requested, query_vector=query_vector, vectors=vectors
+            )
+            return chunks, requested
+    return search_law_chunks(question, ARTICLES), None
+
+
 def search_node(state) -> dict[str, RetrievalResult]:
     """Resolve local source candidates into a contract-shaped retrieval result.
 
@@ -348,8 +376,10 @@ def search_node(state) -> dict[str, RetrievalResult]:
     )
     if is_law_path({**state, "retrieval": retrieval}):
         # 글자 겹침 검색은 search_mode 계약(graph·vector·hybrid)에 없어 방식을 적지 않습니다.
-        chunks = search_law_chunks(question, ARTICLES)
-        return {"retrieval": retrieval.model_copy(update={"chunks": chunks})}
+        requested, fallback = _requested_search(state)
+        chunks, used = _law_search(question, requested)
+        update = {"chunks": chunks, "search_mode": used, "fallback_used": fallback}
+        return {"retrieval": retrieval.model_copy(update=update)}
     ingredients = [entity for entity in retrieval.entities if entity.startswith("ING-")]
     driver = _graph_driver() if ingredients else None
     if driver is not None:
