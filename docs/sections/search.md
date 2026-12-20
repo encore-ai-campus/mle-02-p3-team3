@@ -14,6 +14,7 @@
 | 그래프 조회 (`members/search/tools/graph_query.py`) | `BLOCKED_BY` 지정 이력과 연결된 ArticleVersion을 조회한다. 기준일에 시행 중인 버전을 고르며, 시행 중 버전이 없으면 후보 버전을 넘겨 검증에서 보류하게 한다. 검색 노드와 연결돼 있다. 시행 중인 버전에 연결된 조문 청크(`EVIDENCED_BY`)를 `retrieval.chunks`에 담고 버전 근거에 URL을 채운다. |
 | 경로 매퍼 (`members/search/tools/multi_hop.py`) | 조회 행을 `RetrievalResult`로 변환한다. 요청된 확정 성분만 반영하고, 중복·충돌 근거와 잘못된 행을 검증한다. |
 | 하이브리드 검색 (`members/search/tools/hybrid_search.py`) | production 모듈은 docstring만 있는 stub이다. 청크 전문·벡터 검색과 임베딩 연결도 없다. |
+| 법령 조문 청크 검색 (`members/search/tools/law_search.py`) | `law` 경로 질문이면 로컬 조문 청크 125개에서 질문이 번호로 지목한 조·항·호를 먼저, 나머지는 글자 2개 겹침이 큰 순으로 모두 5개를 `retrieval.chunks`에 담는다. 임베딩과 DB는 쓰지 않는다. 원천 `shared/data/raw/law/articles.json`이 없으면 `FileNotFoundError`가 난다. |
 | 조문 청크 분할·적재 코드 (`members/search/tools/chunk_law.py`, `load_chunks.py`) | `articles.json`의 조문 10개를 항·호 청크 125개로 나눈다. 적재 코드는 기본이 드라이런이고, `--check`는 읽기 전용이며, `--write`는 승인받은 입력 해시와 건수가 같을 때만 실행된다. 이 코드로 Aura에 쓴 적은 없다(#77). 제안 내용은 [청크·임베딩 안](../review/2026-12-19_청크_임베딩_안.md)에 있다. |
 | 청크 임베딩 | 구현 없음. 모델·차원(`text-embedding-3-small`, 1536 제안)은 팀 결정 전이다. |
 | Hit@k·이름 일치 지표 | 지표 산출과 측정은 예정이며 결과값을 측정 완료로 기록하지 않는다. |
@@ -49,7 +50,7 @@
 - 검색 PR #31, #32, #63은 main에 병합됐다. #63에서 확정 성분의 지정 경로 Neo4j 읽기 어댑터와 검색 노드 연결이 반영됐다.
 - PR #64는 병합됐다. 검토 노트북은 `members/search/notebooks/`에 있다.
 - #72(질문 유형), #75(질문 해석의 성분명 사용, 접두어 보류), #77(조문 청크 분할·적재 코드)은 12/19에 병합됐다. #80(청크 조회, 화면, 청크 항·호 적재, `search_mode` 기록)과 #81(Supervisor 정책 복구)은 12/20에 병합됐다. #78(`ANSWERED` 표시, 초안)은 열려 있다.
-- 검색 방식은 그래프만 구현돼 있다. 검색 노드는 요청받은 방식(`decisions`)이 `vector`·`hybrid`여도 실제로 쓴 방식인 `graph`를 기록한다(`members/search/tests/test_search_node.py`의 `test_retrieval_records_the_method_actually_used`). 벡터·결합 조회가 생기기 전에는 Supervisor를 켜(`build_graph(supervise=True)`) 시연하지 않는다. fallback이 같은 그래프 검색을 한 번 더 돌리기 때문이다. 요청 방식을 읽어 쓰는 일은 벡터 조회와 함께 한다.
+- 검색 방식은 그래프와, `law` 질문용 글자 겹침 청크 검색만 구현돼 있다. 글자 겹침은 `search_mode` 계약 값이 없어 방식을 적지 않는다. 검색 노드는 요청받은 방식(`decisions`)이 `vector`·`hybrid`여도 실제로 쓴 방식인 `graph`를 기록한다(`members/search/tests/test_search_node.py`의 `test_retrieval_records_the_method_actually_used`). 벡터·결합 조회가 생기기 전에는 Supervisor를 켜(`build_graph(supervise=True)`) 시연하지 않는다. fallback이 같은 그래프 검색을 한 번 더 돌리기 때문이다. 요청 방식을 읽어 쓰는 일은 벡터 조회와 함께 한다.
 
 ## 그래프 경로 조회 동작
 
@@ -72,6 +73,7 @@
 
 ### 오너 1에게 명시됐거나 확인이 필요한 액션
 
+- **법령 청크 검색 측정(12/20, API·DB 호출 없음):** `eval/law_writer_set.jsonl`의 정답 있는 13문항에서 정답 청크가 하나라도 상위 5개에 든 문항은 12개다(번호 지목 처리 전 11개). 상위 8개로 늘려도 같다. 빠진 `l8`은 질문의 "공고"와 조문의 "홈페이지에 공개"가 겹치지 않아 65위였다. Codex가 소비자 말투로 바꾼 13문항도 12개였으나 핵심 단어가 많이 남아 있어 말바꿈에 강하다는 근거로 쓰지 않는다. 화면에는 law Writer가 연결돼 있지 않고 질문 해석을 꺼 두면 `law`로 분류되지 않아, 화면에서 법령 답변이 나오지는 않는다.
 - **하이브리드 검색 production 구현:** `hybrid_search.py`는 stub이고 벡터 검색은 구현돼 있지 않다. 청크 분할·적재 코드(#77)는 병합됐고 청크 조회(#80)도 병합됐다. #77 코드로 Aura에 청크를 적재한 적은 없다. 임베딩 모델 결정과 적재 승인 뒤에 구현한다. 12/21 일정이 합의된 기한인지 확인한다.
 - **`load_chunks --check` 실행:** Aura 읽기 접속으로 새 청크·관계 건수와 `Chunk.doc_id` 유일 제약 유무를 확인하고 결과를 팀에 공유한다(#77 리뷰 요청).
 - **연혁 적재 반영 및 E2E 재확인:** 12/19 읽기 전용 Aura 조회에서 성분 4개의 경로와 2023-06-11 시행 조문 버전을 확인했다. 기존 검증 기록의 “현행본만 적재” 및 날짜만 바꾼 가정 결과와 구분하고, 실제 적재 상태로 과거 기준일 문항을 다시 평가해 결과를 기록한다. Aura 쓰기는 별도 승인 대상이다.

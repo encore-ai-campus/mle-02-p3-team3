@@ -10,9 +10,12 @@ from datetime import date, datetime
 from typing import Any
 
 from members.reasoning.tools.interpret_question import name_candidates
+from members.verify import is_law_path
 from shared.contracts.schemas import Evidence, Interpretation, RetrievalResult
+from shared.graph.law import ARTICLES
 
 from .tools.graph_query import fetch_path_rows
+from .tools.law_search import search_law_chunks
 from .tools.multi_hop import GraphPathRow, multi_hop_paths
 from .tools.resolve_entity import EntityResolver, normalize_name, resolve_entity
 
@@ -343,6 +346,10 @@ def search_node(state) -> dict[str, RetrievalResult]:
         nodes=list(nodes.values()),
         paths=[],
     )
+    if is_law_path({**state, "retrieval": retrieval}):
+        # 글자 겹침 검색은 search_mode 계약(graph·vector·hybrid)에 없어 방식을 적지 않습니다.
+        chunks = search_law_chunks(question, ARTICLES)
+        return {"retrieval": retrieval.model_copy(update={"chunks": chunks})}
     ingredients = [entity for entity in retrieval.entities if entity.startswith("ING-")]
     driver = _graph_driver() if ingredients else None
     if driver is not None:
