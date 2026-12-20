@@ -39,6 +39,11 @@ def rule_sentence(ingredient_id: str, rule_id: str) -> str:
     return f"성분 {ingredient_id}의 지정 근거 규칙은 {rule_id}입니다."
 
 
+def product_link_sentence(product_id: str, ingredient_id: str) -> str:
+    """kind="link" 문장 틀입니다. 제품 시작 답변의 첫 문장으로, 검수 승인된 제품-성분 연결 하나를 말합니다."""
+    return f"제품 {product_id}에는 성분 {ingredient_id}이 포함되어 있는 것으로 확인되었습니다."
+
+
 def _sentence_key(text: str) -> str:
     return " ".join(text.split()).rstrip(".").rstrip()
 
