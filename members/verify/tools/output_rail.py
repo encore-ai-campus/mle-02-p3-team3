@@ -29,11 +29,15 @@ from typing import Any, Literal
 
 from pydantic import ValidationError
 
-from shared.answer import compose_answer
+from shared.answer import (
+    NO_BASIS_MESSAGE,
+    answer_blocks,
+    compose_answer,
+    rebuild_law_answer,
+)
 from shared.contracts.schemas import Draft, ReasonCode, Verdict
 
 from .decide_hold import MESSAGES, R2_HISTORY_NOT_FOUND
-from .law_answer import NO_BASIS_MESSAGE, answer_blocks, rebuild_law_answer
 from .output_rail_llm import Judge, default_judge
 
 Action = Literal["hold_r2", "hold", "soften", "drop"]

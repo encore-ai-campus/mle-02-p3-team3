@@ -12,7 +12,7 @@ from integration.supervisor import build_graph, initial_state
 from members.reasoning.agent import law_writer_node
 from members.verify.agent import gate1_node, gate2_node
 from members.verify.tools import check_law as check_law_module
-from members.verify.tools.law_answer import NO_BASIS_MESSAGE
+from shared.answer import NO_BASIS_MESSAGE
 from shared.contracts.schemas import (
     Claim,
     Draft,
