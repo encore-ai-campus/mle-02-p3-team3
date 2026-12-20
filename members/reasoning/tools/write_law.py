@@ -11,7 +11,7 @@ LLM이 내는 것(LawPick): 청크 ID, 인용 구간(start, end), 설명 한 문
 from collections.abc import Callable
 from datetime import date
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict
 
 from members.verify.tools.check_law import (
     MAX_EXPLANATIONS,
@@ -34,15 +34,21 @@ picks: 최대 {MAX_EXPLANATIONS}개. 각 pick은 다음을 가진다.
 질문과 관련된 구절이 청크에 없으면 picks를 빈 목록으로 낸다. 억지로 채우지 않는다."""
 
 
-class LawPick(BaseModel):
+class _Strict(BaseModel):
+    """OpenAI 구조화 응답(strict)은 추가 속성 금지와 모든 칸 필수를 요구합니다. 기본값을 두지 않습니다."""
+
+    model_config = ConfigDict(extra="forbid")
+
+
+class LawPick(_Strict):
     chunk_id: str
     start: int
     end: int
     explanation: str
 
 
-class LawPicks(BaseModel):
-    picks: list[LawPick] = Field(default_factory=list)
+class LawPicks(_Strict):
+    picks: list[LawPick]
 
 
 def build_user_prompt(question: str, chunks: list[Evidence]) -> str:

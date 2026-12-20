@@ -105,3 +105,15 @@ def test_node_builds_cited_answer_from_fake_llm():
     draft = law_writer_node(state, make_law_writer(fake))["draft"]
     assert f'원문: "{QUOTE}"' in draft.answer
     assert [e.evidence_id for e in draft.evidence_path] == [CHUNK_ID]
+
+
+def test_response_schema_meets_openai_strict_rules():
+    """실제 호출에서 60회 모두 실패한 원인: strict 구조화 응답은 모든 객체가 additionalProperties=false이고 모든 칸이 required여야 합니다."""
+    from members.reasoning.tools.write_law import LawPicks
+
+    schema = LawPicks.model_json_schema()
+    objects = [schema, *schema.get("$defs", {}).values()]
+    assert objects
+    for obj in objects:
+        assert obj["additionalProperties"] is False
+        assert set(obj["required"]) == set(obj["properties"])
