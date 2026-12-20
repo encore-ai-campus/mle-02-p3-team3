@@ -17,6 +17,13 @@ from shared.contracts.schemas import Draft, RetrievalResult, Verdict
 from shared.contracts.state import GraphState
 
 from .tools.check_claims import check_claims
+from .tools.check_law import (
+    approved_names,
+    check_law,
+    decide_law,
+    decide_law_gate1,
+    is_law_path,
+)
 from .tools.decide_hold import decide_gate1_verdict, decide_hold
 from .tools.freshness import stale_warnings
 
@@ -40,12 +47,15 @@ def _with_warnings(verdict: Verdict | None, retrieval, draft, today: date | None
     if verdict is None:
         return None
     warnings = stale_warnings(retrieval, draft, today or date.today())
-    return verdict.model_copy(update={"warnings": warnings}) if warnings else verdict
+    return verdict.model_copy(update={"warnings": [*verdict.warnings, *warnings]}) if warnings else verdict
 
 
 def gate1_node(state, today: date | None = None) -> dict:
     """초안 전 판정(수정본 흐름: Verifier → Writer). 통과하면 verdict는 None이라 Writer로 진행합니다."""
     retrieval, draft, as_of = _read(state)
+    if is_law_path(state):  # 법·제도 일반 질문: 성분 단위 Gate 1 대신 조문 청크 근거를 봅니다(명세 3절)
+        verdict = decide_law_gate1(retrieval, as_of, retries=state.get("retries", 0))
+        return {"verdict": _with_warnings(verdict, retrieval, draft, today)}
     verdict = decide_gate1_verdict(retrieval, as_of, retries=state.get("retries", 0))
     return {"verdict": _with_warnings(verdict, retrieval, draft, today)}
 
@@ -53,6 +63,12 @@ def gate1_node(state, today: date | None = None) -> dict:
 def gate2_node(state, today: date | None = None) -> dict:
     """초안 뒤 판정: Gate 1을 다시 적용하고 주장↔근거 대조(R5)로 답변·재작성·보류를 정합니다."""
     retrieval, draft, as_of = _read(state)
+    if is_law_path(state):
+        report = check_law(draft, retrieval, as_of, names=approved_names()) if draft and retrieval else None
+        verdict = decide_law(
+            retrieval, as_of, retries=state.get("retries", 0), rewrites=state.get("rewrites", 0), report=report,
+        )
+        return {"verdict": _with_warnings(verdict, retrieval, draft, today)}
     since = state.get("as_of_start")
     report = check_claims(draft, retrieval, as_of, since) if draft is not None and retrieval is not None else None
     verdict = decide_hold(

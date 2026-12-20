@@ -430,3 +430,50 @@ def test_calls_outside_run_traced_leave_no_trace_of_the_log(base):
     run_traced(_calling_search(base, _broken), _start(base), sink=Capture())
 
     assert status_log.get() is None
+
+
+# --- law 질문(법·제도 일반 질문) 점수 ---------------------------------------------------------------------------
+
+
+def _finished(state):
+    record = tracing.TraceRecord(name="ask", trace_id="t", start_ns=1)
+    tracing._finish(record, state, None)
+    return record
+
+
+def _law_state(verdict):
+    from shared.contracts.schemas import Interpretation
+
+    return {"interpretation": Interpretation(question_type="law"), "verdict": verdict}
+
+
+def test_law_answer_records_answer_text_and_gate_score():
+    from shared.contracts.schemas import ClaimCheck, Draft
+
+    draft = Draft(answer="설명 [c1].", claims=[], evidence_path=[], as_of_used=None)
+    verdict = Verdict(status="ANSWERED", claim_checks=[ClaimCheck(claim_id="c1", supported=True)])
+    record = _finished({**_law_state(verdict), "draft": draft})
+    assert record.output == {"status": "ANSWERED", "text": "설명 [c1]."}
+    assert record.scores == {"verdict_status": "ANSWERED", "law_gate": "answered"}
+
+
+def test_law_hold_records_reason_and_failed_checks():
+    from shared.contracts.schemas import ClaimCheck
+
+    checks = [ClaimCheck(claim_id="c1", supported=False, note="L3 인용에 없는 숫자; L4 설명이 80자를 넘음"),
+              ClaimCheck(claim_id="answer", supported=False, note="L8 답변이 다름")]
+    verdict = Verdict(status="HOLD", hold_reasons=[ReasonCode.R5], claim_checks=checks)
+    scores = _finished(_law_state(verdict)).scores
+    assert scores["law_gate"] == "hold:R5" and scores["law_checks"] == "L3,L4,L8"
+
+
+def test_law_retry_score():
+    assert _finished(_law_state(Verdict(status="RETRY", hold_reasons=[ReasonCode.R2]))).scores["law_gate"] == "retry"
+
+
+def test_non_law_question_has_no_law_scores():
+    from shared.contracts.schemas import Interpretation
+
+    state = {"interpretation": Interpretation(question_type="status"), "verdict": Verdict(status="HOLD")}
+    assert "law_gate" not in _finished(state).scores
+    assert "law_gate" not in _finished({"verdict": Verdict(status="HOLD")}).scores
