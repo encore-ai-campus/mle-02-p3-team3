@@ -178,6 +178,7 @@ State 계약(`PathEdge`, `EvidencePath`)은 수정본 용어를 쓰고, 그래�
 | `Evidence.node_id` | 노드의 ID 속성 (위 ID 형식) |
 | `GraphState.as_of` | `query_as_of`(질문의 기준일). 계약에는 `data_as_of`가 없다. 180일 자료 기준일 경고는 `source_updated_at`으로 판정한다 |
 | `RetrievalResult.entities` / `unmatched_mentions` | `CONTAINS.reviewed=true`인 성분 → `entities`. `reviewed=false`이거나 매칭 실패한 표기 → `unmatched_mentions` (2절 원칙 4) |
+| `RetrievalResult.unconfirmed_ingredients` | 제품 시작 질문에서 제품의 원재료 중 성분으로 확정하지 못한 표기(목록 밖 원료, 검수 전 연결). 질문 해석이 낸 `unclear`·`excluded`와 질문 속 미확인 이름은 여기 넣지 않고 `unmatched_mentions`에 둔다. 비어 있으면 기존 동작과 같다 |
 | `Evidence.source_updated_at` | 원천의 최종 갱신일. 후보: 제품은 I2715 `LAST_UPDT_DTM`, 법·공고 청크는 `Chunk.published_at`. 성분 목록(15132686)에는 갱신일 필드가 없다. 모르면 null로 두며, null이면 경고하지 않는다 (9절 미결 5) |
 | `Interpretation.question_type` | 그래프에 대응 없음. 질문 해석 결과(`status`/`basis`/`law`/`unclear`)로 Supervisor가 검색 방식을 고를 때 참고 |
 | `RetrievalResult.search_mode` / `fallback_used` | 그래프에 대응 없음. 이 결과를 만든 검색 방식(`graph`/`vector`/`hybrid`)과 fallback 여부 |

@@ -170,7 +170,7 @@ flowchart TD
 | `tools/decide_hold.py` | Gate 1 + 최종 `Verdict` 조립, 사용자 문장 |
 | `tools/check_claims.py` | Gate 2 주장 대조 |
 | `tools/check_law.py` | `law` 질문 관문: `is_law_path`, L1~L8 검사(`check_law`), 판정(`decide_law_gate1`·`decide_law`) |
-| `tools/law_answer.py` | `law` 답변 틀(원문 인용·출처·고지문), `cut_quote`, 출력 레일이 쓰는 `rebuild_law_answer` |
+| `shared/answer.py`(law 부분) | `law` 답변 틀(원문 인용·출처·고지문), `cut_quote`, 출력 레일이 쓰는 `rebuild_law_answer` (원래 `tools/law_answer.py`였고 PR 96에서 옮김) |
 | `tools/input_rail.py` | 입력 레일 I1~I5 규칙(1층), I6 정의, `input_rail_node`, `after_input_rail` |
 | `tools/input_rail_llm.py` | 입력 레일 LLM 점검 층(2층): `judge_question`, `INPUT_RAIL_LLM` 스위치, 호출 결과 기록 |
 | `tools/output_rail.py` | 출력 레일 O1·O3·O4·O5 규칙, `apply_output_rail`, `output_rail_node` |

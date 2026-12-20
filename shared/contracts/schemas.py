@@ -32,7 +32,8 @@ REASON_DEFINITIONS: dict[ReasonCode, str] = {
 
 Source = Literal["block_ingredient", "block_product", "law_article", "dur", "raw_material", "notice"]
 # explanation: LLM이 쓰는 설명 문장입니다. 청크 ID를 인용하고 quote에 원문 구절을 담아야 하며, 지금은 검증이 문장 틀을 만들 수 없어 모두 반려합니다.
-ClaimKind = Literal["status", "rule", "article", "date", "condition", "explanation", "other"]
+# link: 제품 시작 답변에서 "제품에 이 성분이 들어 있다"는 연결 문장입니다. 문장 틀은 shared/answer.py의 product_link_sentence이고, 검수 승인된 연결(CONTAINS.reviewed)만 쓸 수 있습니다.
+ClaimKind = Literal["status", "rule", "article", "date", "condition", "explanation", "link", "other"]
 # 질문 유형: status 판정, basis 근거·Multi-hop, law 법·제도 일반, unclear 분류하지 못함
 QuestionType = Literal["status", "basis", "law", "unclear"]
 SearchMode = Literal["graph", "vector", "hybrid"]
@@ -95,6 +96,9 @@ class RetrievalResult(BaseModel):
     entities: list[str]
     match_tier: int | None
     unmatched_mentions: list[str] = Field(default_factory=list)
+    # 제품의 원재료 중 성분으로 확정하지 못한 표기입니다(목록 밖 원료, 검수 전 연결). 질문에서 온 미확인 이름은 여기 넣지 않고 unmatched_mentions에 둡니다.
+    # 제품 시작 답변에서 지정 중인 성분이 하나라도 있으면 이 칸은 BLOCKED를 막지 않고 경고로만 남습니다(제안서 5.9 규칙 2). 비어 있으면 기존 동작과 같습니다.
+    unconfirmed_ingredients: list[str] = Field(default_factory=list)
     search_mode: SearchMode | None = None  # 이 결과를 만든 검색 방식. 없으면 기록하지 않은 것
     fallback_used: bool = False  # 첫 검색이 부족해 다른 방식으로 다시 찾은 결과인지
     chunks: list[Evidence]
