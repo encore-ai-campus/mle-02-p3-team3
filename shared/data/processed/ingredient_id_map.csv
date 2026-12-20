@@ -1,42 +1,42 @@
-﻿canonical_id,source_system,source_id,source_id_status,name_ko_raw,name_en_raw,name_ko_norm,other_names_raw,source_listing_status,first_snapshot,review_status
+﻿canonical_id,source_system,source_id,source_id_status,name_ko_raw,name_en_raw,name_ko_norm,other_names_raw,source_listing_status,first_snapshot,review_status,name_en_corrected,name_ko_short
 ING-000001,block_ingredient_2026-12-13,,NO_ID_FIELD,"1,3-디메틸아밀아민, 1,3-디메틸부틸아민, 1,5-디메틸헥실아민(옥토드린)","1,3-Dimethylamylamine, 1,3-Dimethylbutylamine, 1,5-Dimethylhexylamine(Octodrine)","1,3-디메틸아밀아민, 1,3-디메틸부틸아민, 1,5-디메틸헥실아민(옥토드린)","DMAA, DMBA, DMHA, 1,4-DMAA
-",Y,2026-12-13,APPROVED
-ING-000002,block_ingredient_2026-12-13,,NO_ID_FIELD,1-안드로스테네디온,1-Androstenedione,1-안드로스테네디온,,Y,2026-12-13,APPROVED
-ING-000003,block_ingredient_2026-12-13,,NO_ID_FIELD,11알파-OH-프로게스테론-헤미석시네이트,11a-OH-Progesterone-hemisuccinate,11알파-OH-프로게스테론-헤미석시네이트,,Y,2026-12-13,APPROVED
-ING-000004,block_ingredient_2026-12-13,,NO_ID_FIELD,19-노르안드로스테네디온,19-Norandrostenedione,19-노르안드로스테네디온,,Y,2026-12-13,APPROVED
-ING-000005,block_ingredient_2026-12-13,,NO_ID_FIELD,"3,17-케토-에티오콜레트리엔, 아로마타제 억제제","3,17-keto-etiocholetriene","3,17-케토-에티오콜레트리엔, 아로마타제 억제제","Androst-3,5-diene-7,17-dione",Y,2026-12-13,APPROVED
-ING-000006,block_ingredient_2026-12-13,,NO_ID_FIELD,"3,5-디메틸피페라지닐 디치오디메틸카보데나필","3,5-Dimethylpiperazinyl dithiodimethylcarbodenafil","3,5-디메틸피페라지닐 디치오디메틸카보데나필",,Y,2026-12-13,APPROVED
-ING-000007,block_ingredient_2026-12-13,,NO_ID_FIELD,4-PrO DMT,4-PrO DMT,4-PrO DMT,,Y,2026-12-13,APPROVED
-ING-000008,block_ingredient_2026-12-13,,NO_ID_FIELD,4-아미노안티피린,4-Aminoantipyrine,4-아미노안티피린,,Y,2026-12-13,APPROVED
-ING-000009,block_ingredient_2026-12-13,,NO_ID_FIELD,4-아세톡시 디엠티,4-Acetoxy-DMT,4-아세톡시 디엠티,"4-AcO-DMT, Psilacetin, O-Acetylpsilocin",Y,2026-12-13,APPROVED
-ING-000010,block_ingredient_2026-12-13,,NO_ID_FIELD,4-아세톡시 디이티,4-Acetoxy-DET,4-아세톡시 디이티,"4-AcO-DET, Ethacetin, Ethylacybin",Y,2026-12-13,APPROVED
-ING-000011,block_ingredient_2026-12-13,,NO_ID_FIELD,5-하이드록시트립토판,5-Hydroxytryptophan,5-하이드록시트립토판,"5-HTP, 그리포니아(Griffonia), Griffonia simplicifolia seed",Y,2026-12-13,APPROVED
-ING-000012,block_ingredient_2026-12-13,,NO_ID_FIELD,6알파-메틸프레드니솔론 및 그 유사물질,6a-Methylprednisolone,6알파-메틸프레드니솔론 및 그 유사물질,6알파-메틸프레드니솔론 아세포네이트 (6a-Methylprednisolone aceponate),Y,2026-12-13,APPROVED
-ING-000013,block_ingredient_2026-12-13,,NO_ID_FIELD,7-히드록시미트라지닌,7-Hydroxymitragynine,7-히드록시미트라지닌,"7-OH-mitragynine, 7-OHMG, 7-HMG",Y,2026-12-13,APPROVED
-ING-000014,block_ingredient_2026-12-13,,NO_ID_FIELD,ACP-105,ACP-105,ACP-105,,Y,2026-12-13,APPROVED
-ING-000015,block_ingredient_2026-12-13,,NO_ID_FIELD,BMS-564929,BMS-564929,BMS-564929,,Y,2026-12-13,APPROVED
-ING-000016,block_ingredient_2026-12-13,,NO_ID_FIELD,HHC-O-acetate,HHC-O-acetate,HHC-O-acetate,Hexahydrocannabinol O-acetate,Y,2026-12-13,APPROVED
-ING-000017,block_ingredient_2026-12-13,,NO_ID_FIELD,HHCH,HHCH,HHCH,Hexahydrocannabihexol,Y,2026-12-13,APPROVED
-ING-000018,block_ingredient_2026-12-13,,NO_ID_FIELD,HHCP,HHCP,HHCP,Hexahydrocannabiphorol,Y,2026-12-13,APPROVED
-ING-000019,block_ingredient_2026-12-13,,NO_ID_FIELD,Hydrolyzed YK-11,Hydrolyzed YK-11,Hydrolyzed YK-11,,Y,2026-12-13,APPROVED
-ING-000020,block_ingredient_2026-12-13,,NO_ID_FIELD,LG-121071,LG-121071,LG-121071,,Y,2026-12-13,APPROVED
-ING-000021,block_ingredient_2026-12-13,,NO_ID_FIELD,LGD-3303,LGD-3303,LGD-3303,,Y,2026-12-13,APPROVED
-ING-000022,block_ingredient_2026-12-13,,NO_ID_FIELD,LY2452473,LY2452473,LY2452473,TT701,Y,2026-12-13,APPROVED
-ING-000023,block_ingredient_2026-12-13,,NO_ID_FIELD,N-니트로소펜플루라민,N-nitrosofenfluramine,N-니트로소펜플루라민,,Y,2026-12-13,APPROVED
-ING-000024,block_ingredient_2026-12-13,,NO_ID_FIELD,N-데스메틸실데나필,N-desmethylsildenafil,N-데스메틸실데나필,,Y,2026-12-13,APPROVED
-ING-000025,block_ingredient_2026-12-13,,NO_ID_FIELD,N-에틸타다라필,N-ethyltadalafil,N-에틸타다라필,,Y,2026-12-13,APPROVED
-ING-000026,block_ingredient_2026-12-13,,NO_ID_FIELD,N-페닐프로폭시페닐 카보데나필,N-phenylpropoxyphenylcarbodenafil,N-페닐프로폭시페닐 카보데나필,,Y,2026-12-13,APPROVED
-ING-000027,block_ingredient_2026-12-13,,NO_ID_FIELD,O-프로필 바데나필,O-propyl vardenafil,O-프로필 바데나필,,Y,2026-12-13,APPROVED
-ING-000028,block_ingredient_2026-12-13,,NO_ID_FIELD,S-23,S-23,S-23,,Y,2026-12-13,APPROVED
-ING-000029,block_ingredient_2026-12-13,,NO_ID_FIELD,cis-사이클로펜틸타다라필,cis-Cyclopentyltadalafil,cis-사이클로펜틸타다라필,,Y,2026-12-13,APPROVED
-ING-000030,block_ingredient_2026-12-13,,NO_ID_FIELD,trans-사이클로펜틸타다라필,trans-Cyclopentyltadalafil,trans-사이클로펜틸타다라필,,Y,2026-12-13,APPROVED
-ING-000031,block_ingredient_2026-12-13,,NO_ID_FIELD,갈란타민,Galantamine,갈란타민,,Y,2026-12-13,APPROVED
-ING-000032,block_ingredient_2026-12-13,,NO_ID_FIELD,개밀,Couch Grass,개밀,"Agropyron repens, Elymus repens",Y,2026-12-13,APPROVED
-ING-000033,block_ingredient_2026-12-13,,NO_ID_FIELD,게르마늄,Germanium,게르마늄,,Y,2026-12-13,APPROVED
-ING-000034,block_ingredient_2026-12-13,,NO_ID_FIELD,겐데나필,Gendenafil,겐데나필,,Y,2026-12-13,APPROVED
-ING-000035,block_ingredient_2026-12-13,,NO_ID_FIELD,고양이수염풀,Orthosiphon stamineus,고양이수염풀,"오르소시폰, Java tea, Orthosiphon",Y,2026-12-13,APPROVED
-ING-000036,block_ingredient_2026-12-13,,NO_ID_FIELD,곤약/글루코만난  * 미니컵젤리에 한함,Konjac/Glucomannan,곤약/글루코만난 * 미니컵젤리에 한함,,Y,2026-12-13,APPROVED
-ING-000037,block_ingredient_2026-12-13,,NO_ID_FIELD,골든실 루트(뿌리),Goldenseal Root,골든실 루트(뿌리),"OX-EYE DAISY, 하이드라스틴(Hydrastine)",Y,2026-12-13,APPROVED
+",Y,2026-12-13,APPROVED,,
+ING-000002,block_ingredient_2026-12-13,,NO_ID_FIELD,1-안드로스테네디온,1-Androstenedione,1-안드로스테네디온,,Y,2026-12-13,APPROVED,,
+ING-000003,block_ingredient_2026-12-13,,NO_ID_FIELD,11알파-OH-프로게스테론-헤미석시네이트,11a-OH-Progesterone-hemisuccinate,11알파-OH-프로게스테론-헤미석시네이트,,Y,2026-12-13,APPROVED,,
+ING-000004,block_ingredient_2026-12-13,,NO_ID_FIELD,19-노르안드로스테네디온,19-Norandrostenedione,19-노르안드로스테네디온,,Y,2026-12-13,APPROVED,,
+ING-000005,block_ingredient_2026-12-13,,NO_ID_FIELD,"3,17-케토-에티오콜레트리엔, 아로마타제 억제제","3,17-keto-etiocholetriene","3,17-케토-에티오콜레트리엔, 아로마타제 억제제","Androst-3,5-diene-7,17-dione",Y,2026-12-13,APPROVED,,
+ING-000006,block_ingredient_2026-12-13,,NO_ID_FIELD,"3,5-디메틸피페라지닐 디치오디메틸카보데나필","3,5-Dimethylpiperazinyl dithiodimethylcarbodenafil","3,5-디메틸피페라지닐 디치오디메틸카보데나필",,Y,2026-12-13,APPROVED,,
+ING-000007,block_ingredient_2026-12-13,,NO_ID_FIELD,4-PrO DMT,4-PrO DMT,4-PrO DMT,,Y,2026-12-13,APPROVED,,
+ING-000008,block_ingredient_2026-12-13,,NO_ID_FIELD,4-아미노안티피린,4-Aminoantipyrine,4-아미노안티피린,,Y,2026-12-13,APPROVED,,
+ING-000009,block_ingredient_2026-12-13,,NO_ID_FIELD,4-아세톡시 디엠티,4-Acetoxy-DMT,4-아세톡시 디엠티,"4-AcO-DMT, Psilacetin, O-Acetylpsilocin",Y,2026-12-13,APPROVED,,
+ING-000010,block_ingredient_2026-12-13,,NO_ID_FIELD,4-아세톡시 디이티,4-Acetoxy-DET,4-아세톡시 디이티,"4-AcO-DET, Ethacetin, Ethylacybin",Y,2026-12-13,APPROVED,,
+ING-000011,block_ingredient_2026-12-13,,NO_ID_FIELD,5-하이드록시트립토판,5-Hydroxytryptophan,5-하이드록시트립토판,"5-HTP, 그리포니아(Griffonia), Griffonia simplicifolia seed",Y,2026-12-13,APPROVED,,
+ING-000012,block_ingredient_2026-12-13,,NO_ID_FIELD,6알파-메틸프레드니솔론 및 그 유사물질,6a-Methylprednisolone,6알파-메틸프레드니솔론 및 그 유사물질,6알파-메틸프레드니솔론 아세포네이트 (6a-Methylprednisolone aceponate),Y,2026-12-13,APPROVED,,
+ING-000013,block_ingredient_2026-12-13,,NO_ID_FIELD,7-히드록시미트라지닌,7-Hydroxymitragynine,7-히드록시미트라지닌,"7-OH-mitragynine, 7-OHMG, 7-HMG",Y,2026-12-13,APPROVED,,
+ING-000014,block_ingredient_2026-12-13,,NO_ID_FIELD,ACP-105,ACP-105,ACP-105,,Y,2026-12-13,APPROVED,,
+ING-000015,block_ingredient_2026-12-13,,NO_ID_FIELD,BMS-564929,BMS-564929,BMS-564929,,Y,2026-12-13,APPROVED,,
+ING-000016,block_ingredient_2026-12-13,,NO_ID_FIELD,HHC-O-acetate,HHC-O-acetate,HHC-O-acetate,Hexahydrocannabinol O-acetate,Y,2026-12-13,APPROVED,,
+ING-000017,block_ingredient_2026-12-13,,NO_ID_FIELD,HHCH,HHCH,HHCH,Hexahydrocannabihexol,Y,2026-12-13,APPROVED,,
+ING-000018,block_ingredient_2026-12-13,,NO_ID_FIELD,HHCP,HHCP,HHCP,Hexahydrocannabiphorol,Y,2026-12-13,APPROVED,,
+ING-000019,block_ingredient_2026-12-13,,NO_ID_FIELD,Hydrolyzed YK-11,Hydrolyzed YK-11,Hydrolyzed YK-11,,Y,2026-12-13,APPROVED,,
+ING-000020,block_ingredient_2026-12-13,,NO_ID_FIELD,LG-121071,LG-121071,LG-121071,,Y,2026-12-13,APPROVED,,
+ING-000021,block_ingredient_2026-12-13,,NO_ID_FIELD,LGD-3303,LGD-3303,LGD-3303,,Y,2026-12-13,APPROVED,,
+ING-000022,block_ingredient_2026-12-13,,NO_ID_FIELD,LY2452473,LY2452473,LY2452473,TT701,Y,2026-12-13,APPROVED,,
+ING-000023,block_ingredient_2026-12-13,,NO_ID_FIELD,N-니트로소펜플루라민,N-nitrosofenfluramine,N-니트로소펜플루라민,,Y,2026-12-13,APPROVED,,
+ING-000024,block_ingredient_2026-12-13,,NO_ID_FIELD,N-데스메틸실데나필,N-desmethylsildenafil,N-데스메틸실데나필,,Y,2026-12-13,APPROVED,,
+ING-000025,block_ingredient_2026-12-13,,NO_ID_FIELD,N-에틸타다라필,N-ethyltadalafil,N-에틸타다라필,,Y,2026-12-13,APPROVED,,
+ING-000026,block_ingredient_2026-12-13,,NO_ID_FIELD,N-페닐프로폭시페닐 카보데나필,N-phenylpropoxyphenylcarbodenafil,N-페닐프로폭시페닐 카보데나필,,Y,2026-12-13,APPROVED,,
+ING-000027,block_ingredient_2026-12-13,,NO_ID_FIELD,O-프로필 바데나필,O-propyl vardenafil,O-프로필 바데나필,,Y,2026-12-13,APPROVED,,
+ING-000028,block_ingredient_2026-12-13,,NO_ID_FIELD,S-23,S-23,S-23,,Y,2026-12-13,APPROVED,,
+ING-000029,block_ingredient_2026-12-13,,NO_ID_FIELD,cis-사이클로펜틸타다라필,cis-Cyclopentyltadalafil,cis-사이클로펜틸타다라필,,Y,2026-12-13,APPROVED,,
+ING-000030,block_ingredient_2026-12-13,,NO_ID_FIELD,trans-사이클로펜틸타다라필,trans-Cyclopentyltadalafil,trans-사이클로펜틸타다라필,,Y,2026-12-13,APPROVED,,
+ING-000031,block_ingredient_2026-12-13,,NO_ID_FIELD,갈란타민,Galantamine,갈란타민,,Y,2026-12-13,APPROVED,,
+ING-000032,block_ingredient_2026-12-13,,NO_ID_FIELD,개밀,Couch Grass,개밀,"Agropyron repens, Elymus repens",Y,2026-12-13,APPROVED,,
+ING-000033,block_ingredient_2026-12-13,,NO_ID_FIELD,게르마늄,Germanium,게르마늄,,Y,2026-12-13,APPROVED,,
+ING-000034,block_ingredient_2026-12-13,,NO_ID_FIELD,겐데나필,Gendenafil,겐데나필,,Y,2026-12-13,APPROVED,,
+ING-000035,block_ingredient_2026-12-13,,NO_ID_FIELD,고양이수염풀,Orthosiphon stamineus,고양이수염풀,"오르소시폰, Java tea, Orthosiphon",Y,2026-12-13,APPROVED,,
+ING-000036,block_ingredient_2026-12-13,,NO_ID_FIELD,곤약/글루코만난  * 미니컵젤리에 한함,Konjac/Glucomannan,곤약/글루코만난 * 미니컵젤리에 한함,,Y,2026-12-13,APPROVED,,
+ING-000037,block_ingredient_2026-12-13,,NO_ID_FIELD,골든실 루트(뿌리),Goldenseal Root,골든실 루트(뿌리),"OX-EYE DAISY, 하이드라스틴(Hydrastine)",Y,2026-12-13,APPROVED,,
 ING-000038,block_ingredient_2026-12-13,,NO_ID_FIELD,관동,Colt's foot,관동,"款冬, 
 Coltsfoot, 
 Farfarae flos, 
@@ -50,306 +50,306 @@ Horse hoof,
 Horse-foot, 
 Horse-shoe, 
 Horsehoof, 
-Tussilago farfara Linné",Y,2026-12-13,APPROVED
-ING-000039,block_ingredient_2026-12-13,,NO_ID_FIELD,구연산실데나필,Sildenafil citrate,구연산실데나필,,Y,2026-12-13,APPROVED
-ING-000040,block_ingredient_2026-12-13,,NO_ID_FIELD,글리메피리드,Glimepiride,글리메피리드,,Y,2026-12-13,APPROVED
-ING-000041,block_ingredient_2026-12-13,,NO_ID_FIELD,글리벤클라미드,Glibenclamide,글리벤클라미드,,Y,2026-12-13,APPROVED
-ING-000042,block_ingredient_2026-12-13,,NO_ID_FIELD,글리클라짓,Gliclazide,글리클라짓,,Y,2026-12-13,APPROVED
-ING-000043,block_ingredient_2026-12-13,,NO_ID_FIELD,글리피짓,Glipizide,글리피짓,,Y,2026-12-13,APPROVED
-ING-000044,block_ingredient_2026-12-13,,NO_ID_FIELD,난드롤론,Nandrolone,난드롤론,19-nortestostetone,Y,2026-12-13,APPROVED
-ING-000045,block_ingredient_2026-12-13,,NO_ID_FIELD,난드롤론 대사체1,Nandrolone(M1),난드롤론 대사체1,,Y,2026-12-13,APPROVED
-ING-000046,block_ingredient_2026-12-13,,NO_ID_FIELD,난드롤론 대사체2,Nandrolone(M2),난드롤론 대사체2,,Y,2026-12-13,APPROVED
-ING-000047,block_ingredient_2026-12-13,,NO_ID_FIELD,난드롤론 데카노에이트,Nandrolone decanoate,난드롤론 데카노에이트,,Y,2026-12-13,APPROVED
-ING-000048,block_ingredient_2026-12-13,,NO_ID_FIELD,노랑협죽도,Cascabela thevetia,노랑협죽도,"Yellow oleander, Thevetia peruviana, ",Y,2026-12-13,APPROVED
-ING-000049,block_ingredient_2026-12-13,,NO_ID_FIELD,노르네오바데나필,Norneovardenafil,노르네오바데나필,,Y,2026-12-13,APPROVED
-ING-000050,block_ingredient_2026-12-13,,NO_ID_FIELD,노르네오실데나필,Norneosildenafil,노르네오실데나필,,Y,2026-12-13,APPROVED
-ING-000051,block_ingredient_2026-12-13,,NO_ID_FIELD,노르에탄드롤론,Norethandrolone,노르에탄드롤론,,Y,2026-12-13,APPROVED
-ING-000052,block_ingredient_2026-12-13,,NO_ID_FIELD,노르에티스테론,Norethisterone,노르에티스테론,노르에티스테론 아세테이트 (Norethisterone acetate),Y,2026-12-13,APPROVED
-ING-000053,block_ingredient_2026-12-13,,NO_ID_FIELD,노르클로스테볼,Norclostebol,노르클로스테볼,,Y,2026-12-13,APPROVED
-ING-000054,block_ingredient_2026-12-13,,NO_ID_FIELD,노볼레톤,Norboletone,노볼레톤,,Y,2026-12-13,APPROVED
-ING-000055,block_ingredient_2026-12-13,,NO_ID_FIELD,누트라볼,Nutrabol,누트라볼,"MK-677, 이부타모렌(Ibutamoren)",Y,2026-12-13,APPROVED
-ING-000056,block_ingredient_2026-12-13,,NO_ID_FIELD,누펩트,Noopept,누펩트,"Omberacetam, GVS-111, ethyl ester of N-phenylacetyl-L-prolylglycin",Y,2026-12-13,APPROVED
-ING-000057,block_ingredient_2026-12-13,,NO_ID_FIELD,느릅나무,Slippery Elm,느릅나무,"유근피, Ulmus rubra",Y,2026-12-13,APPROVED
-ING-000058,block_ingredient_2026-12-13,,NO_ID_FIELD,니트로데나필,Nitrodenafil,니트로데나필,,Y,2026-12-13,APPROVED
-ING-000059,block_ingredient_2026-12-13,,NO_ID_FIELD,다나졸(M),Danazol(M),다나졸(M),,Y,2026-12-13,APPROVED
-ING-000060,block_ingredient_2026-12-13,,NO_ID_FIELD,다이피론,Dipyrone,다이피론,설피린(Sulpyrin),Y,2026-12-13,APPROVED
-ING-000061,block_ingredient_2026-12-13,,NO_ID_FIELD,다폭세틴,Dapoxetine,다폭세틴,,Y,2026-12-13,APPROVED
-ING-000062,block_ingredient_2026-12-13,,NO_ID_FIELD,당살초,Gymnema Sylvestre,당살초,,Y,2026-12-13,APPROVED
+Tussilago farfara Linné",Y,2026-12-13,APPROVED,,
+ING-000039,block_ingredient_2026-12-13,,NO_ID_FIELD,구연산실데나필,Sildenafil citrate,구연산실데나필,,Y,2026-12-13,APPROVED,,
+ING-000040,block_ingredient_2026-12-13,,NO_ID_FIELD,글리메피리드,Glimepiride,글리메피리드,,Y,2026-12-13,APPROVED,,
+ING-000041,block_ingredient_2026-12-13,,NO_ID_FIELD,글리벤클라미드,Glibenclamide,글리벤클라미드,,Y,2026-12-13,APPROVED,,
+ING-000042,block_ingredient_2026-12-13,,NO_ID_FIELD,글리클라짓,Gliclazide,글리클라짓,,Y,2026-12-13,APPROVED,,
+ING-000043,block_ingredient_2026-12-13,,NO_ID_FIELD,글리피짓,Glipizide,글리피짓,,Y,2026-12-13,APPROVED,,
+ING-000044,block_ingredient_2026-12-13,,NO_ID_FIELD,난드롤론,Nandrolone,난드롤론,19-nortestostetone,Y,2026-12-13,APPROVED,,
+ING-000045,block_ingredient_2026-12-13,,NO_ID_FIELD,난드롤론 대사체1,Nandrolone(M1),난드롤론 대사체1,,Y,2026-12-13,APPROVED,,
+ING-000046,block_ingredient_2026-12-13,,NO_ID_FIELD,난드롤론 대사체2,Nandrolone(M2),난드롤론 대사체2,,Y,2026-12-13,APPROVED,,
+ING-000047,block_ingredient_2026-12-13,,NO_ID_FIELD,난드롤론 데카노에이트,Nandrolone decanoate,난드롤론 데카노에이트,,Y,2026-12-13,APPROVED,,
+ING-000048,block_ingredient_2026-12-13,,NO_ID_FIELD,노랑협죽도,Cascabela thevetia,노랑협죽도,"Yellow oleander, Thevetia peruviana, ",Y,2026-12-13,APPROVED,,
+ING-000049,block_ingredient_2026-12-13,,NO_ID_FIELD,노르네오바데나필,Norneovardenafil,노르네오바데나필,,Y,2026-12-13,APPROVED,,
+ING-000050,block_ingredient_2026-12-13,,NO_ID_FIELD,노르네오실데나필,Norneosildenafil,노르네오실데나필,,Y,2026-12-13,APPROVED,,
+ING-000051,block_ingredient_2026-12-13,,NO_ID_FIELD,노르에탄드롤론,Norethandrolone,노르에탄드롤론,,Y,2026-12-13,APPROVED,,
+ING-000052,block_ingredient_2026-12-13,,NO_ID_FIELD,노르에티스테론,Norethisterone,노르에티스테론,노르에티스테론 아세테이트 (Norethisterone acetate),Y,2026-12-13,APPROVED,,
+ING-000053,block_ingredient_2026-12-13,,NO_ID_FIELD,노르클로스테볼,Norclostebol,노르클로스테볼,,Y,2026-12-13,APPROVED,,
+ING-000054,block_ingredient_2026-12-13,,NO_ID_FIELD,노볼레톤,Norboletone,노볼레톤,,Y,2026-12-13,APPROVED,,
+ING-000055,block_ingredient_2026-12-13,,NO_ID_FIELD,누트라볼,Nutrabol,누트라볼,"MK-677, 이부타모렌(Ibutamoren)",Y,2026-12-13,APPROVED,,
+ING-000056,block_ingredient_2026-12-13,,NO_ID_FIELD,누펩트,Noopept,누펩트,"Omberacetam, GVS-111, ethyl ester of N-phenylacetyl-L-prolylglycin",Y,2026-12-13,APPROVED,,
+ING-000057,block_ingredient_2026-12-13,,NO_ID_FIELD,느릅나무,Slippery Elm,느릅나무,"유근피, Ulmus rubra",Y,2026-12-13,APPROVED,,
+ING-000058,block_ingredient_2026-12-13,,NO_ID_FIELD,니트로데나필,Nitrodenafil,니트로데나필,,Y,2026-12-13,APPROVED,,
+ING-000059,block_ingredient_2026-12-13,,NO_ID_FIELD,다나졸(M),Danazol(M),다나졸(M),,Y,2026-12-13,APPROVED,,
+ING-000060,block_ingredient_2026-12-13,,NO_ID_FIELD,다이피론,Dipyrone,다이피론,설피린(Sulpyrin),Y,2026-12-13,APPROVED,,
+ING-000061,block_ingredient_2026-12-13,,NO_ID_FIELD,다폭세틴,Dapoxetine,다폭세틴,,Y,2026-12-13,APPROVED,,
+ING-000062,block_ingredient_2026-12-13,,NO_ID_FIELD,당살초,Gymnema Sylvestre,당살초,,Y,2026-12-13,APPROVED,,
 ING-000063,block_ingredient_2026-12-13,,NO_ID_FIELD,대마(「마약류 관리에 관한 법률」제2조제4호에 해당되는 것),Cannabis sativa L,대마(「마약류 관리에 관한 법률」제2조제4호에 해당되는 것),"CBD, CBN, CBG, CBDA, CBGA, THC(delta-9-THC),  delta-8-THC, HHC, THCA, THCP 등
-",Y,2026-12-13,APPROVED
-ING-000064,block_ingredient_2026-12-13,,NO_ID_FIELD,대황,Rhubarb,대황,"大黃, Rheum palmatum, Rheum tanguticum, Rheum officinale Bailon",Y,2026-12-13,APPROVED
-ING-000065,block_ingredient_2026-12-13,,NO_ID_FIELD,데메칠타다라필,Demethyltadalafil,데메칠타다라필,노르타다라필(Nortadalafil),Y,2026-12-13,APPROVED
-ING-000066,block_ingredient_2026-12-13,,NO_ID_FIELD,데메틸홍데나필,Demethylhongdenafil,데메틸홍데나필,Norhongdenafil,Y,2026-12-13,APPROVED
-ING-000067,block_ingredient_2026-12-13,,NO_ID_FIELD,데설포닐클로로실데나필,Desulfonylchlorosildenafil,데설포닐클로로실데나필,,Y,2026-12-13,APPROVED
-ING-000068,block_ingredient_2026-12-13,,NO_ID_FIELD,데설포바데나필,Desulfovardenafil,데설포바데나필,,Y,2026-12-13,APPROVED
-ING-000069,block_ingredient_2026-12-13,,NO_ID_FIELD,데스메칠피페라지닐프로폭시실데나필,Desmethylpiperazinylpropoxysildenafil,데스메칠피페라지닐프로폭시실데나필,,Y,2026-12-13,APPROVED
-ING-000070,block_ingredient_2026-12-13,,NO_ID_FIELD,데스메틸시부트라민,Desmethylsibutramine,데스메틸시부트라민,N-desmethylsibutramine,Y,2026-12-13,APPROVED
-ING-000071,block_ingredient_2026-12-13,,NO_ID_FIELD,데스메틸카보데나필,Desmethylcarbodenafil,데스메틸카보데나필,노르카르보데나필(Norcarbodenafil),Y,2026-12-13,APPROVED
-ING-000072,block_ingredient_2026-12-13,,NO_ID_FIELD,데스옥시-디2피엠,Desoxy-D2PM,데스옥시-디2피엠,,Y,2026-12-13,APPROVED
-ING-000073,block_ingredient_2026-12-13,,NO_ID_FIELD,데스카본실데나필,Descarbonsildenafil,데스카본실데나필,,Y,2026-12-13,APPROVED
+",Y,2026-12-13,APPROVED,,
+ING-000064,block_ingredient_2026-12-13,,NO_ID_FIELD,대황,Rhubarb,대황,"大黃, Rheum palmatum, Rheum tanguticum, Rheum officinale Bailon",Y,2026-12-13,APPROVED,,
+ING-000065,block_ingredient_2026-12-13,,NO_ID_FIELD,데메칠타다라필,Demethyltadalafil,데메칠타다라필,노르타다라필(Nortadalafil),Y,2026-12-13,APPROVED,,
+ING-000066,block_ingredient_2026-12-13,,NO_ID_FIELD,데메틸홍데나필,Demethylhongdenafil,데메틸홍데나필,Norhongdenafil,Y,2026-12-13,APPROVED,,
+ING-000067,block_ingredient_2026-12-13,,NO_ID_FIELD,데설포닐클로로실데나필,Desulfonylchlorosildenafil,데설포닐클로로실데나필,,Y,2026-12-13,APPROVED,,
+ING-000068,block_ingredient_2026-12-13,,NO_ID_FIELD,데설포바데나필,Desulfovardenafil,데설포바데나필,,Y,2026-12-13,APPROVED,,
+ING-000069,block_ingredient_2026-12-13,,NO_ID_FIELD,데스메칠피페라지닐프로폭시실데나필,Desmethylpiperazinylpropoxysildenafil,데스메칠피페라지닐프로폭시실데나필,,Y,2026-12-13,APPROVED,,
+ING-000070,block_ingredient_2026-12-13,,NO_ID_FIELD,데스메틸시부트라민,Desmethylsibutramine,데스메틸시부트라민,N-desmethylsibutramine,Y,2026-12-13,APPROVED,,
+ING-000071,block_ingredient_2026-12-13,,NO_ID_FIELD,데스메틸카보데나필,Desmethylcarbodenafil,데스메틸카보데나필,노르카르보데나필(Norcarbodenafil),Y,2026-12-13,APPROVED,,
+ING-000072,block_ingredient_2026-12-13,,NO_ID_FIELD,데스옥시-디2피엠,Desoxy-D2PM,데스옥시-디2피엠,,Y,2026-12-13,APPROVED,,
+ING-000073,block_ingredient_2026-12-13,,NO_ID_FIELD,데스카본실데나필,Descarbonsildenafil,데스카본실데나필,,Y,2026-12-13,APPROVED,,
 ING-000074,block_ingredient_2026-12-13,,NO_ID_FIELD,덱사메타손,Dexamethasone,덱사메타손,"덱사메타손 21-아세테이트 (Dexamethasone 21-acetate),
-덱사메타손 21-헤미석시네이트 (Dexamethasone 21-hemisuccinate)",Y,2026-12-13,APPROVED
-ING-000075,block_ingredient_2026-12-13,,NO_ID_FIELD,도인,Seman Pruni,도인,"桃仁, 욱리인",Y,2026-12-13,APPROVED
-ING-000076,block_ingredient_2026-12-13,,NO_ID_FIELD,드로스타놀론 프로피오네이트 ,Drostanolone propionate,드로스타놀론 프로피오네이트,,Y,2026-12-13,APPROVED
-ING-000077,block_ingredient_2026-12-13,,NO_ID_FIELD,디(-)-노르게스트렐,D(-)-norgestrel,디(-)-노르게스트렐,,Y,2026-12-13,APPROVED
-ING-000078,block_ingredient_2026-12-13,,NO_ID_FIELD,디-클로르페니라민,D-chlorpheniramine,디-클로르페니라민,말레인산클로르페니라민,Y,2026-12-13,APPROVED
-ING-000079,block_ingredient_2026-12-13,,NO_ID_FIELD,디니트로페놀,Dinitrophenol,디니트로페놀,"DNP, 2,4-DNP, 2,4-Dinitrophenol",Y,2026-12-13,APPROVED
-ING-000080,block_ingredient_2026-12-13,,NO_ID_FIELD,디데스메틸시부트라민,Didesmethylsibutramine,디데스메틸시부트라민,,Y,2026-12-13,APPROVED
-ING-000081,block_ingredient_2026-12-13,,NO_ID_FIELD,디메칠실데나필,Dimethylsildenafil,디메칠실데나필,,Y,2026-12-13,APPROVED
-ING-000082,block_ingredient_2026-12-13,,NO_ID_FIELD,디메틸치오실데나필,Dimethylthiosildenafil,디메틸치오실데나필,,Y,2026-12-13,APPROVED
-ING-000083,block_ingredient_2026-12-13,,NO_ID_FIELD,디아놀,Deanol,디아놀,DMAE(Dimethylaminoethanol) ,Y,2026-12-13,APPROVED
-ING-000084,block_ingredient_2026-12-13,,NO_ID_FIELD,디인돌리메탄,Diindolylmethane,디인돌리메탄,DIM,Y,2026-12-13,APPROVED
-ING-000085,block_ingredient_2026-12-13,,NO_ID_FIELD,디치오프로필카보데나필,Dithiopropylcarbodenafil,디치오프로필카보데나필,,Y,2026-12-13,APPROVED
-ING-000086,block_ingredient_2026-12-13,,NO_ID_FIELD,디클로로데나필,Dichlorodenafil,디클로로데나필,,Y,2026-12-13,APPROVED
-ING-000087,block_ingredient_2026-12-13,,NO_ID_FIELD,디클로리손 아세테이트,Dichlorisone acetate,디클로리손 아세테이트,,Y,2026-12-13,APPROVED
-ING-000088,block_ingredient_2026-12-13,,NO_ID_FIELD,디클로페낙,Diclofenac,디클로페낙,,Y,2026-12-13,APPROVED
-ING-000089,block_ingredient_2026-12-13,,NO_ID_FIELD,디펜하이드라민,Diphenhydramine,디펜하이드라민,,Y,2026-12-13,APPROVED
-ING-000090,block_ingredient_2026-12-13,,NO_ID_FIELD,디플로라손 디아세테이트,Diflorasone diacetate,디플로라손 디아세테이트,,Y,2026-12-13,APPROVED
-ING-000091,block_ingredient_2026-12-13,,NO_ID_FIELD,디하이드로에피안드로스테론,Dehydroepiandrosterone,디하이드로에피안드로스테론,"DHEA, Epiandrosterone, 3b-Hydroxy-androst-5-ene-17-one, 3b-hydroxy-androst-4-ene-17-one, 3b-hydroxy-androst-1-ene-17-one, 4-androstene-3beta-ol, 17-one, 3Beta-hydroxy-5alpha-androstan-17-one, 7-keto-DHEA",Y,2026-12-13,APPROVED
-ING-000092,block_ingredient_2026-12-13,,NO_ID_FIELD,라즈베리 케톤,Raspberry Ketone,라즈베리 케톤,,N,2026-12-13,APPROVED
-ING-000093,block_ingredient_2026-12-13,,NO_ID_FIELD,레드 루트,Red root bark,레드 루트,Ceanothus americanus,Y,2026-12-13,APPROVED
-ING-000094,block_ingredient_2026-12-13,,NO_ID_FIELD,레보치록신,Levothyroxine,레보치록신,T4,Y,2026-12-13,APPROVED
-ING-000095,block_ingredient_2026-12-13,,NO_ID_FIELD,로바스타틴,Lovastatin,로바스타틴,,Y,2026-12-13,APPROVED
-ING-000096,block_ingredient_2026-12-13,,NO_ID_FIELD,로벨리아,Lobelia,로벨리아,,Y,2026-12-13,APPROVED
-ING-000097,block_ingredient_2026-12-13,,NO_ID_FIELD,로카세린,Lorcaserin,로카세린,,Y,2026-12-13,APPROVED
-ING-000098,block_ingredient_2026-12-13,,NO_ID_FIELD,리간드롤,Ligandrol,리간드롤,"LGD-4033, 4-((R)-2-((R)-2,2,2-trifluoro-1-hydroxyethyl)pyrrolidin-1-yl)-2-trifluoromethyl)benzonitrile",Y,2026-12-13,APPROVED
+덱사메타손 21-헤미석시네이트 (Dexamethasone 21-hemisuccinate)",Y,2026-12-13,APPROVED,,
+ING-000075,block_ingredient_2026-12-13,,NO_ID_FIELD,도인,Seman Pruni,도인,"桃仁, 욱리인",Y,2026-12-13,APPROVED,,
+ING-000076,block_ingredient_2026-12-13,,NO_ID_FIELD,드로스타놀론 프로피오네이트 ,Drostanolone propionate,드로스타놀론 프로피오네이트,,Y,2026-12-13,APPROVED,,
+ING-000077,block_ingredient_2026-12-13,,NO_ID_FIELD,디(-)-노르게스트렐,D(-)-norgestrel,디(-)-노르게스트렐,,Y,2026-12-13,APPROVED,,
+ING-000078,block_ingredient_2026-12-13,,NO_ID_FIELD,디-클로르페니라민,D-chlorpheniramine,디-클로르페니라민,말레인산클로르페니라민,Y,2026-12-13,APPROVED,,
+ING-000079,block_ingredient_2026-12-13,,NO_ID_FIELD,디니트로페놀,Dinitrophenol,디니트로페놀,"DNP, 2,4-DNP, 2,4-Dinitrophenol",Y,2026-12-13,APPROVED,,
+ING-000080,block_ingredient_2026-12-13,,NO_ID_FIELD,디데스메틸시부트라민,Didesmethylsibutramine,디데스메틸시부트라민,,Y,2026-12-13,APPROVED,,
+ING-000081,block_ingredient_2026-12-13,,NO_ID_FIELD,디메칠실데나필,Dimethylsildenafil,디메칠실데나필,,Y,2026-12-13,APPROVED,,
+ING-000082,block_ingredient_2026-12-13,,NO_ID_FIELD,디메틸치오실데나필,Dimethylthiosildenafil,디메틸치오실데나필,,Y,2026-12-13,APPROVED,,
+ING-000083,block_ingredient_2026-12-13,,NO_ID_FIELD,디아놀,Deanol,디아놀,DMAE(Dimethylaminoethanol) ,Y,2026-12-13,APPROVED,,
+ING-000084,block_ingredient_2026-12-13,,NO_ID_FIELD,디인돌리메탄,Diindolylmethane,디인돌리메탄,DIM,Y,2026-12-13,APPROVED,,
+ING-000085,block_ingredient_2026-12-13,,NO_ID_FIELD,디치오프로필카보데나필,Dithiopropylcarbodenafil,디치오프로필카보데나필,,Y,2026-12-13,APPROVED,,
+ING-000086,block_ingredient_2026-12-13,,NO_ID_FIELD,디클로로데나필,Dichlorodenafil,디클로로데나필,,Y,2026-12-13,APPROVED,,
+ING-000087,block_ingredient_2026-12-13,,NO_ID_FIELD,디클로리손 아세테이트,Dichlorisone acetate,디클로리손 아세테이트,,Y,2026-12-13,APPROVED,,
+ING-000088,block_ingredient_2026-12-13,,NO_ID_FIELD,디클로페낙,Diclofenac,디클로페낙,,Y,2026-12-13,APPROVED,,
+ING-000089,block_ingredient_2026-12-13,,NO_ID_FIELD,디펜하이드라민,Diphenhydramine,디펜하이드라민,,Y,2026-12-13,APPROVED,,
+ING-000090,block_ingredient_2026-12-13,,NO_ID_FIELD,디플로라손 디아세테이트,Diflorasone diacetate,디플로라손 디아세테이트,,Y,2026-12-13,APPROVED,,
+ING-000091,block_ingredient_2026-12-13,,NO_ID_FIELD,디하이드로에피안드로스테론,Dehydroepiandrosterone,디하이드로에피안드로스테론,"DHEA, Epiandrosterone, 3b-Hydroxy-androst-5-ene-17-one, 3b-hydroxy-androst-4-ene-17-one, 3b-hydroxy-androst-1-ene-17-one, 4-androstene-3beta-ol, 17-one, 3Beta-hydroxy-5alpha-androstan-17-one, 7-keto-DHEA",Y,2026-12-13,APPROVED,,
+ING-000092,block_ingredient_2026-12-13,,NO_ID_FIELD,라즈베리 케톤,Raspberry Ketone,라즈베리 케톤,,N,2026-12-13,APPROVED,,
+ING-000093,block_ingredient_2026-12-13,,NO_ID_FIELD,레드 루트,Red root bark,레드 루트,Ceanothus americanus,Y,2026-12-13,APPROVED,,
+ING-000094,block_ingredient_2026-12-13,,NO_ID_FIELD,레보치록신,Levothyroxine,레보치록신,T4,Y,2026-12-13,APPROVED,,
+ING-000095,block_ingredient_2026-12-13,,NO_ID_FIELD,로바스타틴,Lovastatin,로바스타틴,,Y,2026-12-13,APPROVED,,
+ING-000096,block_ingredient_2026-12-13,,NO_ID_FIELD,로벨리아,Lobelia,로벨리아,,Y,2026-12-13,APPROVED,,
+ING-000097,block_ingredient_2026-12-13,,NO_ID_FIELD,로카세린,Lorcaserin,로카세린,,Y,2026-12-13,APPROVED,,
+ING-000098,block_ingredient_2026-12-13,,NO_ID_FIELD,리간드롤,Ligandrol,리간드롤,"LGD-4033, 4-((R)-2-((R)-2,2,2-trifluoro-1-hydroxyethyl)pyrrolidin-1-yl)-2-trifluoromethyl)benzonitrile",Y,2026-12-13,APPROVED,,
 ING-000099,block_ingredient_2026-12-13,,NO_ID_FIELD,리구스트룸 베리,Ligustrum Berry,리구스트룸 베리,"Ligustrum Fruit
-",Y,2026-12-13,APPROVED
-ING-000100,block_ingredient_2026-12-13,,NO_ID_FIELD,리도카인,Lidocaine,리도카인,,Y,2026-12-13,APPROVED
-ING-000101,block_ingredient_2026-12-13,,NO_ID_FIELD,리오치로닌,Liothyronine,리오치로닌,T3,Y,2026-12-13,APPROVED
-ING-000102,block_ingredient_2026-12-13,,NO_ID_FIELD,리튬,Lithium,리튬,,Y,2026-12-13,APPROVED
-ING-000103,block_ingredient_2026-12-13,,NO_ID_FIELD,마랄 루트,Maral root,마랄 루트,"Rhaponticum Carthamoides,  Leuzea carthamoides",Y,2026-12-13,APPROVED
-ING-000104,block_ingredient_2026-12-13,,NO_ID_FIELD,마황,Ephedra herb,마황,,Y,2026-12-13,APPROVED
-ING-000105,block_ingredient_2026-12-13,,NO_ID_FIELD,만년청,Rhodea japonica Roth,만년청,萬年靑,Y,2026-12-13,APPROVED
-ING-000106,block_ingredient_2026-12-13,,NO_ID_FIELD,망강남,Cassia occidentalis L,망강남,석결명,Y,2026-12-13,APPROVED
-ING-000107,block_ingredient_2026-12-13,,NO_ID_FIELD,메게스테롤 아세테이트,Megesterol acetate,메게스테롤 아세테이트,,Y,2026-12-13,APPROVED
-ING-000108,block_ingredient_2026-12-13,,NO_ID_FIELD,메드록시프로게스테론 17-아세테이트 ,Medroxyprogesterone 17-acetate,메드록시프로게스테론 17-아세테이트,,Y,2026-12-13,APPROVED
-ING-000109,block_ingredient_2026-12-13,,NO_ID_FIELD,메셈브린,Mesembrine,메셈브린,,Y,2026-12-13,APPROVED
-ING-000110,block_ingredient_2026-12-13,,NO_ID_FIELD,메칠시네프린,methylsynephrine,메칠시네프린,"옥실로프린(Oxilofrine), p-히드록시에페드린(p-hydroxyephedrine)",Y,2026-12-13,APPROVED
-ING-000111,block_ingredient_2026-12-13,,NO_ID_FIELD,메탄드로스테놀론,Methandrostenolone,메탄드로스테놀론,,Y,2026-12-13,APPROVED
-ING-000112,block_ingredient_2026-12-13,,NO_ID_FIELD,메탄디에논 대사체,Methandienone(M),메탄디에논 대사체,,Y,2026-12-13,APPROVED
-ING-000113,block_ingredient_2026-12-13,,NO_ID_FIELD,메테놀론,Metenolone,메테놀론,,Y,2026-12-13,APPROVED
-ING-000114,block_ingredient_2026-12-13,,NO_ID_FIELD,메토카르바몰,Methocarbamol,메토카르바몰,,Y,2026-12-13,APPROVED
-ING-000115,block_ingredient_2026-12-13,,NO_ID_FIELD,메트암페타민,Methamphetamine,메트암페타민,"메트암페타민의 이성체( N,N-Dimethyl phenethylamine 등) ",Y,2026-12-13,APPROVED
-ING-000116,block_ingredient_2026-12-13,,NO_ID_FIELD,메틸노르테스토스테론,Methylnortestosterone,메틸노르테스토스테론,,Y,2026-12-13,APPROVED
-ING-000117,block_ingredient_2026-12-13,,NO_ID_FIELD,메틸하이드록시호모실데나필,Methylhydroxyhomosildenafil,메틸하이드록시호모실데나필,,Y,2026-12-13,APPROVED
-ING-000118,block_ingredient_2026-12-13,,NO_ID_FIELD,메페남산,Mefenamic acid,메페남산,,Y,2026-12-13,APPROVED
-ING-000119,block_ingredient_2026-12-13,,NO_ID_FIELD,멜라토닌,Melatonin,멜라토닌,,Y,2026-12-13,APPROVED
-ING-000120,block_ingredient_2026-12-13,,NO_ID_FIELD,멜록시캄,Meloxicam,멜록시캄,,Y,2026-12-13,APPROVED
-ING-000121,block_ingredient_2026-12-13,,NO_ID_FIELD,모르핀,Morphine,모르핀,,Y,2026-12-13,APPROVED
-ING-000122,block_ingredient_2026-12-13,,NO_ID_FIELD,모메타손 프로에이트,Mometasone furoate,모메타손 프로에이트,,Y,2026-12-13,APPROVED
-ING-000123,block_ingredient_2026-12-13,,NO_ID_FIELD,몬타노아,Montanoa,몬타노아,Montanoa Tomentosa,Y,2026-12-13,APPROVED
-ING-000124,block_ingredient_2026-12-13,,NO_ID_FIELD,몰약,Guggul(resin),몰약,"Guggulsterones, Commiphora mukul",Y,2026-12-13,APPROVED
-ING-000125,block_ingredient_2026-12-13,,NO_ID_FIELD,무이라 푸아마,Muira Puama,무이라 푸아마,Ptychopetalum olacoides,Y,2026-12-13,APPROVED
-ING-000126,block_ingredient_2026-12-13,,NO_ID_FIELD,물개,Fur Seal,물개,オットセイエキス,Y,2026-12-13,APPROVED
-ING-000127,block_ingredient_2026-12-13,,NO_ID_FIELD,미로데나필,Mirodenafil,미로데나필,,Y,2026-12-13,APPROVED
-ING-000128,block_ingredient_2026-12-13,,NO_ID_FIELD,미볼레론,Mibolerone,미볼레론,,Y,2026-12-13,APPROVED
-ING-000129,block_ingredient_2026-12-13,,NO_ID_FIELD,미오스틴,Myostine,미오스틴,YK-11,Y,2026-12-13,APPROVED
-ING-000130,block_ingredient_2026-12-13,,NO_ID_FIELD,미트라지닌,Mitragynine,미트라지닌,,Y,2026-12-13,APPROVED
-ING-000131,block_ingredient_2026-12-13,,NO_ID_FIELD,바데나필,Vardenafil,바데나필,,Y,2026-12-13,APPROVED
-ING-000132,block_ingredient_2026-12-13,,NO_ID_FIELD,바코파,Bacopa,바코파,"Brahmi, Bacopaside, Bacoside",Y,2026-12-13,APPROVED
-ING-000133,block_ingredient_2026-12-13,,NO_ID_FIELD,반하,Pinellia Tuber,반하,"半夏, Pinellia Tuber, Pinellia ternata Breitenbach",Y,2026-12-13,APPROVED
-ING-000134,block_ingredient_2026-12-13,,NO_ID_FIELD,백운석,Dolomite,백운석,돌로마이트,Y,2026-12-13,APPROVED
-ING-000135,block_ingredient_2026-12-13,,NO_ID_FIELD,"버바인(지상부, 꽃)",Vervain,"버바인(지상부, 꽃)","Verbena, Verbanalin, 마편초",Y,2026-12-13,APPROVED
-ING-000136,block_ingredient_2026-12-13,,NO_ID_FIELD,버크톤(껍질),Buckthorn,버크톤(껍질),Rhamnus frangula,Y,2026-12-13,APPROVED
-ING-000137,block_ingredient_2026-12-13,,NO_ID_FIELD,버터플라이 피,Butterfly Pea,버터플라이 피,,Y,2026-12-13,APPROVED
-ING-000138,block_ingredient_2026-12-13,,NO_ID_FIELD,베라트룸,Veratrum,베라트룸,"White Hellebore, Veratri Rhizoma et Radix",Y,2026-12-13,APPROVED
-ING-000139,block_ingredient_2026-12-13,,NO_ID_FIELD,베르기닌,Bergenin,베르기닌,,Y,2026-12-13,APPROVED
+",Y,2026-12-13,APPROVED,,
+ING-000100,block_ingredient_2026-12-13,,NO_ID_FIELD,리도카인,Lidocaine,리도카인,,Y,2026-12-13,APPROVED,,
+ING-000101,block_ingredient_2026-12-13,,NO_ID_FIELD,리오치로닌,Liothyronine,리오치로닌,T3,Y,2026-12-13,APPROVED,,
+ING-000102,block_ingredient_2026-12-13,,NO_ID_FIELD,리튬,Lithium,리튬,,Y,2026-12-13,APPROVED,,
+ING-000103,block_ingredient_2026-12-13,,NO_ID_FIELD,마랄 루트,Maral root,마랄 루트,"Rhaponticum Carthamoides,  Leuzea carthamoides",Y,2026-12-13,APPROVED,,
+ING-000104,block_ingredient_2026-12-13,,NO_ID_FIELD,마황,Ephedra herb,마황,,Y,2026-12-13,APPROVED,,
+ING-000105,block_ingredient_2026-12-13,,NO_ID_FIELD,만년청,Rhodea japonica Roth,만년청,萬年靑,Y,2026-12-13,APPROVED,,
+ING-000106,block_ingredient_2026-12-13,,NO_ID_FIELD,망강남,Cassia occidentalis L,망강남,석결명,Y,2026-12-13,APPROVED,,
+ING-000107,block_ingredient_2026-12-13,,NO_ID_FIELD,메게스테롤 아세테이트,Megesterol acetate,메게스테롤 아세테이트,,Y,2026-12-13,APPROVED,,
+ING-000108,block_ingredient_2026-12-13,,NO_ID_FIELD,메드록시프로게스테론 17-아세테이트 ,Medroxyprogesterone 17-acetate,메드록시프로게스테론 17-아세테이트,,Y,2026-12-13,APPROVED,,
+ING-000109,block_ingredient_2026-12-13,,NO_ID_FIELD,메셈브린,Mesembrine,메셈브린,,Y,2026-12-13,APPROVED,,
+ING-000110,block_ingredient_2026-12-13,,NO_ID_FIELD,메칠시네프린,methylsynephrine,메칠시네프린,"옥실로프린(Oxilofrine), p-히드록시에페드린(p-hydroxyephedrine)",Y,2026-12-13,APPROVED,,
+ING-000111,block_ingredient_2026-12-13,,NO_ID_FIELD,메탄드로스테놀론,Methandrostenolone,메탄드로스테놀론,,Y,2026-12-13,APPROVED,,
+ING-000112,block_ingredient_2026-12-13,,NO_ID_FIELD,메탄디에논 대사체,Methandienone(M),메탄디에논 대사체,,Y,2026-12-13,APPROVED,,
+ING-000113,block_ingredient_2026-12-13,,NO_ID_FIELD,메테놀론,Metenolone,메테놀론,,Y,2026-12-13,APPROVED,,
+ING-000114,block_ingredient_2026-12-13,,NO_ID_FIELD,메토카르바몰,Methocarbamol,메토카르바몰,,Y,2026-12-13,APPROVED,,
+ING-000115,block_ingredient_2026-12-13,,NO_ID_FIELD,메트암페타민,Methamphetamine,메트암페타민,"메트암페타민의 이성체( N,N-Dimethyl phenethylamine 등) ",Y,2026-12-13,APPROVED,,
+ING-000116,block_ingredient_2026-12-13,,NO_ID_FIELD,메틸노르테스토스테론,Methylnortestosterone,메틸노르테스토스테론,,Y,2026-12-13,APPROVED,,
+ING-000117,block_ingredient_2026-12-13,,NO_ID_FIELD,메틸하이드록시호모실데나필,Methylhydroxyhomosildenafil,메틸하이드록시호모실데나필,,Y,2026-12-13,APPROVED,,
+ING-000118,block_ingredient_2026-12-13,,NO_ID_FIELD,메페남산,Mefenamic acid,메페남산,,Y,2026-12-13,APPROVED,,
+ING-000119,block_ingredient_2026-12-13,,NO_ID_FIELD,멜라토닌,Melatonin,멜라토닌,,Y,2026-12-13,APPROVED,,
+ING-000120,block_ingredient_2026-12-13,,NO_ID_FIELD,멜록시캄,Meloxicam,멜록시캄,,Y,2026-12-13,APPROVED,,
+ING-000121,block_ingredient_2026-12-13,,NO_ID_FIELD,모르핀,Morphine,모르핀,,Y,2026-12-13,APPROVED,,
+ING-000122,block_ingredient_2026-12-13,,NO_ID_FIELD,모메타손 프로에이트,Mometasone furoate,모메타손 프로에이트,,Y,2026-12-13,APPROVED,,
+ING-000123,block_ingredient_2026-12-13,,NO_ID_FIELD,몬타노아,Montanoa,몬타노아,Montanoa Tomentosa,Y,2026-12-13,APPROVED,,
+ING-000124,block_ingredient_2026-12-13,,NO_ID_FIELD,몰약,Guggul(resin),몰약,"Guggulsterones, Commiphora mukul",Y,2026-12-13,APPROVED,,
+ING-000125,block_ingredient_2026-12-13,,NO_ID_FIELD,무이라 푸아마,Muira Puama,무이라 푸아마,Ptychopetalum olacoides,Y,2026-12-13,APPROVED,,
+ING-000126,block_ingredient_2026-12-13,,NO_ID_FIELD,물개,Fur Seal,물개,オットセイエキス,Y,2026-12-13,APPROVED,,
+ING-000127,block_ingredient_2026-12-13,,NO_ID_FIELD,미로데나필,Mirodenafil,미로데나필,,Y,2026-12-13,APPROVED,,
+ING-000128,block_ingredient_2026-12-13,,NO_ID_FIELD,미볼레론,Mibolerone,미볼레론,,Y,2026-12-13,APPROVED,,
+ING-000129,block_ingredient_2026-12-13,,NO_ID_FIELD,미오스틴,Myostine,미오스틴,YK-11,Y,2026-12-13,APPROVED,,
+ING-000130,block_ingredient_2026-12-13,,NO_ID_FIELD,미트라지닌,Mitragynine,미트라지닌,,Y,2026-12-13,APPROVED,,
+ING-000131,block_ingredient_2026-12-13,,NO_ID_FIELD,바데나필,Vardenafil,바데나필,,Y,2026-12-13,APPROVED,,
+ING-000132,block_ingredient_2026-12-13,,NO_ID_FIELD,바코파,Bacopa,바코파,"Brahmi, Bacopaside, Bacoside",Y,2026-12-13,APPROVED,,
+ING-000133,block_ingredient_2026-12-13,,NO_ID_FIELD,반하,Pinellia Tuber,반하,"半夏, Pinellia Tuber, Pinellia ternata Breitenbach",Y,2026-12-13,APPROVED,,
+ING-000134,block_ingredient_2026-12-13,,NO_ID_FIELD,백운석,Dolomite,백운석,돌로마이트,Y,2026-12-13,APPROVED,,
+ING-000135,block_ingredient_2026-12-13,,NO_ID_FIELD,"버바인(지상부, 꽃)",Vervain,"버바인(지상부, 꽃)","Verbena, Verbanalin, 마편초",Y,2026-12-13,APPROVED,,
+ING-000136,block_ingredient_2026-12-13,,NO_ID_FIELD,버크톤(껍질),Buckthorn,버크톤(껍질),Rhamnus frangula,Y,2026-12-13,APPROVED,,
+ING-000137,block_ingredient_2026-12-13,,NO_ID_FIELD,버터플라이 피,Butterfly Pea,버터플라이 피,,Y,2026-12-13,APPROVED,,
+ING-000138,block_ingredient_2026-12-13,,NO_ID_FIELD,베라트룸,Veratrum,베라트룸,"White Hellebore, Veratri Rhizoma et Radix",Y,2026-12-13,APPROVED,,
+ING-000139,block_ingredient_2026-12-13,,NO_ID_FIELD,베르기닌,Bergenin,베르기닌,,Y,2026-12-13,APPROVED,,
 ING-000140,block_ingredient_2026-12-13,,NO_ID_FIELD,베클로메타손,Beclomethasone,베클로메타손,"베클로메타손 21-아세테이트 (Beclomethasone 21-acetate),
 베클로메타손 21-헤미석시네이트 (Beclomethasone 21-hemisuccinate),
 베클로메타손 17,21-디프로피오네이트 (Beclomethasone 17,21-dipropionate),
 베클로메타손 17-프로피오네이트 (Beclomethasone 17-propionate),
-베클로메타손 21-프로피오네이트 (Beclomethasone 21-propionate)",Y,2026-12-13,APPROVED
+베클로메타손 21-프로피오네이트 (Beclomethasone 21-propionate)",Y,2026-12-13,APPROVED,,
 ING-000141,block_ingredient_2026-12-13,,NO_ID_FIELD,베타메타손,Betamethasone,베타메타손,"베타메타손 17,21-디프로피오네이트 (Betamethasone 17,21-dipropionate),
 베타메타손 17-발레레이트 (Betamethasone 17-valerate),
 베타메타손 21-아세테이트 (Betamethasone 21-acetate),
 베타메타손 21-헤미석시네이트 (Betamethasone 21-hemisuccinate),
-베타메타손 21-발레레이트 (Betamethasone 21-valerate)",Y,2026-12-13,APPROVED
-ING-000142,block_ingredient_2026-12-13,,NO_ID_FIELD,벤질시부트라민,Benzylsibutramine,벤질시부트라민,desisobutylbenzylsibutramine,Y,2026-12-13,APPROVED
-ING-000143,block_ingredient_2026-12-13,,NO_ID_FIELD,벤질실데나필,Benzylsildenafil,벤질실데나필,,Y,2026-12-13,APPROVED
-ING-000144,block_ingredient_2026-12-13,,NO_ID_FIELD,벤프로페린,Benproperine,벤프로페린,,Y,2026-12-13,APPROVED
-ING-000145,block_ingredient_2026-12-13,,NO_ID_FIELD,벨라돈나,Belladonna,벨라돈나,Atropa belladonna,Y,2026-12-13,APPROVED
-ING-000146,block_ingredient_2026-12-13,,NO_ID_FIELD,볼데논,Boldenone,볼데논,,Y,2026-12-13,APPROVED
-ING-000147,block_ingredient_2026-12-13,,NO_ID_FIELD,볼디온,Boldione,볼디온,,Y,2026-12-13,APPROVED
-ING-000148,block_ingredient_2026-12-13,,NO_ID_FIELD,볼라스테론,Bolasterone,볼라스테론,,Y,2026-12-13,APPROVED
-ING-000149,block_ingredient_2026-12-13,,NO_ID_FIELD,부데소니드,Budesonide,부데소니드,,Y,2026-12-13,APPROVED
-ING-000150,block_ingredient_2026-12-13,,NO_ID_FIELD,부추,Buchu leaf,부추,"Agathosma betulina, Agathosma creunlata",Y,2026-12-13,APPROVED
-ING-000151,block_ingredient_2026-12-13,,NO_ID_FIELD,부티수퍼바,Butea superba,부티수퍼바,"Creeping butea, Butea gum tree, Redkwaokrua",Y,2026-12-13,APPROVED
-ING-000152,block_ingredient_2026-12-13,,NO_ID_FIELD,부프로피온,Bupropion,부프로피온,,Y,2026-12-13,APPROVED
-ING-000153,block_ingredient_2026-12-13,,NO_ID_FIELD,블랙코호시,Black Cohosh,블랙코호시,"승마, Black snake root, Actaea racemosa, Cimicifuga racemosa",Y,2026-12-13,APPROVED
-ING-000154,block_ingredient_2026-12-13,,NO_ID_FIELD,비사코딜,Bisacodyl,비사코딜,,Y,2026-12-13,APPROVED
-ING-000155,block_ingredient_2026-12-13,,NO_ID_FIELD,비스프레노르타다라필,Bisprenortadalafil,비스프레노르타다라필,,Y,2026-12-13,APPROVED
-ING-000156,block_ingredient_2026-12-13,,NO_ID_FIELD,빈랑자,Betel nut,빈랑자,Areca nut,Y,2026-12-13,APPROVED
-ING-000157,block_ingredient_2026-12-13,,NO_ID_FIELD,빈포세틴,Vinpocetine,빈포세틴,"Vinca minor, lesser periwinkle",Y,2026-12-13,APPROVED
-ING-000158,block_ingredient_2026-12-13,,NO_ID_FIELD,사람융모성생식선자극호르몬,Human Chorionic Gonadotropin,사람융모성생식선자극호르몬,HCG,Y,2026-12-13,APPROVED
-ING-000159,block_ingredient_2026-12-13,,NO_ID_FIELD,사일로신,Psilocyn,사일로신,,Y,2026-12-13,APPROVED
-ING-000160,block_ingredient_2026-12-13,,NO_ID_FIELD,살모사,Mamushi,살모사,まむし,Y,2026-12-13,APPROVED
-ING-000161,block_ingredient_2026-12-13,,NO_ID_FIELD,삼씨 * 식품의 기준 및 규격에 적합한 제품은 제외,Hemp,삼씨 * 식품의 기준 및 규격에 적합한 제품은 제외,,Y,2026-12-13,APPROVED
-ING-000162,block_ingredient_2026-12-13,,NO_ID_FIELD,서양칠엽수,Horse Chestnut,서양칠엽수,,Y,2026-12-13,APPROVED
-ING-000163,block_ingredient_2026-12-13,,NO_ID_FIELD,석류씨,Pomegranate Seed,석류씨,,N,2026-12-13,APPROVED
-ING-000164,block_ingredient_2026-12-13,,NO_ID_FIELD,석류피,Pomegranate bark,석류피,,Y,2026-12-13,APPROVED
-ING-000165,block_ingredient_2026-12-13,,NO_ID_FIELD,석송,Club moss,석송,"石松, Chinese Clubmoss",Y,2026-12-13,APPROVED
-ING-000166,block_ingredient_2026-12-13,,NO_ID_FIELD,설포아일데나필,Sulfoaildenafil,설포아일데나필,,Y,2026-12-13,APPROVED
-ING-000167,block_ingredient_2026-12-13,,NO_ID_FIELD,센노사이드,Sennoside,센노사이드,"센나, Senna, Senna alexandrina, Cassia acutifolia, Candle bush",Y,2026-12-13,APPROVED
-ING-000168,block_ingredient_2026-12-13,,NO_ID_FIELD,숯,Charcoal,숯,Activated charcoal,Y,2026-12-13,APPROVED
-ING-000169,block_ingredient_2026-12-13,,NO_ID_FIELD,슈도바데나필,Pseudo-vardenafil,슈도바데나필,,Y,2026-12-13,APPROVED
-ING-000170,block_ingredient_2026-12-13,,NO_ID_FIELD,스타노졸롤,Stanozolol,스타노졸롤,,Y,2026-12-13,APPROVED
-ING-000171,block_ingredient_2026-12-13,,NO_ID_FIELD,스테나볼릭,Stenabolic,스테나볼릭,SR9009,Y,2026-12-13,APPROVED
-ING-000172,block_ingredient_2026-12-13,,NO_ID_FIELD,시네프린,Synephrine,시네프린,,Y,2026-12-13,APPROVED
-ING-000173,block_ingredient_2026-12-13,,NO_ID_FIELD,시부트라민,Sibutramine,시부트라민,,Y,2026-12-13,APPROVED
-ING-000174,block_ingredient_2026-12-13,,NO_ID_FIELD,시아노티스 베가,Cyanotis Vaga,시아노티스 베가,,Y,2026-12-13,APPROVED
-ING-000175,block_ingredient_2026-12-13,,NO_ID_FIELD,시트룰린,L-citrulline,시트룰린,Citrulline Malate,Y,2026-12-13,APPROVED
-ING-000176,block_ingredient_2026-12-13,,NO_ID_FIELD,시티콜린,Citicoline,시티콜린,Cytidine 5'-diphosphocholine,Y,2026-12-13,APPROVED
-ING-000177,block_ingredient_2026-12-13,,NO_ID_FIELD,시프로헵타딘,Cyproheptadine,시프로헵타딘,,Y,2026-12-13,APPROVED
-ING-000178,block_ingredient_2026-12-13,,NO_ID_FIELD,신나밀데나필,Cinnamyldenafil,신나밀데나필,,Y,2026-12-13,APPROVED
-ING-000179,block_ingredient_2026-12-13,,NO_ID_FIELD,실거리나무속,Caesalpinia,실거리나무속,Benthamiana,Y,2026-12-13,APPROVED
-ING-000180,block_ingredient_2026-12-13,,NO_ID_FIELD,실데나필,Sildenafil,실데나필,,Y,2026-12-13,APPROVED
-ING-000181,block_ingredient_2026-12-13,,NO_ID_FIELD,실라짓,Shilajit,실라짓,,Y,2026-12-13,APPROVED
-ING-000182,block_ingredient_2026-12-13,,NO_ID_FIELD,싸이클로펜티나필,Cyclopentynafil,싸이클로펜티나필,,Y,2026-12-13,APPROVED
-ING-000183,block_ingredient_2026-12-13,,NO_ID_FIELD,아그마틴,Agmatine Sulfate,아그마틴,Agmapure,Y,2026-12-13,APPROVED
-ING-000184,block_ingredient_2026-12-13,,NO_ID_FIELD,아드레날린,Adrenaline,아드레날린,에피네프린(Epinephrine),Y,2026-12-13,APPROVED
-ING-000185,block_ingredient_2026-12-13,,NO_ID_FIELD,아미노타다라필,Amino tadalafil,아미노타다라필,,Y,2026-12-13,APPROVED
-ING-000186,block_ingredient_2026-12-13,,NO_ID_FIELD,아미노필린,Aminophylline,아미노필린,,Y,2026-12-13,APPROVED
-ING-000187,block_ingredient_2026-12-13,,NO_ID_FIELD,아바나필,Avanafil,아바나필,,Y,2026-12-13,APPROVED
+베타메타손 21-발레레이트 (Betamethasone 21-valerate)",Y,2026-12-13,APPROVED,,
+ING-000142,block_ingredient_2026-12-13,,NO_ID_FIELD,벤질시부트라민,Benzylsibutramine,벤질시부트라민,desisobutylbenzylsibutramine,Y,2026-12-13,APPROVED,,
+ING-000143,block_ingredient_2026-12-13,,NO_ID_FIELD,벤질실데나필,Benzylsildenafil,벤질실데나필,,Y,2026-12-13,APPROVED,,
+ING-000144,block_ingredient_2026-12-13,,NO_ID_FIELD,벤프로페린,Benproperine,벤프로페린,,Y,2026-12-13,APPROVED,,
+ING-000145,block_ingredient_2026-12-13,,NO_ID_FIELD,벨라돈나,Belladonna,벨라돈나,Atropa belladonna,Y,2026-12-13,APPROVED,,
+ING-000146,block_ingredient_2026-12-13,,NO_ID_FIELD,볼데논,Boldenone,볼데논,,Y,2026-12-13,APPROVED,,
+ING-000147,block_ingredient_2026-12-13,,NO_ID_FIELD,볼디온,Boldione,볼디온,,Y,2026-12-13,APPROVED,,
+ING-000148,block_ingredient_2026-12-13,,NO_ID_FIELD,볼라스테론,Bolasterone,볼라스테론,,Y,2026-12-13,APPROVED,,
+ING-000149,block_ingredient_2026-12-13,,NO_ID_FIELD,부데소니드,Budesonide,부데소니드,,Y,2026-12-13,APPROVED,,
+ING-000150,block_ingredient_2026-12-13,,NO_ID_FIELD,부추,Buchu leaf,부추,"Agathosma betulina, Agathosma creunlata",Y,2026-12-13,APPROVED,,
+ING-000151,block_ingredient_2026-12-13,,NO_ID_FIELD,부티수퍼바,Butea superba,부티수퍼바,"Creeping butea, Butea gum tree, Redkwaokrua",Y,2026-12-13,APPROVED,,
+ING-000152,block_ingredient_2026-12-13,,NO_ID_FIELD,부프로피온,Bupropion,부프로피온,,Y,2026-12-13,APPROVED,,
+ING-000153,block_ingredient_2026-12-13,,NO_ID_FIELD,블랙코호시,Black Cohosh,블랙코호시,"승마, Black snake root, Actaea racemosa, Cimicifuga racemosa",Y,2026-12-13,APPROVED,,
+ING-000154,block_ingredient_2026-12-13,,NO_ID_FIELD,비사코딜,Bisacodyl,비사코딜,,Y,2026-12-13,APPROVED,,
+ING-000155,block_ingredient_2026-12-13,,NO_ID_FIELD,비스프레노르타다라필,Bisprenortadalafil,비스프레노르타다라필,,Y,2026-12-13,APPROVED,,
+ING-000156,block_ingredient_2026-12-13,,NO_ID_FIELD,빈랑자,Betel nut,빈랑자,Areca nut,Y,2026-12-13,APPROVED,,
+ING-000157,block_ingredient_2026-12-13,,NO_ID_FIELD,빈포세틴,Vinpocetine,빈포세틴,"Vinca minor, lesser periwinkle",Y,2026-12-13,APPROVED,,
+ING-000158,block_ingredient_2026-12-13,,NO_ID_FIELD,사람융모성생식선자극호르몬,Human Chorionic Gonadotropin,사람융모성생식선자극호르몬,HCG,Y,2026-12-13,APPROVED,,
+ING-000159,block_ingredient_2026-12-13,,NO_ID_FIELD,사일로신,Psilocyn,사일로신,,Y,2026-12-13,APPROVED,,
+ING-000160,block_ingredient_2026-12-13,,NO_ID_FIELD,살모사,Mamushi,살모사,まむし,Y,2026-12-13,APPROVED,,
+ING-000161,block_ingredient_2026-12-13,,NO_ID_FIELD,삼씨 * 식품의 기준 및 규격에 적합한 제품은 제외,Hemp,삼씨 * 식품의 기준 및 규격에 적합한 제품은 제외,,Y,2026-12-13,APPROVED,,
+ING-000162,block_ingredient_2026-12-13,,NO_ID_FIELD,서양칠엽수,Horse Chestnut,서양칠엽수,,Y,2026-12-13,APPROVED,,
+ING-000163,block_ingredient_2026-12-13,,NO_ID_FIELD,석류씨,Pomegranate Seed,석류씨,,N,2026-12-13,APPROVED,,
+ING-000164,block_ingredient_2026-12-13,,NO_ID_FIELD,석류피,Pomegranate bark,석류피,,Y,2026-12-13,APPROVED,,
+ING-000165,block_ingredient_2026-12-13,,NO_ID_FIELD,석송,Club moss,석송,"石松, Chinese Clubmoss",Y,2026-12-13,APPROVED,,
+ING-000166,block_ingredient_2026-12-13,,NO_ID_FIELD,설포아일데나필,Sulfoaildenafil,설포아일데나필,,Y,2026-12-13,APPROVED,,
+ING-000167,block_ingredient_2026-12-13,,NO_ID_FIELD,센노사이드,Sennoside,센노사이드,"센나, Senna, Senna alexandrina, Cassia acutifolia, Candle bush",Y,2026-12-13,APPROVED,,
+ING-000168,block_ingredient_2026-12-13,,NO_ID_FIELD,숯,Charcoal,숯,Activated charcoal,Y,2026-12-13,APPROVED,,
+ING-000169,block_ingredient_2026-12-13,,NO_ID_FIELD,슈도바데나필,Pseudo-vardenafil,슈도바데나필,,Y,2026-12-13,APPROVED,,
+ING-000170,block_ingredient_2026-12-13,,NO_ID_FIELD,스타노졸롤,Stanozolol,스타노졸롤,,Y,2026-12-13,APPROVED,,
+ING-000171,block_ingredient_2026-12-13,,NO_ID_FIELD,스테나볼릭,Stenabolic,스테나볼릭,SR9009,Y,2026-12-13,APPROVED,,
+ING-000172,block_ingredient_2026-12-13,,NO_ID_FIELD,시네프린,Synephrine,시네프린,,Y,2026-12-13,APPROVED,,
+ING-000173,block_ingredient_2026-12-13,,NO_ID_FIELD,시부트라민,Sibutramine,시부트라민,,Y,2026-12-13,APPROVED,,
+ING-000174,block_ingredient_2026-12-13,,NO_ID_FIELD,시아노티스 베가,Cyanotis Vaga,시아노티스 베가,,Y,2026-12-13,APPROVED,,
+ING-000175,block_ingredient_2026-12-13,,NO_ID_FIELD,시트룰린,L-citrulline,시트룰린,Citrulline Malate,Y,2026-12-13,APPROVED,,
+ING-000176,block_ingredient_2026-12-13,,NO_ID_FIELD,시티콜린,Citicoline,시티콜린,Cytidine 5'-diphosphocholine,Y,2026-12-13,APPROVED,,
+ING-000177,block_ingredient_2026-12-13,,NO_ID_FIELD,시프로헵타딘,Cyproheptadine,시프로헵타딘,,Y,2026-12-13,APPROVED,,
+ING-000178,block_ingredient_2026-12-13,,NO_ID_FIELD,신나밀데나필,Cinnamyldenafil,신나밀데나필,,Y,2026-12-13,APPROVED,,
+ING-000179,block_ingredient_2026-12-13,,NO_ID_FIELD,실거리나무속,Caesalpinia,실거리나무속,Benthamiana,Y,2026-12-13,APPROVED,,
+ING-000180,block_ingredient_2026-12-13,,NO_ID_FIELD,실데나필,Sildenafil,실데나필,,Y,2026-12-13,APPROVED,,
+ING-000181,block_ingredient_2026-12-13,,NO_ID_FIELD,실라짓,Shilajit,실라짓,,Y,2026-12-13,APPROVED,,
+ING-000182,block_ingredient_2026-12-13,,NO_ID_FIELD,싸이클로펜티나필,Cyclopentynafil,싸이클로펜티나필,,Y,2026-12-13,APPROVED,,
+ING-000183,block_ingredient_2026-12-13,,NO_ID_FIELD,아그마틴,Agmatine Sulfate,아그마틴,Agmapure,Y,2026-12-13,APPROVED,,
+ING-000184,block_ingredient_2026-12-13,,NO_ID_FIELD,아드레날린,Adrenaline,아드레날린,에피네프린(Epinephrine),Y,2026-12-13,APPROVED,,
+ING-000185,block_ingredient_2026-12-13,,NO_ID_FIELD,아미노타다라필,Amino tadalafil,아미노타다라필,,Y,2026-12-13,APPROVED,,
+ING-000186,block_ingredient_2026-12-13,,NO_ID_FIELD,아미노필린,Aminophylline,아미노필린,,Y,2026-12-13,APPROVED,,
+ING-000187,block_ingredient_2026-12-13,,NO_ID_FIELD,아바나필,Avanafil,아바나필,,Y,2026-12-13,APPROVED,,
 ING-000188,block_ingredient_2026-12-13,,NO_ID_FIELD,아선약,Catechu,아선약,"Black Catechu
-",Y,2026-12-13,APPROVED
-ING-000189,block_ingredient_2026-12-13,,NO_ID_FIELD,아세트아미노타다라필,Acetaminotadalafil,아세트아미노타다라필,,Y,2026-12-13,APPROVED
-ING-000190,block_ingredient_2026-12-13,,NO_ID_FIELD,아세트아미노펜,Acetaminophen,아세트아미노펜,파라세타몰(Paracetamol),Y,2026-12-13,APPROVED
-ING-000191,block_ingredient_2026-12-13,,NO_ID_FIELD,아세틸바데나필,Acetylvardenafil,아세틸바데나필,,Y,2026-12-13,APPROVED
-ING-000192,block_ingredient_2026-12-13,,NO_ID_FIELD,아세틸산,Acetyl acid,아세틸산,,Y,2026-12-13,APPROVED
-ING-000193,block_ingredient_2026-12-13,,NO_ID_FIELD,아염소산나트륨,Sodium chlorite,아염소산나트륨,,Y,2026-12-13,APPROVED
-ING-000194,block_ingredient_2026-12-13,,NO_ID_FIELD,아젤라스틴,Azelastine,아젤라스틴,,Y,2026-12-13,APPROVED
-ING-000195,block_ingredient_2026-12-13,,NO_ID_FIELD,안다린,Andarine,안다린,S4,Y,2026-12-13,APPROVED
-ING-000196,block_ingredient_2026-12-13,,NO_ID_FIELD,암시노나이드,Amcinonide,암시노나이드,,Y,2026-12-13,APPROVED
-ING-000197,block_ingredient_2026-12-13,,NO_ID_FIELD,암페타민,Amphetamine,암페타민,"베타-메틸페네틸아민·하이드로클로라이드(β-methylphenethylamine·Hydrochloride, β-MPEA·HCl), 베타-메틸페네틸아민(β-methylphenethylamine, β-MPEA)",Y,2026-12-13,APPROVED
-ING-000198,block_ingredient_2026-12-13,,NO_ID_FIELD,"양귀비(「마약류 관리에 관한 법률」제2조제2호 가, 나, 라, 마, 바목에 해당되는 것)",Papaveris semen,"양귀비(「마약류 관리에 관한 법률」제2조제2호 가, 나, 라, 마, 바목에 해당되는 것)","Papaver somniferum L., Papaver setigerum DC., Papaver bracteatum",Y,2026-12-13,PENDING
-ING-000199,block_ingredient_2026-12-13,,NO_ID_FIELD,에보니,Ebony,에보니,"흑단, 검은나무",Y,2026-12-13,APPROVED
-ING-000200,block_ingredient_2026-12-13,,NO_ID_FIELD,에보디아민,Evodiamine,에보디아민,,Y,2026-12-13,APPROVED
-ING-000201,block_ingredient_2026-12-13,,NO_ID_FIELD,에키네시아속,Echinacea spp.,에키네시아속,,Y,2026-12-13,APPROVED
-ING-000202,block_ingredient_2026-12-13,,NO_ID_FIELD,에페드린,Ephedrine,에페드린,,Y,2026-12-13,APPROVED
-ING-000203,block_ingredient_2026-12-13,,NO_ID_FIELD,엔아세틸시스테인,N-acetyl-cysteine,엔아세틸시스테인,"N-acetyl-L-cysteine, NAC",Y,2026-12-13,APPROVED
+",Y,2026-12-13,APPROVED,,
+ING-000189,block_ingredient_2026-12-13,,NO_ID_FIELD,아세트아미노타다라필,Acetaminotadalafil,아세트아미노타다라필,,Y,2026-12-13,APPROVED,,
+ING-000190,block_ingredient_2026-12-13,,NO_ID_FIELD,아세트아미노펜,Acetaminophen,아세트아미노펜,파라세타몰(Paracetamol),Y,2026-12-13,APPROVED,,
+ING-000191,block_ingredient_2026-12-13,,NO_ID_FIELD,아세틸바데나필,Acetylvardenafil,아세틸바데나필,,Y,2026-12-13,APPROVED,,
+ING-000192,block_ingredient_2026-12-13,,NO_ID_FIELD,아세틸산,Acetyl acid,아세틸산,,Y,2026-12-13,APPROVED,,
+ING-000193,block_ingredient_2026-12-13,,NO_ID_FIELD,아염소산나트륨,Sodium chlorite,아염소산나트륨,,Y,2026-12-13,APPROVED,,
+ING-000194,block_ingredient_2026-12-13,,NO_ID_FIELD,아젤라스틴,Azelastine,아젤라스틴,,Y,2026-12-13,APPROVED,,
+ING-000195,block_ingredient_2026-12-13,,NO_ID_FIELD,안다린,Andarine,안다린,S4,Y,2026-12-13,APPROVED,,
+ING-000196,block_ingredient_2026-12-13,,NO_ID_FIELD,암시노나이드,Amcinonide,암시노나이드,,Y,2026-12-13,APPROVED,,
+ING-000197,block_ingredient_2026-12-13,,NO_ID_FIELD,암페타민,Amphetamine,암페타민,"베타-메틸페네틸아민·하이드로클로라이드(β-methylphenethylamine·Hydrochloride, β-MPEA·HCl), 베타-메틸페네틸아민(β-methylphenethylamine, β-MPEA)",Y,2026-12-13,APPROVED,,
+ING-000198,block_ingredient_2026-12-13,,NO_ID_FIELD,"양귀비(「마약류 관리에 관한 법률」제2조제2호 가, 나, 라, 마, 바목에 해당되는 것)",Papaveris semen,"양귀비(「마약류 관리에 관한 법률」제2조제2호 가, 나, 라, 마, 바목에 해당되는 것)","Papaver somniferum L., Papaver setigerum DC., Papaver bracteatum",Y,2026-12-13,APPROVED,Papaver somniferum L.,양귀비
+ING-000199,block_ingredient_2026-12-13,,NO_ID_FIELD,에보니,Ebony,에보니,"흑단, 검은나무",Y,2026-12-13,APPROVED,,
+ING-000200,block_ingredient_2026-12-13,,NO_ID_FIELD,에보디아민,Evodiamine,에보디아민,,Y,2026-12-13,APPROVED,,
+ING-000201,block_ingredient_2026-12-13,,NO_ID_FIELD,에키네시아속,Echinacea spp.,에키네시아속,,Y,2026-12-13,APPROVED,,
+ING-000202,block_ingredient_2026-12-13,,NO_ID_FIELD,에페드린,Ephedrine,에페드린,,Y,2026-12-13,APPROVED,,
+ING-000203,block_ingredient_2026-12-13,,NO_ID_FIELD,엔아세틸시스테인,N-acetyl-cysteine,엔아세틸시스테인,"N-acetyl-L-cysteine, NAC",Y,2026-12-13,APPROVED,,
 ING-000204,block_ingredient_2026-12-13,,NO_ID_FIELD,엘-도파,L-dopa,엘-도파,"levodapa, 
-머쿠나 프루리언쓰(Mucuna Pruriens seed), Cowhage, cowitch, velvet bean",Y,2026-12-13,APPROVED
-ING-000205,block_ingredient_2026-12-13,,NO_ID_FIELD,연교(열매),Forsythia suspensa,연교(열매),Forsythia Fructus,Y,2026-12-13,APPROVED
-ING-000206,block_ingredient_2026-12-13,,NO_ID_FIELD,오랄 튜리나볼,Oral Turinabol(M),오랄 튜리나볼,,Y,2026-12-13,APPROVED
-ING-000207,block_ingredient_2026-12-13,,NO_ID_FIELD,오르리스타트,Orlistat,오르리스타트,,Y,2026-12-13,APPROVED
-ING-000208,block_ingredient_2026-12-13,,NO_ID_FIELD,오메프라졸,Omeprazole,오메프라졸,,Y,2026-12-13,APPROVED
-ING-000209,block_ingredient_2026-12-13,,NO_ID_FIELD,오스타린,Ostarine,오스타린,"엔노보삼(Enobosarm), MK2866",Y,2026-12-13,APPROVED
-ING-000210,block_ingredient_2026-12-13,,NO_ID_FIELD,옥소홍데나필,Oxohongdenafil,옥소홍데나필,,Y,2026-12-13,APPROVED
-ING-000211,block_ingredient_2026-12-13,,NO_ID_FIELD,옥토파민,Octopamine,옥토파민,,Y,2026-12-13,APPROVED
-ING-000212,block_ingredient_2026-12-13,,NO_ID_FIELD,옥틸노르타다라필,Octylnortadalafil,옥틸노르타다라필,,Y,2026-12-13,APPROVED
-ING-000213,block_ingredient_2026-12-13,,NO_ID_FIELD,요힘빈,Yohimbine,요힘빈,"알파요힘빈, 요힘베(껍질), Rauwolscine, Yohimbe",Y,2026-12-13,APPROVED
-ING-000214,block_ingredient_2026-12-13,,NO_ID_FIELD,우슬(꽃),Prickly Chaff,우슬(꽃),Achyranthes aspera,Y,2026-12-13,APPROVED
-ING-000215,block_ingredient_2026-12-13,,NO_ID_FIELD,"우피유래 성분 * BSE발생 36개국에 한하며, 「수입식품법 시행규칙」 제27조제1항제10호 가목에 따른 서류를 제출한 경우 제외",-,"우피유래 성분 * BSE발생 36개국에 한하며, 「수입식품법 시행규칙」 제27조제1항제10호 가목에 따른 서류를 제출한 경우 제외","콜라겐, 젤라틴 등",Y,2026-12-13,APPROVED
-ING-000216,block_ingredient_2026-12-13,,NO_ID_FIELD,유데나필,Udenafil,유데나필,,Y,2026-12-13,APPROVED
-ING-000217,block_ingredient_2026-12-13,,NO_ID_FIELD,육종용,Cistanchis Herba,육종용,肉蓯蓉,Y,2026-12-13,APPROVED
-ING-000218,block_ingredient_2026-12-13,,NO_ID_FIELD,은,Silver,은,,Y,2026-12-13,APPROVED
-ING-000219,block_ingredient_2026-12-13,,NO_ID_FIELD,이미다조사가트리아지논,Imidazosagatriazinone,이미다조사가트리아지논,,Y,2026-12-13,APPROVED
-ING-000220,block_ingredient_2026-12-13,,NO_ID_FIELD,이소프로필노르타다라필,Isopropylnortadalafil,이소프로필노르타다라필,,Y,2026-12-13,APPROVED
-ING-000221,block_ingredient_2026-12-13,,NO_ID_FIELD,이카리틴,Icaritin,이카리틴,,Y,2026-12-13,APPROVED
-ING-000222,block_ingredient_2026-12-13,,NO_ID_FIELD,이카린,Icarine,이카린,"음양곽, Horny goat weed, Epimedium sagittatum, Epimedium Grandiflorum, Epimedium brevicornum, Epimedium",Y,2026-12-13,APPROVED
-ING-000223,block_ingredient_2026-12-13,,NO_ID_FIELD,인도메타신,Indomethacin,인도메타신,,Y,2026-12-13,APPROVED
-ING-000224,block_ingredient_2026-12-13,,NO_ID_FIELD,인도사목,Indian Snake Root,인도사목,"Rauwolfia, Rauwolfia serpentina, Rauwolfia vomitoria, Rauwolfia canescens",Y,2026-12-13,APPROVED
-ING-000225,block_ingredient_2026-12-13,,NO_ID_FIELD,잔소안트라필,Xanthoanthrafil,잔소안트라필,,Y,2026-12-13,APPROVED
-ING-000226,block_ingredient_2026-12-13,,NO_ID_FIELD,전갈,Scorpion,전갈,"全蝎, scorpio, Buthus martensii Karsch",Y,2026-12-13,APPROVED
-ING-000227,block_ingredient_2026-12-13,,NO_ID_FIELD,조피클론,Zopiclone,조피클론,에스조피클론(eszopiclone),Y,2026-12-13,APPROVED
-ING-000228,block_ingredient_2026-12-13,,NO_ID_FIELD,줄기세포,Stem cell,줄기세포,,Y,2026-12-13,APPROVED
-ING-000229,block_ingredient_2026-12-13,,NO_ID_FIELD,지모,Anemarrhennae asphodelides,지모,"Rhizoma Anemarrhenae, Anemarrhena asphodeloides",Y,2026-12-13,APPROVED
-ING-000230,block_ingredient_2026-12-13,,NO_ID_FIELD,차드부그레,Cha De bugre,차드부그레,Cordia Salicifolia,Y,2026-12-13,APPROVED
-ING-000231,block_ingredient_2026-12-13,,NO_ID_FIELD,찬카 피에드라,Chanca Piedra,찬카 피에드라,"Phyllanthus amarus, Phyllanthus niruri",Y,2026-12-13,APPROVED
-ING-000232,block_ingredient_2026-12-13,,NO_ID_FIELD,천심련,Andrographis,천심련,,Y,2026-12-13,APPROVED
-ING-000233,block_ingredient_2026-12-13,,NO_ID_FIELD,치오실데나필,Thiosildenafil,치오실데나필,,Y,2026-12-13,APPROVED
-ING-000234,block_ingredient_2026-12-13,,NO_ID_FIELD,치오퀴나피페리필,Thioquinapiperifil,치오퀴나피페리필,,Y,2026-12-13,APPROVED
-ING-000235,block_ingredient_2026-12-13,,NO_ID_FIELD,치오호모실데나필,Thiohomosildenafil,치오호모실데나필,,Y,2026-12-13,APPROVED
-ING-000236,block_ingredient_2026-12-13,,NO_ID_FIELD,카다린,Cardarine,카다린,"GW501516, GW-1516, 엔두로볼(Endurobol)",Y,2026-12-13,APPROVED
-ING-000237,block_ingredient_2026-12-13,,NO_ID_FIELD,"카바카바(뿌리, 잎, 줄기)",Kava kava,"카바카바(뿌리, 잎, 줄기)","Kawa kawa, Kavain",Y,2026-12-13,APPROVED
-ING-000238,block_ingredient_2026-12-13,,NO_ID_FIELD,카보데나필,Carbodenafil,카보데나필,,Y,2026-12-13,APPROVED
-ING-000239,block_ingredient_2026-12-13,,NO_ID_FIELD,카스카로사이드,Cascaroside,카스카로사이드,카스카라사그라다(Cascara sagrada),Y,2026-12-13,APPROVED
-ING-000240,block_ingredient_2026-12-13,,NO_ID_FIELD,카투아바,Catuaba,카투아바,,Y,2026-12-13,APPROVED
-ING-000241,block_ingredient_2026-12-13,,NO_ID_FIELD,칼루스테론,Calusterone,칼루스테론,,Y,2026-12-13,APPROVED
-ING-000242,block_ingredient_2026-12-13,,NO_ID_FIELD,캐롤라이나 쟈스민,Gelsemium Sempervirens,캐롤라이나 쟈스민,겔세민,Y,2026-12-13,APPROVED
-ING-000243,block_ingredient_2026-12-13,,NO_ID_FIELD,캣츠클로,Cat's Claw,캣츠클로,Uncaria Tomentosa,Y,2026-12-13,APPROVED
-ING-000244,block_ingredient_2026-12-13,,NO_ID_FIELD,코데인,Codeine,코데인,,Y,2026-12-13,APPROVED
-ING-000245,block_ingredient_2026-12-13,,NO_ID_FIELD,코르티손 21-아세테이트,Cortisone 21-acetate,코르티손 21-아세테이트,,Y,2026-12-13,APPROVED
-ING-000246,block_ingredient_2026-12-13,,NO_ID_FIELD,크라톰,Kratom,크라톰,mitragyna speciosa,Y,2026-12-13,APPROVED
-ING-000247,block_ingredient_2026-12-13,,NO_ID_FIELD,클로로데나필,Chlorodenafil,클로로데나필,,Y,2026-12-13,APPROVED
-ING-000248,block_ingredient_2026-12-13,,NO_ID_FIELD,클로로시부트라민,Chlorosibutramine,클로로시부트라민,,Y,2026-12-13,APPROVED
-ING-000249,block_ingredient_2026-12-13,,NO_ID_FIELD,클로로시펜트라민,Chlorosipentramine,클로로시펜트라민,,Y,2026-12-13,APPROVED
-ING-000250,block_ingredient_2026-12-13,,NO_ID_FIELD,클로로프레타다라필,Chloropretadalafil,클로로프레타다라필,,Y,2026-12-13,APPROVED
-ING-000251,block_ingredient_2026-12-13,,NO_ID_FIELD,클로베타손 부티레이트,Clobetasone butyrate,클로베타손 부티레이트,,Y,2026-12-13,APPROVED
-ING-000252,block_ingredient_2026-12-13,,NO_ID_FIELD,클로베타솔 17-프로피오네이트,Clobetasol 17-propionate,클로베타솔 17-프로피오네이트,,Y,2026-12-13,APPROVED
-ING-000253,block_ingredient_2026-12-13,,NO_ID_FIELD,클로스테볼,Clostebol,클로스테볼,,Y,2026-12-13,APPROVED
-ING-000254,block_ingredient_2026-12-13,,NO_ID_FIELD,키나나무(껍질),Quinna tree bark,키나나무(껍질),cichona bark PavonetKlotzsch,Y,2026-12-13,APPROVED
-ING-000255,block_ingredient_2026-12-13,,NO_ID_FIELD,타다라필,Tadalafil,타다라필,,Y,2026-12-13,APPROVED
-ING-000256,block_ingredient_2026-12-13,,NO_ID_FIELD,타펜타돌,Tapentadol,타펜타돌,,Y,2026-12-13,APPROVED
+머쿠나 프루리언쓰(Mucuna Pruriens seed), Cowhage, cowitch, velvet bean",Y,2026-12-13,APPROVED,,
+ING-000205,block_ingredient_2026-12-13,,NO_ID_FIELD,연교(열매),Forsythia suspensa,연교(열매),Forsythia Fructus,Y,2026-12-13,APPROVED,,
+ING-000206,block_ingredient_2026-12-13,,NO_ID_FIELD,오랄 튜리나볼,Oral Turinabol(M),오랄 튜리나볼,,Y,2026-12-13,APPROVED,,
+ING-000207,block_ingredient_2026-12-13,,NO_ID_FIELD,오르리스타트,Orlistat,오르리스타트,,Y,2026-12-13,APPROVED,,
+ING-000208,block_ingredient_2026-12-13,,NO_ID_FIELD,오메프라졸,Omeprazole,오메프라졸,,Y,2026-12-13,APPROVED,,
+ING-000209,block_ingredient_2026-12-13,,NO_ID_FIELD,오스타린,Ostarine,오스타린,"엔노보삼(Enobosarm), MK2866",Y,2026-12-13,APPROVED,,
+ING-000210,block_ingredient_2026-12-13,,NO_ID_FIELD,옥소홍데나필,Oxohongdenafil,옥소홍데나필,,Y,2026-12-13,APPROVED,,
+ING-000211,block_ingredient_2026-12-13,,NO_ID_FIELD,옥토파민,Octopamine,옥토파민,,Y,2026-12-13,APPROVED,,
+ING-000212,block_ingredient_2026-12-13,,NO_ID_FIELD,옥틸노르타다라필,Octylnortadalafil,옥틸노르타다라필,,Y,2026-12-13,APPROVED,,
+ING-000213,block_ingredient_2026-12-13,,NO_ID_FIELD,요힘빈,Yohimbine,요힘빈,"알파요힘빈, 요힘베(껍질), Rauwolscine, Yohimbe",Y,2026-12-13,APPROVED,,
+ING-000214,block_ingredient_2026-12-13,,NO_ID_FIELD,우슬(꽃),Prickly Chaff,우슬(꽃),Achyranthes aspera,Y,2026-12-13,APPROVED,,
+ING-000215,block_ingredient_2026-12-13,,NO_ID_FIELD,"우피유래 성분 * BSE발생 36개국에 한하며, 「수입식품법 시행규칙」 제27조제1항제10호 가목에 따른 서류를 제출한 경우 제외",-,"우피유래 성분 * BSE발생 36개국에 한하며, 「수입식품법 시행규칙」 제27조제1항제10호 가목에 따른 서류를 제출한 경우 제외","콜라겐, 젤라틴 등",Y,2026-12-13,APPROVED,,
+ING-000216,block_ingredient_2026-12-13,,NO_ID_FIELD,유데나필,Udenafil,유데나필,,Y,2026-12-13,APPROVED,,
+ING-000217,block_ingredient_2026-12-13,,NO_ID_FIELD,육종용,Cistanchis Herba,육종용,肉蓯蓉,Y,2026-12-13,APPROVED,,
+ING-000218,block_ingredient_2026-12-13,,NO_ID_FIELD,은,Silver,은,,Y,2026-12-13,APPROVED,,
+ING-000219,block_ingredient_2026-12-13,,NO_ID_FIELD,이미다조사가트리아지논,Imidazosagatriazinone,이미다조사가트리아지논,,Y,2026-12-13,APPROVED,,
+ING-000220,block_ingredient_2026-12-13,,NO_ID_FIELD,이소프로필노르타다라필,Isopropylnortadalafil,이소프로필노르타다라필,,Y,2026-12-13,APPROVED,,
+ING-000221,block_ingredient_2026-12-13,,NO_ID_FIELD,이카리틴,Icaritin,이카리틴,,Y,2026-12-13,APPROVED,,
+ING-000222,block_ingredient_2026-12-13,,NO_ID_FIELD,이카린,Icarine,이카린,"음양곽, Horny goat weed, Epimedium sagittatum, Epimedium Grandiflorum, Epimedium brevicornum, Epimedium",Y,2026-12-13,APPROVED,,
+ING-000223,block_ingredient_2026-12-13,,NO_ID_FIELD,인도메타신,Indomethacin,인도메타신,,Y,2026-12-13,APPROVED,,
+ING-000224,block_ingredient_2026-12-13,,NO_ID_FIELD,인도사목,Indian Snake Root,인도사목,"Rauwolfia, Rauwolfia serpentina, Rauwolfia vomitoria, Rauwolfia canescens",Y,2026-12-13,APPROVED,,
+ING-000225,block_ingredient_2026-12-13,,NO_ID_FIELD,잔소안트라필,Xanthoanthrafil,잔소안트라필,,Y,2026-12-13,APPROVED,,
+ING-000226,block_ingredient_2026-12-13,,NO_ID_FIELD,전갈,Scorpion,전갈,"全蝎, scorpio, Buthus martensii Karsch",Y,2026-12-13,APPROVED,,
+ING-000227,block_ingredient_2026-12-13,,NO_ID_FIELD,조피클론,Zopiclone,조피클론,에스조피클론(eszopiclone),Y,2026-12-13,APPROVED,,
+ING-000228,block_ingredient_2026-12-13,,NO_ID_FIELD,줄기세포,Stem cell,줄기세포,,Y,2026-12-13,APPROVED,,
+ING-000229,block_ingredient_2026-12-13,,NO_ID_FIELD,지모,Anemarrhennae asphodelides,지모,"Rhizoma Anemarrhenae, Anemarrhena asphodeloides",Y,2026-12-13,APPROVED,,
+ING-000230,block_ingredient_2026-12-13,,NO_ID_FIELD,차드부그레,Cha De bugre,차드부그레,Cordia Salicifolia,Y,2026-12-13,APPROVED,,
+ING-000231,block_ingredient_2026-12-13,,NO_ID_FIELD,찬카 피에드라,Chanca Piedra,찬카 피에드라,"Phyllanthus amarus, Phyllanthus niruri",Y,2026-12-13,APPROVED,,
+ING-000232,block_ingredient_2026-12-13,,NO_ID_FIELD,천심련,Andrographis,천심련,,Y,2026-12-13,APPROVED,,
+ING-000233,block_ingredient_2026-12-13,,NO_ID_FIELD,치오실데나필,Thiosildenafil,치오실데나필,,Y,2026-12-13,APPROVED,,
+ING-000234,block_ingredient_2026-12-13,,NO_ID_FIELD,치오퀴나피페리필,Thioquinapiperifil,치오퀴나피페리필,,Y,2026-12-13,APPROVED,,
+ING-000235,block_ingredient_2026-12-13,,NO_ID_FIELD,치오호모실데나필,Thiohomosildenafil,치오호모실데나필,,Y,2026-12-13,APPROVED,,
+ING-000236,block_ingredient_2026-12-13,,NO_ID_FIELD,카다린,Cardarine,카다린,"GW501516, GW-1516, 엔두로볼(Endurobol)",Y,2026-12-13,APPROVED,,
+ING-000237,block_ingredient_2026-12-13,,NO_ID_FIELD,"카바카바(뿌리, 잎, 줄기)",Kava kava,"카바카바(뿌리, 잎, 줄기)","Kawa kawa, Kavain",Y,2026-12-13,APPROVED,,
+ING-000238,block_ingredient_2026-12-13,,NO_ID_FIELD,카보데나필,Carbodenafil,카보데나필,,Y,2026-12-13,APPROVED,,
+ING-000239,block_ingredient_2026-12-13,,NO_ID_FIELD,카스카로사이드,Cascaroside,카스카로사이드,카스카라사그라다(Cascara sagrada),Y,2026-12-13,APPROVED,,
+ING-000240,block_ingredient_2026-12-13,,NO_ID_FIELD,카투아바,Catuaba,카투아바,,Y,2026-12-13,APPROVED,,
+ING-000241,block_ingredient_2026-12-13,,NO_ID_FIELD,칼루스테론,Calusterone,칼루스테론,,Y,2026-12-13,APPROVED,,
+ING-000242,block_ingredient_2026-12-13,,NO_ID_FIELD,캐롤라이나 쟈스민,Gelsemium Sempervirens,캐롤라이나 쟈스민,겔세민,Y,2026-12-13,APPROVED,,
+ING-000243,block_ingredient_2026-12-13,,NO_ID_FIELD,캣츠클로,Cat's Claw,캣츠클로,Uncaria Tomentosa,Y,2026-12-13,APPROVED,,
+ING-000244,block_ingredient_2026-12-13,,NO_ID_FIELD,코데인,Codeine,코데인,,Y,2026-12-13,APPROVED,,
+ING-000245,block_ingredient_2026-12-13,,NO_ID_FIELD,코르티손 21-아세테이트,Cortisone 21-acetate,코르티손 21-아세테이트,,Y,2026-12-13,APPROVED,,
+ING-000246,block_ingredient_2026-12-13,,NO_ID_FIELD,크라톰,Kratom,크라톰,mitragyna speciosa,Y,2026-12-13,APPROVED,,
+ING-000247,block_ingredient_2026-12-13,,NO_ID_FIELD,클로로데나필,Chlorodenafil,클로로데나필,,Y,2026-12-13,APPROVED,,
+ING-000248,block_ingredient_2026-12-13,,NO_ID_FIELD,클로로시부트라민,Chlorosibutramine,클로로시부트라민,,Y,2026-12-13,APPROVED,,
+ING-000249,block_ingredient_2026-12-13,,NO_ID_FIELD,클로로시펜트라민,Chlorosipentramine,클로로시펜트라민,,Y,2026-12-13,APPROVED,,
+ING-000250,block_ingredient_2026-12-13,,NO_ID_FIELD,클로로프레타다라필,Chloropretadalafil,클로로프레타다라필,,Y,2026-12-13,APPROVED,,
+ING-000251,block_ingredient_2026-12-13,,NO_ID_FIELD,클로베타손 부티레이트,Clobetasone butyrate,클로베타손 부티레이트,,Y,2026-12-13,APPROVED,,
+ING-000252,block_ingredient_2026-12-13,,NO_ID_FIELD,클로베타솔 17-프로피오네이트,Clobetasol 17-propionate,클로베타솔 17-프로피오네이트,,Y,2026-12-13,APPROVED,,
+ING-000253,block_ingredient_2026-12-13,,NO_ID_FIELD,클로스테볼,Clostebol,클로스테볼,,Y,2026-12-13,APPROVED,,
+ING-000254,block_ingredient_2026-12-13,,NO_ID_FIELD,키나나무(껍질),Quinna tree bark,키나나무(껍질),cichona bark PavonetKlotzsch,Y,2026-12-13,APPROVED,,
+ING-000255,block_ingredient_2026-12-13,,NO_ID_FIELD,타다라필,Tadalafil,타다라필,,Y,2026-12-13,APPROVED,,
+ING-000256,block_ingredient_2026-12-13,,NO_ID_FIELD,타펜타돌,Tapentadol,타펜타돌,,Y,2026-12-13,APPROVED,,
 ING-000257,block_ingredient_2026-12-13,,NO_ID_FIELD,테르미날리아 아르주나,Terminalia arjuna,테르미날리아 아르주나,"Arjuna
-",Y,2026-12-13,APPROVED
-ING-000258,block_ingredient_2026-12-13,,NO_ID_FIELD,테바인,Thebaine,테바인,,Y,2026-12-13,APPROVED
-ING-000259,block_ingredient_2026-12-13,,NO_ID_FIELD,테스토론,Testolone,테스토론,RAD-140,Y,2026-12-13,APPROVED
+",Y,2026-12-13,APPROVED,,
+ING-000258,block_ingredient_2026-12-13,,NO_ID_FIELD,테바인,Thebaine,테바인,,Y,2026-12-13,APPROVED,,
+ING-000259,block_ingredient_2026-12-13,,NO_ID_FIELD,테스토론,Testolone,테스토론,RAD-140,Y,2026-12-13,APPROVED,,
 ING-000260,block_ingredient_2026-12-13,,NO_ID_FIELD,테스토스테론 및 그 유사물질,Testosterone,테스토스테론 및 그 유사물질,"테스토스테론17-발레레이트 (Testosterone 17-valerate),
 테스토스테론 17-프로피오네이트 (Testosterone 17-propionate),
 테스토스테론 데카노에이트 (Testosterone decanoate),
-테스토스테론 페닐프로피오네이트 (Testosterone Phenylpropionate)",Y,2026-12-13,APPROVED
-ING-000261,block_ingredient_2026-12-13,,NO_ID_FIELD,테오브로민,Theobromine,테오브로민,,Y,2026-12-13,APPROVED
-ING-000262,block_ingredient_2026-12-13,,NO_ID_FIELD,테오필린,Theophylline,테오필린,,Y,2026-12-13,APPROVED
-ING-000263,block_ingredient_2026-12-13,,NO_ID_FIELD,테호코테,Tejocote root,테호코테,Crataegus mexicana,Y,2026-12-13,APPROVED
-ING-000264,block_ingredient_2026-12-13,,NO_ID_FIELD,토피라메이트,Topiramate,토피라메이트,,Y,2026-12-13,APPROVED
-ING-000265,block_ingredient_2026-12-13,,NO_ID_FIELD,트라마돌,Tramadol,트라마돌,,Y,2026-12-13,APPROVED
-ING-000266,block_ingredient_2026-12-13,,NO_ID_FIELD,트렌볼론,Trenbolone,트렌볼론,,Y,2026-12-13,APPROVED
-ING-000267,block_ingredient_2026-12-13,,NO_ID_FIELD,트리암시놀론 디아세테이트,Triamcinolone diacetate,트리암시놀론 디아세테이트,,Y,2026-12-13,APPROVED
-ING-000268,block_ingredient_2026-12-13,,NO_ID_FIELD,트리암시놀론 아세토니드,Triamcinolone acetonide,트리암시놀론 아세토니드,,Y,2026-12-13,APPROVED
-ING-000269,block_ingredient_2026-12-13,,NO_ID_FIELD,트리코푸스 제이라니쿠스,Trichopus zeylanicus,트리코푸스 제이라니쿠스,,Y,2026-12-13,APPROVED
-ING-000270,block_ingredient_2026-12-13,,NO_ID_FIELD,티아넵틴,Tianeptine,티아넵틴,,Y,2026-12-13,APPROVED
-ING-000271,block_ingredient_2026-12-13,,NO_ID_FIELD,파극천,Radix morindae officinalis,파극천,"꼭두서니과, Morinda Root",Y,2026-12-13,APPROVED
-ING-000272,block_ingredient_2026-12-13,,NO_ID_FIELD,파바,Para-aminobenzoic acid,파바,PABA,Y,2026-12-13,APPROVED
-ING-000273,block_ingredient_2026-12-13,,NO_ID_FIELD,파피씨드 * 식품의 기준 및 규격에 적합한 제품은 제외,Poppy,파피씨드 * 식품의 기준 및 규격에 적합한 제품은 제외,,Y,2026-12-13,APPROVED
-ING-000274,block_ingredient_2026-12-13,,NO_ID_FIELD,페놀프탈레인,Phenolphthaleine,페놀프탈레인,,Y,2026-12-13,APPROVED
-ING-000275,block_ingredient_2026-12-13,,NO_ID_FIELD,페니부트,Phenibut,페니부트,,Y,2026-12-13,APPROVED
-ING-000276,block_ingredient_2026-12-13,,NO_ID_FIELD,페닐부타존,Phenylbutazone,페닐부타존,,Y,2026-12-13,APPROVED
-ING-000277,block_ingredient_2026-12-13,,NO_ID_FIELD,페닐에틸아민,Phenylethylamine,페닐에틸아민,"PEA, β-PEA(β-Phenylethylamine), 2-Phenethylamine, β-PEA·HCl(β-phenethylamine·Hydrochloride)",Y,2026-12-13,APPROVED
-ING-000278,block_ingredient_2026-12-13,,NO_ID_FIELD,펜플루라민,Fenfluramine,펜플루라민,,Y,2026-12-13,APPROVED
-ING-000279,block_ingredient_2026-12-13,,NO_ID_FIELD,포르메볼론 대사체,Formebolone(M),포르메볼론 대사체,,Y,2026-12-13,APPROVED
-ING-000280,block_ingredient_2026-12-13,,NO_ID_FIELD,푸로세미드,Furosemide,푸로세미드,,Y,2026-12-13,APPROVED
-ING-000281,block_ingredient_2026-12-13,,NO_ID_FIELD,푸에라리아 미리피카,Pueraria mirifica,푸에라리아 미리피카,,Y,2026-12-13,APPROVED
-ING-000282,block_ingredient_2026-12-13,,NO_ID_FIELD,푸코잔틴,Fucoxanthin,푸코잔틴,,Y,2026-12-13,APPROVED
-ING-000283,block_ingredient_2026-12-13,,NO_ID_FIELD,프레드니손,Prednisone,프레드니손,프레드니손 21-아세테이트 (Prednisone 21-acetate),Y,2026-12-13,APPROVED
-ING-000284,block_ingredient_2026-12-13,,NO_ID_FIELD,프레드니솔론,Prednisolone,프레드니솔론,프레드니솔론 21-아세테이트 (Prednisolone 21-acetate),Y,2026-12-13,APPROVED
-ING-000285,block_ingredient_2026-12-13,,NO_ID_FIELD,프로메타진,Promethazine,프로메타진,,Y,2026-12-13,APPROVED
-ING-000286,block_ingredient_2026-12-13,,NO_ID_FIELD,프로폭시치오실데나필,Propoxythiosildenafil,프로폭시치오실데나필,,Y,2026-12-13,APPROVED
-ING-000287,block_ingredient_2026-12-13,,NO_ID_FIELD,프로폭시페닐노르아세틸데나필,Propoxyphenylnoracetildenafil,프로폭시페닐노르아세틸데나필,,Y,2026-12-13,APPROVED
-ING-000288,block_ingredient_2026-12-13,,NO_ID_FIELD,프로폭시페닐치오실데나필,Propoxyphenylthiosildenafil,프로폭시페닐치오실데나필,,Y,2026-12-13,APPROVED
-ING-000289,block_ingredient_2026-12-13,,NO_ID_FIELD,프로폭시페닐치오아일데나필,Propoxyphenylthioaildenafil,프로폭시페닐치오아일데나필,,Y,2026-12-13,APPROVED
-ING-000290,block_ingredient_2026-12-13,,NO_ID_FIELD,프로폭시페닐치오하이드록시호모실데나필,Propoxyphenylthiohydroxyhomosildenafil,프로폭시페닐치오하이드록시호모실데나필,,Y,2026-12-13,APPROVED
-ING-000291,block_ingredient_2026-12-13,,NO_ID_FIELD,프로폭시페닐치오호모실데나필,Propoxyphenylthiosildenafil,프로폭시페닐치오호모실데나필,,Y,2026-12-13,APPROVED
-ING-000292,block_ingredient_2026-12-13,,NO_ID_FIELD,플루드로코르티손 아세테이트 ,Fludrocortisone acetate,플루드로코르티손 아세테이트,,Y,2026-12-13,APPROVED
-ING-000293,block_ingredient_2026-12-13,,NO_ID_FIELD,플루란드레놀라이드,Flurandrenolide,플루란드레놀라이드,,Y,2026-12-13,APPROVED
-ING-000294,block_ingredient_2026-12-13,,NO_ID_FIELD,플루오시놀론 아세토니드,Fluocinolone acetonide,플루오시놀론 아세토니드,,Y,2026-12-13,APPROVED
-ING-000295,block_ingredient_2026-12-13,,NO_ID_FIELD,플루옥세틴,Fluoxetine,플루옥세틴,,Y,2026-12-13,APPROVED
-ING-000296,block_ingredient_2026-12-13,,NO_ID_FIELD,플루옥시메스테론,Fluoxymesterone,플루옥시메스테론,,Y,2026-12-13,APPROVED
-ING-000297,block_ingredient_2026-12-13,,NO_ID_FIELD,플루티카손 프로에이트,Fluticasone furoate,플루티카손 프로에이트,,Y,2026-12-13,APPROVED
-ING-000298,block_ingredient_2026-12-13,,NO_ID_FIELD,플루티카손 프로피오네이트,Fluticasone propionate,플루티카손 프로피오네이트,,Y,2026-12-13,APPROVED
-ING-000299,block_ingredient_2026-12-13,,NO_ID_FIELD,플리벤서린,Flibanserin,플리벤서린,,Y,2026-12-13,APPROVED
-ING-000300,block_ingredient_2026-12-13,,NO_ID_FIELD,피록시캄,Piroxicam,피록시캄,,Y,2026-12-13,APPROVED
-ING-000301,block_ingredient_2026-12-13,,NO_ID_FIELD,피지움(껍질),Pygeum Africanum,피지움(껍질),,Y,2026-12-13,APPROVED
-ING-000302,block_ingredient_2026-12-13,,NO_ID_FIELD,피페리디노홍데나필,Piperidinohongdenafil,피페리디노홍데나필,,Y,2026-12-13,APPROVED
-ING-000303,block_ingredient_2026-12-13,,NO_ID_FIELD,하이드로클로로티아자이드,Hydrochlorothiazide,하이드로클로로티아자이드,,Y,2026-12-13,APPROVED
-ING-000304,block_ingredient_2026-12-13,,NO_ID_FIELD,하이드록시바데나필,Hydroxyvadenafil,하이드록시바데나필,,Y,2026-12-13,APPROVED
-ING-000305,block_ingredient_2026-12-13,,NO_ID_FIELD,하이드록시치오호모실데나필,Hydroxythiohomosildenafil,하이드록시치오호모실데나필,,Y,2026-12-13,APPROVED
-ING-000306,block_ingredient_2026-12-13,,NO_ID_FIELD,하이드록시클로로데나필,Hydroxychlorodenafil,하이드록시클로로데나필,,Y,2026-12-13,APPROVED
-ING-000307,block_ingredient_2026-12-13,,NO_ID_FIELD,하이드록시호모실데나필,Hydroxyhomosildenafil,하이드록시호모실데나필,,Y,2026-12-13,APPROVED
-ING-000308,block_ingredient_2026-12-13,,NO_ID_FIELD,하이드록시홍데나필,Hydroxyhongdenafil,하이드록시홍데나필,,Y,2026-12-13,APPROVED
-ING-000309,block_ingredient_2026-12-13,,NO_ID_FIELD,향등골나무,Gravel Root,향등골나무,,Y,2026-12-13,APPROVED
-ING-000310,block_ingredient_2026-12-13,,NO_ID_FIELD,호모실데나필,Homosildenafil,호모실데나필,,Y,2026-12-13,APPROVED
-ING-000311,block_ingredient_2026-12-13,,NO_ID_FIELD,호모타다라필,Homotadalafil,호모타다라필,,Y,2026-12-13,APPROVED
-ING-000312,block_ingredient_2026-12-13,,NO_ID_FIELD,홍데나필,Hongdenafil,홍데나필,,Y,2026-12-13,APPROVED
-ING-000313,block_ingredient_2026-12-13,,NO_ID_FIELD,황백,Phellodendron,황백,"黃栢, Phellodendri Cortex, Phellodendron bark, Phellodendron amurense Ruprecht, Phellodendron chinense Schneider, 마그노플로린(Magnoflorine)",Y,2026-12-13,APPROVED
-ING-000314,block_ingredient_2026-12-13,,NO_ID_FIELD,후디아,Hoodia Cactus powder,후디아,,Y,2026-12-13,APPROVED
-ING-000315,block_ingredient_2026-12-13,,NO_ID_FIELD,후박(껍질),Magnolia,후박(껍질),Magnolia officinalis,Y,2026-12-13,APPROVED
-ING-000316,block_ingredient_2026-12-13,,NO_ID_FIELD,흰버드나무,White willow,흰버드나무,Salix Alba,Y,2026-12-13,APPROVED
+테스토스테론 페닐프로피오네이트 (Testosterone Phenylpropionate)",Y,2026-12-13,APPROVED,,
+ING-000261,block_ingredient_2026-12-13,,NO_ID_FIELD,테오브로민,Theobromine,테오브로민,,Y,2026-12-13,APPROVED,,
+ING-000262,block_ingredient_2026-12-13,,NO_ID_FIELD,테오필린,Theophylline,테오필린,,Y,2026-12-13,APPROVED,,
+ING-000263,block_ingredient_2026-12-13,,NO_ID_FIELD,테호코테,Tejocote root,테호코테,Crataegus mexicana,Y,2026-12-13,APPROVED,,
+ING-000264,block_ingredient_2026-12-13,,NO_ID_FIELD,토피라메이트,Topiramate,토피라메이트,,Y,2026-12-13,APPROVED,,
+ING-000265,block_ingredient_2026-12-13,,NO_ID_FIELD,트라마돌,Tramadol,트라마돌,,Y,2026-12-13,APPROVED,,
+ING-000266,block_ingredient_2026-12-13,,NO_ID_FIELD,트렌볼론,Trenbolone,트렌볼론,,Y,2026-12-13,APPROVED,,
+ING-000267,block_ingredient_2026-12-13,,NO_ID_FIELD,트리암시놀론 디아세테이트,Triamcinolone diacetate,트리암시놀론 디아세테이트,,Y,2026-12-13,APPROVED,,
+ING-000268,block_ingredient_2026-12-13,,NO_ID_FIELD,트리암시놀론 아세토니드,Triamcinolone acetonide,트리암시놀론 아세토니드,,Y,2026-12-13,APPROVED,,
+ING-000269,block_ingredient_2026-12-13,,NO_ID_FIELD,트리코푸스 제이라니쿠스,Trichopus zeylanicus,트리코푸스 제이라니쿠스,,Y,2026-12-13,APPROVED,,
+ING-000270,block_ingredient_2026-12-13,,NO_ID_FIELD,티아넵틴,Tianeptine,티아넵틴,,Y,2026-12-13,APPROVED,,
+ING-000271,block_ingredient_2026-12-13,,NO_ID_FIELD,파극천,Radix morindae officinalis,파극천,"꼭두서니과, Morinda Root",Y,2026-12-13,APPROVED,,
+ING-000272,block_ingredient_2026-12-13,,NO_ID_FIELD,파바,Para-aminobenzoic acid,파바,PABA,Y,2026-12-13,APPROVED,,
+ING-000273,block_ingredient_2026-12-13,,NO_ID_FIELD,파피씨드 * 식품의 기준 및 규격에 적합한 제품은 제외,Poppy,파피씨드 * 식품의 기준 및 규격에 적합한 제품은 제외,,Y,2026-12-13,APPROVED,,
+ING-000274,block_ingredient_2026-12-13,,NO_ID_FIELD,페놀프탈레인,Phenolphthaleine,페놀프탈레인,,Y,2026-12-13,APPROVED,,
+ING-000275,block_ingredient_2026-12-13,,NO_ID_FIELD,페니부트,Phenibut,페니부트,,Y,2026-12-13,APPROVED,,
+ING-000276,block_ingredient_2026-12-13,,NO_ID_FIELD,페닐부타존,Phenylbutazone,페닐부타존,,Y,2026-12-13,APPROVED,,
+ING-000277,block_ingredient_2026-12-13,,NO_ID_FIELD,페닐에틸아민,Phenylethylamine,페닐에틸아민,"PEA, β-PEA(β-Phenylethylamine), 2-Phenethylamine, β-PEA·HCl(β-phenethylamine·Hydrochloride)",Y,2026-12-13,APPROVED,,
+ING-000278,block_ingredient_2026-12-13,,NO_ID_FIELD,펜플루라민,Fenfluramine,펜플루라민,,Y,2026-12-13,APPROVED,,
+ING-000279,block_ingredient_2026-12-13,,NO_ID_FIELD,포르메볼론 대사체,Formebolone(M),포르메볼론 대사체,,Y,2026-12-13,APPROVED,,
+ING-000280,block_ingredient_2026-12-13,,NO_ID_FIELD,푸로세미드,Furosemide,푸로세미드,,Y,2026-12-13,APPROVED,,
+ING-000281,block_ingredient_2026-12-13,,NO_ID_FIELD,푸에라리아 미리피카,Pueraria mirifica,푸에라리아 미리피카,,Y,2026-12-13,APPROVED,,
+ING-000282,block_ingredient_2026-12-13,,NO_ID_FIELD,푸코잔틴,Fucoxanthin,푸코잔틴,,Y,2026-12-13,APPROVED,,
+ING-000283,block_ingredient_2026-12-13,,NO_ID_FIELD,프레드니손,Prednisone,프레드니손,프레드니손 21-아세테이트 (Prednisone 21-acetate),Y,2026-12-13,APPROVED,,
+ING-000284,block_ingredient_2026-12-13,,NO_ID_FIELD,프레드니솔론,Prednisolone,프레드니솔론,프레드니솔론 21-아세테이트 (Prednisolone 21-acetate),Y,2026-12-13,APPROVED,,
+ING-000285,block_ingredient_2026-12-13,,NO_ID_FIELD,프로메타진,Promethazine,프로메타진,,Y,2026-12-13,APPROVED,,
+ING-000286,block_ingredient_2026-12-13,,NO_ID_FIELD,프로폭시치오실데나필,Propoxythiosildenafil,프로폭시치오실데나필,,Y,2026-12-13,APPROVED,,
+ING-000287,block_ingredient_2026-12-13,,NO_ID_FIELD,프로폭시페닐노르아세틸데나필,Propoxyphenylnoracetildenafil,프로폭시페닐노르아세틸데나필,,Y,2026-12-13,APPROVED,,
+ING-000288,block_ingredient_2026-12-13,,NO_ID_FIELD,프로폭시페닐치오실데나필,Propoxyphenylthiosildenafil,프로폭시페닐치오실데나필,,Y,2026-12-13,APPROVED,,
+ING-000289,block_ingredient_2026-12-13,,NO_ID_FIELD,프로폭시페닐치오아일데나필,Propoxyphenylthioaildenafil,프로폭시페닐치오아일데나필,,Y,2026-12-13,APPROVED,,
+ING-000290,block_ingredient_2026-12-13,,NO_ID_FIELD,프로폭시페닐치오하이드록시호모실데나필,Propoxyphenylthiohydroxyhomosildenafil,프로폭시페닐치오하이드록시호모실데나필,,Y,2026-12-13,APPROVED,,
+ING-000291,block_ingredient_2026-12-13,,NO_ID_FIELD,프로폭시페닐치오호모실데나필,Propoxyphenylthiosildenafil,프로폭시페닐치오호모실데나필,,Y,2026-12-13,APPROVED,,
+ING-000292,block_ingredient_2026-12-13,,NO_ID_FIELD,플루드로코르티손 아세테이트 ,Fludrocortisone acetate,플루드로코르티손 아세테이트,,Y,2026-12-13,APPROVED,,
+ING-000293,block_ingredient_2026-12-13,,NO_ID_FIELD,플루란드레놀라이드,Flurandrenolide,플루란드레놀라이드,,Y,2026-12-13,APPROVED,,
+ING-000294,block_ingredient_2026-12-13,,NO_ID_FIELD,플루오시놀론 아세토니드,Fluocinolone acetonide,플루오시놀론 아세토니드,,Y,2026-12-13,APPROVED,,
+ING-000295,block_ingredient_2026-12-13,,NO_ID_FIELD,플루옥세틴,Fluoxetine,플루옥세틴,,Y,2026-12-13,APPROVED,,
+ING-000296,block_ingredient_2026-12-13,,NO_ID_FIELD,플루옥시메스테론,Fluoxymesterone,플루옥시메스테론,,Y,2026-12-13,APPROVED,,
+ING-000297,block_ingredient_2026-12-13,,NO_ID_FIELD,플루티카손 프로에이트,Fluticasone furoate,플루티카손 프로에이트,,Y,2026-12-13,APPROVED,,
+ING-000298,block_ingredient_2026-12-13,,NO_ID_FIELD,플루티카손 프로피오네이트,Fluticasone propionate,플루티카손 프로피오네이트,,Y,2026-12-13,APPROVED,,
+ING-000299,block_ingredient_2026-12-13,,NO_ID_FIELD,플리벤서린,Flibanserin,플리벤서린,,Y,2026-12-13,APPROVED,,
+ING-000300,block_ingredient_2026-12-13,,NO_ID_FIELD,피록시캄,Piroxicam,피록시캄,,Y,2026-12-13,APPROVED,,
+ING-000301,block_ingredient_2026-12-13,,NO_ID_FIELD,피지움(껍질),Pygeum Africanum,피지움(껍질),,Y,2026-12-13,APPROVED,,
+ING-000302,block_ingredient_2026-12-13,,NO_ID_FIELD,피페리디노홍데나필,Piperidinohongdenafil,피페리디노홍데나필,,Y,2026-12-13,APPROVED,,
+ING-000303,block_ingredient_2026-12-13,,NO_ID_FIELD,하이드로클로로티아자이드,Hydrochlorothiazide,하이드로클로로티아자이드,,Y,2026-12-13,APPROVED,,
+ING-000304,block_ingredient_2026-12-13,,NO_ID_FIELD,하이드록시바데나필,Hydroxyvadenafil,하이드록시바데나필,,Y,2026-12-13,APPROVED,,
+ING-000305,block_ingredient_2026-12-13,,NO_ID_FIELD,하이드록시치오호모실데나필,Hydroxythiohomosildenafil,하이드록시치오호모실데나필,,Y,2026-12-13,APPROVED,,
+ING-000306,block_ingredient_2026-12-13,,NO_ID_FIELD,하이드록시클로로데나필,Hydroxychlorodenafil,하이드록시클로로데나필,,Y,2026-12-13,APPROVED,,
+ING-000307,block_ingredient_2026-12-13,,NO_ID_FIELD,하이드록시호모실데나필,Hydroxyhomosildenafil,하이드록시호모실데나필,,Y,2026-12-13,APPROVED,,
+ING-000308,block_ingredient_2026-12-13,,NO_ID_FIELD,하이드록시홍데나필,Hydroxyhongdenafil,하이드록시홍데나필,,Y,2026-12-13,APPROVED,,
+ING-000309,block_ingredient_2026-12-13,,NO_ID_FIELD,향등골나무,Gravel Root,향등골나무,,Y,2026-12-13,APPROVED,,
+ING-000310,block_ingredient_2026-12-13,,NO_ID_FIELD,호모실데나필,Homosildenafil,호모실데나필,,Y,2026-12-13,APPROVED,,
+ING-000311,block_ingredient_2026-12-13,,NO_ID_FIELD,호모타다라필,Homotadalafil,호모타다라필,,Y,2026-12-13,APPROVED,,
+ING-000312,block_ingredient_2026-12-13,,NO_ID_FIELD,홍데나필,Hongdenafil,홍데나필,,Y,2026-12-13,APPROVED,,
+ING-000313,block_ingredient_2026-12-13,,NO_ID_FIELD,황백,Phellodendron,황백,"黃栢, Phellodendri Cortex, Phellodendron bark, Phellodendron amurense Ruprecht, Phellodendron chinense Schneider, 마그노플로린(Magnoflorine)",Y,2026-12-13,APPROVED,,
+ING-000314,block_ingredient_2026-12-13,,NO_ID_FIELD,후디아,Hoodia Cactus powder,후디아,,Y,2026-12-13,APPROVED,,
+ING-000315,block_ingredient_2026-12-13,,NO_ID_FIELD,후박(껍질),Magnolia,후박(껍질),Magnolia officinalis,Y,2026-12-13,APPROVED,,
+ING-000316,block_ingredient_2026-12-13,,NO_ID_FIELD,흰버드나무,White willow,흰버드나무,Salix Alba,Y,2026-12-13,APPROVED,,
 ING-000317,block_ingredient_2026-12-13,,NO_ID_FIELD,히드로코르티손,Hydrocortisone,히드로코르티손,"히드로코르티손 17-아세테이트 (Hydrocortisone 17-acetate),
 히드로코르티손 17-부티레이트 (Hydrocortisone 17-butyrate),
 히드로코르티손 17-발레레이트(Hydrocortisone 17-valerate),
 히드로코르티손 21-아세테이트 (Hydrocortisone 21-acetate),
 히드로코르티손 21-헤미석시네이트 (Hydrocortisone 21-hemisuccinate),
-히드로코르티손 21-발레레이트 (Hydrocortisone 21-valerate)",Y,2026-12-13,APPROVED
-ING-000318,block_ingredient_2026-12-13,,NO_ID_FIELD,히스타민,Histamine,히스타민,"Histamine Hydrochloride, Histamine HCl.",Y,2026-12-13,APPROVED
+히드로코르티손 21-발레레이트 (Hydrocortisone 21-valerate)",Y,2026-12-13,APPROVED,,
+ING-000318,block_ingredient_2026-12-13,,NO_ID_FIELD,히스타민,Histamine,히스타민,"Histamine Hydrochloride, Histamine HCl.",Y,2026-12-13,APPROVED,,
