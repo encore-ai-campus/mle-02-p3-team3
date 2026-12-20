@@ -530,13 +530,13 @@ def test_rail_messages_of_non_answered_unchanged():
 
 
 def _law_graph(retrieved, drafts, monkeypatch):
-    """interpret·search·reasoning만 가짜로 바꿔 끼우고, gate와 출력 레일은 실제 코드로 돌립니다."""
+    """interpret·search·law Writer만 가짜로 바꿔 끼우고, gate와 출력 레일은 실제 코드로 돌립니다."""
     from integration.supervisor import build_graph, initial_state
 
     monkeypatch.setattr(check_law_module, "approved_names", lambda: NAMES)
     calls = {"reasoning": 0}
 
-    def reasoning(state):
+    def law_writer(state):
         draft = drafts[min(calls["reasoning"], len(drafts) - 1)]
         calls["reasoning"] += 1
         return {"draft": draft}
@@ -544,7 +544,8 @@ def _law_graph(retrieved, drafts, monkeypatch):
     graph = build_graph({
         "interpret": lambda s: {"interpretation": Interpretation(question_type="law"), "as_of": AS_OF},
         "search": lambda s: {"retrieval": retrieved},
-        "gate1": gate1_node, "reasoning": reasoning, "gate2": gate2_node,
+        "gate1": gate1_node, "gate2": gate2_node, "law_writer": law_writer,
+        "reasoning": lambda s: pytest.fail("law 질문이 추론 노드로 갔습니다"),
     })
     final = graph.invoke(initial_state("지정 해제는 어떤 경우에 하나요?", None, read_question=False))
     return final, calls
