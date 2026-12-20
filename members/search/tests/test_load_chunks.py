@@ -241,3 +241,49 @@ def test_failed_check_after_the_write_is_reported_as_such_with_its_own_exit_code
     assert "쓰기 후 확인 실패" in message and "run-1" in message
     assert "중단:" not in message
     assert db.chunks  # 이미 커밋된 배치가 있다
+
+
+class _Refusing(FakeDB):
+    """읽기 때 지정한 예외를 내는 가짜 DB입니다."""
+
+    def __init__(self, error):
+        super().__init__()
+        self.error = error
+
+    def execute_read(self, work, *args):
+        raise self.error
+
+
+def test_neo4j_refusal_is_reported_by_its_code_without_the_message(
+    articles, monkeypatch, capsys
+):
+    from neo4j.exceptions import Neo4jError
+
+    error = Neo4jError._hydrate_neo4j(
+        code="Neo.ClientError.Security.Forbidden", message="host-name.example 접근 거부"
+    )
+
+    code, _ = _main(articles, _Refusing(error), monkeypatch, "--check")
+
+    assert code == 2
+    message = capsys.readouterr().err
+    assert "Neo.ClientError.Security.Forbidden" in message
+    assert "host-name.example" not in message
+
+
+def test_connection_failure_is_reported_by_its_class_without_the_message(
+    articles, monkeypatch, capsys
+):
+    from neo4j.exceptions import ServiceUnavailable
+
+    code, _ = _main(
+        articles,
+        _Refusing(ServiceUnavailable("neo4j+s://host-name.example 연결 불가")),
+        monkeypatch,
+        "--check",
+    )
+
+    assert code == 2
+    message = capsys.readouterr().err
+    assert "ServiceUnavailable" in message
+    assert "host-name.example" not in message
