@@ -374,7 +374,9 @@ def search_node(state) -> dict[str, RetrievalResult]:
         nodes=list(nodes.values()),
         paths=[],
     )
-    if is_law_path({**state, "retrieval": retrieval}):
+    # 해석이 성분 이름을 놓치고 law로 분류해도, 대조표에서 성분이 걸리면 일반 조문으로 답하지 않습니다(R2 보류).
+    names_ingredient = bool(positive_ids) or any(c["kind"] == "성분" for c in candidates)
+    if not names_ingredient and is_law_path({**state, "retrieval": retrieval}):
         # 글자 겹침 검색은 search_mode 계약(graph·vector·hybrid)에 없어 방식을 적지 않습니다.
         requested, fallback = _requested_search(state)
         chunks, used = _law_search(question, requested)

@@ -162,3 +162,22 @@ def test_unknown_article_number_falls_back_to_overlap(numbered):
     found = search_law_chunks("제99조의 셋째 원료", numbered, k=1)
 
     assert found[0].text == "1. 셋째 원료"
+
+
+def test_ingredient_name_misread_as_law_question_gets_no_law_chunks(articles, monkeypatch):
+    """해석이 성분 질문을 law로 잘못 보고 이름까지 놓쳐도, 대조표에 있는 이름이면 일반 조문으로 답하지 않습니다."""
+    resolver = EntityResolver(
+        [{"RAW_IRDNT_NM": "에보디아민"}],
+        [],
+        {"에보디아민": {"canonical_id": "ING-000001", "review_status": "APPROVED"}},
+    )
+    monkeypatch.setattr(agent, "_resolver", lambda: resolver)
+    state = {
+        "question": "에보디아민 지정 해제됐나 궁금한데 먹을 수 있어요?",
+        "interpretation": Interpretation(question_type="law"),
+    }
+
+    retrieval = agent.search_node(state)["retrieval"]
+
+    assert retrieval.entities == []
+    assert retrieval.chunks == []
