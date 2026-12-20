@@ -47,6 +47,19 @@ def test_segments_split_at_sentence_ends_not_at_numbers_or_dates():
     assert [item[s:e] for s, e in split_segments(item)] == [item]
 
 
+def test_item_letters_stay_with_their_text():
+    """목 번호("가.", "나.")의 마침표에서 자르지 않는다(번호가 앞 조각 끝에 붙고 본문이 다음 조각이 되는 것을 막는다)."""
+    text = "2. “마약”이란 다음 각 목의 어느 하나에 해당하는 것을 말한다.\n가. 양귀비: 첫째 목이다.\n나. 둘째다."
+    assert [text[s:e].strip() for s, e in split_segments(text)] == [
+        "2. “마약”이란 다음 각 목의 어느 하나에 해당하는 것을 말한다.",
+        "가. 양귀비: 첫째 목이다.",
+        "나. 둘째다.",
+    ]
+    # 한 글자 낱말로 끝나는 문장은 목 번호가 아니므로 그대로 자른다
+    sentence = "정한 바에 따른 것이다. 다음 문장이다."
+    assert len(split_segments(sentence)) == 2
+
+
 def test_quote_is_cut_from_chunk_text_by_code():
     [claim] = claims_from_picks([pick()], [chunk()])
     assert claim.quote == QUOTE  # 낱말 가운데서 잘리지 않고 문장 조각 그대로

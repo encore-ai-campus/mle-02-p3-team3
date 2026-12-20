@@ -2,7 +2,13 @@
 
 import json
 
+import pytest
+
 from eval import measure_law_writer as m
+from shared.graph.law import ARTICLES
+
+# 원천(articles.json)은 gitignore라 없는 환경(CI, 새 체크아웃)에서는 건너뜁니다. members/search/tests/test_chunk_law.py와 같은 방식입니다.
+pytestmark = pytest.mark.skipif(not ARTICLES.exists(), reason="원천 데이터가 없습니다")
 
 
 def test_set_is_wellformed_and_gold_chunks_exist():
