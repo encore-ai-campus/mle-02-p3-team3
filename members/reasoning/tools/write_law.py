@@ -18,7 +18,7 @@ from members.verify.tools.check_law import (
     MAX_SENTENCE_CHARS,
     law_chunks,
 )
-from members.verify.tools.law_answer import cut_quote
+from shared.answer import cut_quote
 from shared.contracts.schemas import Claim, Evidence, RetrievalResult
 from shared.contracts.state import GraphState
 
