@@ -14,7 +14,12 @@ from shared.contracts.schemas import Evidence, Interpretation, RetrievalResult
 
 from .tools.graph_query import fetch_path_rows
 from .tools.multi_hop import GraphPathRow, multi_hop_paths
-from .tools.resolve_entity import EntityResolver, normalize_name, resolve_entity
+from .tools.resolve_entity import (
+    _APPROVED_STATUSES,
+    EntityResolver,
+    normalize_name,
+    resolve_entity,
+)
 
 _SNAPSHOT_DATE = date(2026, 12, 13)
 _RESOLVER: EntityResolver | None = None
@@ -321,7 +326,7 @@ def search_node(state) -> dict[str, RetrievalResult]:
             confirmed = (
                 unique_ingredient
                 and entity_id in positive_ids
-                and resolver.ingredients[entity_id]["review_status"] in {"APPROVED", "VERIFIED", "REVIEWED"}
+                and resolver.ingredients[entity_id]["review_status"] in _APPROVED_STATUSES
             )
         if confirmed and is_contract_id:
             evidence = _evidence(candidate, resolver)

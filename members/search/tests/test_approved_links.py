@@ -119,6 +119,15 @@ def test_reviewed_ingredient_status_is_not_treated_as_approved(resolver):
     assert "ING-000005" not in retrieval.entities
 
 
+@pytest.mark.parametrize("status", ["REVIEWED", "VERIFIED", "PENDING"])
+def test_direct_ingredient_question_confirms_only_approved_status(resolver, status):
+    resolver.ingredients["ING-000005"]["review_status"] = status
+
+    retrieval = _search("Pomegranate bark")["retrieval"]
+
+    assert retrieval.entities == []
+
+
 def test_only_approved_match_rows_are_read(tmp_path):
     source = tmp_path / "links.csv"
     source.write_text(
