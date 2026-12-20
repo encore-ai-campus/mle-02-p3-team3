@@ -188,6 +188,8 @@ class EntityResolver:
         self.ingredient_aliases: dict[str, set[str]] = defaultdict(set)
         self.product_names: dict[str, set[str]] = defaultdict(set)
         self.product_barcodes: dict[str, set[str]] = defaultdict(set)
+        # 짧은 국문명은 다른 식물 이름의 일부일 수 있어, 질문 맨 앞에 적힌 경우에만 확정합니다.
+        self.leading_only_names: set[str] = set()
 
         for row in ingredients:
             name = str(row.get("RAW_IRDNT_NM") or "").strip()
@@ -198,7 +200,9 @@ class EntityResolver:
             ingredient = {
                 "id": entity_id,
                 "name": name,
-                "name_en": str(row.get("RAW_IRDNT_ENG_NM") or "").strip(),
+                "name_en": str(
+                    mapped.get("name_en_corrected") or row.get("RAW_IRDNT_ENG_NM") or ""
+                ).strip(),
                 "source_listing_status": str(row.get("APPN_RELS_DVS") or "").strip().upper(),
                 "designated_at": row.get("APPN_DT"),
                 "released_at": row.get("RELS_DT"),
@@ -208,6 +212,12 @@ class EntityResolver:
             for primary_name in (ingredient["name"], ingredient["name_en"]):
                 if primary_name:
                     self.ingredient_names[normalize_name(primary_name)].add(entity_id)
+            if short := normalize_name(mapped.get("name_ko_short")):
+                self.ingredient_names[short].add(entity_id)
+                self.leading_only_names.add(short)
+            # 학명 끝의 명명자 약자(L.) 없이 적어도 같은 종입니다.
+            if corrected := str(mapped.get("name_en_corrected") or "").strip():
+                self.ingredient_names[normalize_name(corrected.removesuffix(" L."))].add(entity_id)
             aliases = _split_names(row.get("RAW_IRDNT_ETC_NM"))
             aliases += _split_names(mapped.get("other_names_raw"))
             for alias in aliases:

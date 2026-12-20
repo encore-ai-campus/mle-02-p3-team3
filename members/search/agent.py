@@ -139,6 +139,8 @@ def _ingredient_mentions(
                     continue
                 if _CHEMICAL_PREFIX.search(before):
                     continue
+                if name in resolver.leading_only_names and before.strip():
+                    continue
                 if _NEGATED_MENTION.match(after) or _NEGATED_ACTION_TAIL.match(after):
                     negated.update(ids)
                 elif _POSITIVE_MENTION_TAIL.match(after) or (
