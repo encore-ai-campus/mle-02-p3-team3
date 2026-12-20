@@ -17,7 +17,7 @@ PRODUCTS_PATH = ROOT / "shared/data/raw/block/block_product_2026-12-13.json"
 ID_MAP_PATH = ROOT / "shared/data/processed/ingredient_id_map.csv"
 # 사람이 검수한 제품-성분 연결입니다. 그래프에 CONTAINS를 적재하기 전까지 여기서 읽습니다.
 APPROVED_LINKS_PATH = ROOT / "docs/review/2026-12-18_golden4_product_ingredient_link_review.csv"
-_APPROVED_STATUSES = {"APPROVED", "VERIFIED", "REVIEWED"}
+_APPROVED_STATUSES = {"APPROVED"}
 # 제품명 뒤에 붙어도 같은 제품을 가리키는 것이 분명한 질문 꼬리만 허용합니다.
 _PRODUCT_QUESTION_TAIL = re.compile(
     r"\s*(?:은|는|을|를)?\s*(?:(?:직구|반입|수입|구매)(?:해도\s*(?:되나요|될까요|괜찮나요)|"
@@ -378,7 +378,7 @@ class EntityResolver:
         unique_ingredient = len(ingredient_matches) == 1
         for tier, entity_id in ingredient_matches:
             ingredient = self.ingredients[entity_id]
-            approved = ingredient["review_status"] in {"APPROVED", "VERIFIED", "REVIEWED"}
+            approved = ingredient["review_status"] in _APPROVED_STATUSES
             results.append(
                 {
                     "kind": "성분",

@@ -8,8 +8,22 @@ from members.search.eval import hit_at_k, make_hit_at_k_metric
 from shared.contracts.schemas import EvidencePath, RetrievalResult
 
 
-def test_hit_at_k_hits_any_expected_id_in_the_first_k_results():
-    assert hit_at_k(["law-a", "rule-a"], [["other"], ["rule-a"]], k=2) == 1.0
+def test_hit_at_k_hits_when_one_result_has_every_expected_id():
+    ranked = [["other"], ["rule-a", "law-a", "extra"]]
+
+    assert hit_at_k(["law-a", "rule-a"], ranked, k=2) == 1.0
+
+
+@pytest.mark.parametrize(
+    "ranked",
+    [
+        [["ing-a", "rule-wrong"]],
+        [["ing-wrong", "rule-a"]],
+        [["ing-a"], ["rule-a"]],
+    ],
+)
+def test_hit_at_k_misses_when_no_single_result_has_every_expected_id(ranked):
+    assert hit_at_k(["ing-a", "rule-a"], ranked, k=5) == 0.0
 
 
 def test_hit_at_k_misses_when_expected_ids_are_outside_the_cutoff():

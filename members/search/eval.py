@@ -23,16 +23,16 @@ def hit_at_k(
 ) -> float | None:
     """Return binary Hit@k for caller-selected expected and ranked identifier fields.
 
-    The calculation assumes an item is a hit when any expected identifier
-    occurs in any of the first k ranked results. Empty expected values are
-    not applicable and return None.
+    An item is a hit only when one of the first k ranked results contains
+    every expected identifier. Empty expected values are not applicable and
+    return None.
     """
     if k < 1:
         raise ValueError("k must be positive")
     expected = set(expected_values)
     if not expected:
         return None
-    return float(any(expected.intersection(result) for result in ranked_values[:k]))
+    return float(any(expected.issubset(result) for result in ranked_values[:k]))
 
 
 def make_hit_at_k_metric(

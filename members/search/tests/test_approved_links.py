@@ -90,6 +90,35 @@ def test_graph_paths_carry_product_registration_date(monkeypatch):
     assert [p.product_registered_at for p in retrieval.paths] == [date(2025, 12, 16)]
 
 
+@pytest.mark.parametrize("registered", [None, "", "not-a-date"])
+def test_unknown_registration_date_is_passed_as_none(resolver, monkeypatch, registered):
+    resolver.products["MFDS-PRD-1"]["registered_at"] = registered
+    path = {
+        "node_ids": ["ING-000005", "44조의3①-2", "V"],
+        "edge": {"ingredient_id": "ING-000005", "rule_id": "44조의3①-2", "relation": "BLOCKED_BY", "valid_from": "2023-07-03"},
+    }
+    monkeypatch.setattr(agent, "_graph_driver", lambda: object())
+    monkeypatch.setattr(
+        agent,
+        "fetch_path_rows",
+        lambda driver, ids, as_of: [
+            {"ingredient_id": "ING-000005", "paths": [path], "nodes": [], "chunks": []}
+        ],
+    )
+
+    retrieval = _search("Single Extract")["retrieval"]
+
+    assert [p.product_registered_at for p in retrieval.paths] == [None]
+
+
+def test_reviewed_ingredient_status_is_not_treated_as_approved(resolver):
+    resolver.ingredients["ING-000005"]["review_status"] = "REVIEWED"
+
+    retrieval = _search("Single Extract")["retrieval"]
+
+    assert "ING-000005" not in retrieval.entities
+
+
 def test_only_approved_match_rows_are_read(tmp_path):
     source = tmp_path / "links.csv"
     source.write_text(
