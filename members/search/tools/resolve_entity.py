@@ -15,6 +15,14 @@ ROOT = Path(__file__).resolve().parents[3]
 INGREDIENTS_PATH = ROOT / "shared/data/raw/block/block_ingredient_2026-12-13.json"
 PRODUCTS_PATH = ROOT / "shared/data/raw/block/block_product_2026-12-13.json"
 ID_MAP_PATH = ROOT / "shared/data/processed/ingredient_id_map.csv"
+# 사람이 검수한 제품-성분 연결입니다. 그래프에 CONTAINS를 적재하기 전까지 여기서 읽습니다.
+APPROVED_LINKS_PATH = ROOT / "docs/review/2026-12-18_golden4_product_ingredient_link_review.csv"
+_APPROVED_STATUSES = {"APPROVED", "VERIFIED", "REVIEWED"}
+# 제품명 뒤에 붙어도 같은 제품을 가리키는 것이 분명한 질문 꼬리만 허용합니다.
+_PRODUCT_QUESTION_TAIL = re.compile(
+    r"\s*(?:은|는|을|를)?\s*(?:(?:직구|반입|수입|구매)(?:해도\s*(?:되나요|될까요|괜찮나요)|"
+    r"(?:이|가)?\s*(?:되나요|가능한가요))|먹어도\s*(?:되나요|될까요|괜찮나요))[?.!\s]*$"
+)
 
 _SEPARATORS = re.compile(r"[\s\-‐‑‒–—―−·ㆍ]+")
 _BOUNDARIES = set(" \t\r\n,.;:!?()[]{}<>\"'“”‘’|/\\")
@@ -137,6 +145,23 @@ def _read_id_map(path: Path) -> dict[str, dict[str, str]]:
     return result
 
 
+def _read_approved_links(path: Path) -> dict[str, list[tuple[str, str]]]:
+    """승인된 MATCH 행만 제품 ID별 (성분 ID, 검수 당시 원문) 목록으로 읽습니다."""
+    required = {"product_id", "candidate_canonical_id", "product_source_ingredients", "review_status", "decision"}
+    with path.open(encoding="utf-8-sig", newline="") as source:
+        reader = csv.DictReader(source)
+        missing = required - set(reader.fieldnames or ())
+        if missing:
+            raise ValueError(f"Approved link file is missing columns: {', '.join(sorted(missing))}")
+        links: dict[str, list[tuple[str, str]]] = defaultdict(list)
+        for row in reader:
+            if row["review_status"] == "APPROVED" and row["decision"] == "MATCH":
+                links[row["product_id"]].append(
+                    (row["candidate_canonical_id"], row["product_source_ingredients"])
+                )
+    return dict(links)
+
+
 class EntityResolver:
     """Resolve names and IDs. Candidate matching does not decide legal status."""
 
@@ -145,6 +170,7 @@ class EntityResolver:
         ingredients: list[dict[str, Any]],
         products: list[dict[str, Any]],
         id_map: dict[str, dict[str, str]],
+        approved_links: dict[str, list[tuple[str, str]]] | None = None,
     ) -> None:
         canonical_id_names: dict[str, str] = {}
         for korean_name, mapped in id_map.items():
@@ -155,6 +181,7 @@ class EntityResolver:
                 raise ValueError(f"Duplicate canonical ID in ID map: {canonical_id}")
             canonical_id_names[canonical_id] = korean_name
 
+        self.approved_links = approved_links or {}
         self.ingredients: dict[str, dict[str, Any]] = {}
         self.products: dict[str, dict[str, Any]] = {}
         self.ingredient_names: dict[str, set[str]] = defaultdict(set)
@@ -216,11 +243,13 @@ class EntityResolver:
         ingredients_path: str | Path = INGREDIENTS_PATH,
         products_path: str | Path = PRODUCTS_PATH,
         id_map_path: str | Path = ID_MAP_PATH,
+        approved_links_path: str | Path = APPROVED_LINKS_PATH,
     ) -> EntityResolver:
         return cls(
             _read_rows(Path(ingredients_path)),
             _read_rows(Path(products_path)),
             _read_id_map(Path(id_map_path)),
+            _read_approved_links(Path(approved_links_path)),
         )
 
     @staticmethod
@@ -277,6 +306,9 @@ class EntityResolver:
         normalized = normalize_name(query)
         if hits := self.product_names.get(normalized):
             return [(1, entity_id) for entity_id in sorted(hits)]
+        name_only = _PRODUCT_QUESTION_TAIL.sub("", query)
+        if name_only != query and (hits := self.product_names.get(normalize_name(name_only))):
+            return [(1, entity_id) for entity_id in sorted(hits)]
         mentions = self._mentions(query, self.product_names)
         if mentions:
             return sorted((tier, entity_id) for entity_id, tier in mentions.items())
@@ -314,6 +346,30 @@ class EntityResolver:
                 unlinked.append(raw_name)
         return sorted(linked), unlinked
 
+    def approved(self, product_id: str) -> tuple[list[str], list[str]]:
+        """승인 연결의 성분 ID와, 승인 연결이 덮지 못한 원재료 표기를 돌려줍니다.
+
+        검수 당시 원재료 문자열이 지금 원천과 다르면 그 승인은 쓰지 않습니다.
+        """
+        raw = self.products[product_id]["ingredients_raw"]
+        ids = sorted(
+            {
+                ingredient_id
+                for ingredient_id, reviewed_text in self.approved_links.get(product_id, [])
+                if reviewed_text == raw
+                and self.ingredients.get(ingredient_id, {}).get("review_status") in _APPROVED_STATUSES
+            }
+        )
+        remaining = []
+        for token in _split_names(raw):
+            keys = _variants(token) | {normalize_name(token.split("(", 1)[0])}
+            hits = set().union(
+                *(self.ingredient_names.get(k, set()) | self.ingredient_aliases.get(k, set()) for k in keys)
+            )
+            if not hits & set(ids):
+                remaining.append(token)
+        return ids, remaining
+
     def resolve(self, query: str) -> list[dict[str, Any]]:
         """Return ordered candidates with tier and review state."""
 
@@ -341,6 +397,7 @@ class EntityResolver:
         for tier, entity_id in product_matches:
             product = self.products[entity_id]
             linked, unlinked = self.links(entity_id)
+            approved_ids, unapproved = self.approved(entity_id)
             results.append(
                 {
                     "kind": "제품",
@@ -349,7 +406,9 @@ class EntityResolver:
                     "name": product["name"],
                     "linked": linked,
                     "unlinked": unlinked,
-                    "links_reviewed": False,
+                    "approved": approved_ids,
+                    "unapproved": unapproved,
+                    "links_reviewed": bool(approved_ids) and not unapproved,
                     "confirmed": unique_product,
                 }
             )
