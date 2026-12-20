@@ -150,10 +150,20 @@ def test_write_batches_once_and_rerun_adds_nothing(articles, monkeypatch):
     assert db.databases[-1] == "neo4j"
 
     assert (
-        _main(articles, db, monkeypatch, *_approved(articles, chunks=0, links=0))[0]
+        _main(
+            articles,
+            db,
+            monkeypatch,
+            *_approved(
+                articles
+            ),  # 같은 회차 재실행은 이미 커밋한 건수까지 승인 건수에 포함한다
+            "--batch-size",
+            "7",
+        )[0]
         == 0
     )
     assert len(db.chunks) == total
+    assert sum(db.writes) == total  # 두 번째 실행은 새로 쓰지 않는다
 
 
 def test_query_never_overwrites_or_deletes():
@@ -241,3 +251,161 @@ def test_failed_check_after_the_write_is_reported_as_such_with_its_own_exit_code
     assert "쓰기 후 확인 실패" in message and "run-1" in message
     assert "중단:" not in message
     assert db.chunks  # 이미 커밋된 배치가 있다
+
+
+class _Refusing(FakeDB):
+    """읽기 때 지정한 예외를 내는 가짜 DB입니다."""
+
+    def __init__(self, error):
+        super().__init__()
+        self.error = error
+
+    def execute_read(self, work, *args):
+        raise self.error
+
+
+def test_neo4j_refusal_is_reported_by_its_code_without_the_message(
+    articles, monkeypatch, capsys
+):
+    from neo4j.exceptions import Neo4jError
+
+    error = Neo4jError._hydrate_neo4j(
+        code="Neo.ClientError.Security.Forbidden", message="host-name.example 접근 거부"
+    )
+
+    code, _ = _main(articles, _Refusing(error), monkeypatch, "--check")
+
+    assert code == 2
+    message = capsys.readouterr().err
+    assert "Neo.ClientError.Security.Forbidden" in message
+    assert "host-name.example" not in message
+
+
+def test_connection_failure_is_reported_by_its_class_without_the_message(
+    articles, monkeypatch, capsys
+):
+    from neo4j.exceptions import ServiceUnavailable
+
+    code, _ = _main(
+        articles,
+        _Refusing(ServiceUnavailable("neo4j+s://host-name.example 연결 불가")),
+        monkeypatch,
+        "--check",
+    )
+
+    assert code == 2
+    message = capsys.readouterr().err
+    assert "ServiceUnavailable" in message
+    assert "host-name.example" not in message
+
+
+@pytest.fixture(autouse=True)
+def ledger(tmp_path, monkeypatch):
+    """시험이 저장소 안에 기록 파일을 만들지 않도록 임시 경로를 씁니다."""
+    path = tmp_path / "ledger.jsonl"
+    monkeypatch.setenv("CHUNK_LOAD_LEDGER", str(path))
+    return path
+
+
+def _entries(path):
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+
+
+def test_each_committed_batch_is_recorded_with_run_id_and_input_hash(
+    articles, monkeypatch, ledger
+):
+    db = FakeDB()
+    plan = load_chunks.build_plan(articles)
+
+    code, _ = _main(
+        articles, db, monkeypatch, *_approved(articles), "--batch-size", "5"
+    )
+
+    assert code == 0
+    entries = _entries(ledger)
+    assert [e["batch"] for e in entries] == list(range((len(plan.rows) + 4) // 5))
+    assert {e["run_id"] for e in entries} == {"run-1"}
+    assert {e["input_hash"] for e in entries} == {plan.input_hash}
+    assert sum(e["rows"] for e in entries) == len(plan.rows)
+
+
+class _FailsOnSecondWrite(FakeDB):
+    """두 번째 배치를 쓰다 실패하는 가짜 DB입니다."""
+
+    def execute_write(self, work, *args):
+        if len(self.writes) >= 1:
+            raise RuntimeError("두 번째 배치 실패")
+        return work(self, *args)
+
+
+def test_a_batch_is_recorded_only_after_it_commits(articles, monkeypatch, ledger):
+    db = _FailsOnSecondWrite()
+
+    with pytest.raises(RuntimeError):
+        _main(articles, db, monkeypatch, *_approved(articles), "--batch-size", "5")
+
+    assert [e["batch"] for e in _entries(ledger)] == [0]
+
+
+def test_resume_skips_recorded_batches_and_accepts_the_remaining_counts(
+    articles, monkeypatch, ledger
+):
+    plan = load_chunks.build_plan(articles)
+    first = plan.rows[:5]
+    ledger.write_text(
+        json.dumps(
+            {
+                "run_id": "run-1",
+                "input_hash": plan.input_hash,
+                "batch_size": 5,
+                "batch": 0,
+                "rows": 5,
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    db = FakeDB()
+    db.chunks = {row["doc_id"]: "run-1" for row in first}  # 첫 배치는 이미 DB에 있다
+
+    code, _ = _main(
+        articles, db, monkeypatch, *_approved(articles), "--batch-size", "5"
+    )
+
+    assert code == 0
+    assert sum(db.writes) == len(plan.rows) - 5  # 완료된 배치는 다시 쓰지 않는다
+    assert [e["batch"] for e in _entries(ledger)] == [0, 1, 2, 3]
+
+
+@pytest.mark.parametrize(
+    "stale",
+    [{"input_hash": "0" * 16}, {"batch_size": 7}],
+    ids=["other-input", "other-batch-size"],
+)
+def test_resume_stops_when_the_record_belongs_to_a_different_input_or_batch_size(
+    articles, monkeypatch, ledger, stale
+):
+    plan = load_chunks.build_plan(articles)
+    record = {
+        "run_id": "run-1",
+        "input_hash": plan.input_hash,
+        "batch_size": 5,
+        "batch": 0,
+        "rows": 5,
+    } | stale
+    ledger.write_text(json.dumps(record) + "\n", encoding="utf-8")
+    db = FakeDB()
+
+    code, _ = _main(
+        articles, db, monkeypatch, *_approved(articles), "--batch-size", "5"
+    )
+
+    assert code == 2
+    assert db.writes == []
+
+
+def test_check_and_dry_run_never_touch_the_ledger(articles, monkeypatch, ledger):
+    _main(articles, FakeDB(), monkeypatch, "--check")
+    _main(articles, FakeDB(), monkeypatch)
+
+    assert not ledger.exists()

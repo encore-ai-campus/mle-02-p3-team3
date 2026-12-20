@@ -21,9 +21,11 @@ import os
 import sys
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
-from datetime import date
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
+
+from neo4j.exceptions import DriverError, Neo4jError
 
 from members.search.tools.chunk_law import LawChunk, build_chunks
 from shared.graph.law import ARTICLES, build_law
@@ -145,15 +147,69 @@ def _merge_batch(tx: Any, rows: list[dict], run_id: str) -> None:
         raise RuntimeError(f"처리 {processed}건, 입력 {len(rows)}건이 다릅니다")
 
 
-def write_chunks(session: Any, plan: Plan, run_id: str, batch_size: int) -> int:
-    """배치마다 커밋합니다. MERGE라 실패 뒤에 같은 입력으로 다시 실행해도 중복이 생기지 않습니다."""
-    batches = 0
-    for start in range(0, len(plan.rows), batch_size):
-        session.execute_write(
-            _merge_batch, plan.rows[start : start + batch_size], run_id
+def ledger_path() -> Path:
+    """배치 완료 기록 파일입니다. 저장소 밖 로컬 파일이라 이 컴퓨터에서만 재개할 수 있습니다."""
+    return Path(
+        os.environ.get(
+            "CHUNK_LOAD_LEDGER", "shared/data/processed/chunk_load_ledger.jsonl"
         )
-        batches += 1
-    return batches
+    )
+
+
+def completed_batches(
+    path: Path, run_id: str, input_hash: str, batch_size: int
+) -> dict[int, int]:
+    """이 회차에서 커밋을 마친 배치 번호와 행 수를 돌려줍니다. 입력이나 배치 크기가 다르면 중단합니다."""
+    if not path.exists():
+        return {}
+    done: dict[int, int] = {}
+    for line in path.read_text(encoding="utf-8").splitlines():
+        entry = json.loads(line)
+        if entry["run_id"] != run_id:
+            continue
+        if entry["input_hash"] != input_hash or entry["batch_size"] != batch_size:
+            raise UsageError(
+                f"회차 {run_id}의 완료 기록이 다른 입력이나 배치 크기로 만들어졌습니다. 새 회차 ID를 쓰세요"
+            )
+        done[entry["batch"]] = entry["rows"]
+    return done
+
+
+def _record_batch(path: Path, entry: dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", encoding="utf-8") as file:
+        file.write(json.dumps(entry, ensure_ascii=False) + "\n")
+
+
+def write_chunks(
+    session: Any,
+    plan: Plan,
+    run_id: str,
+    batch_size: int,
+    ledger: Path | None = None,
+    done: dict[int, int] | None = None,
+) -> int:
+    """배치마다 커밋하고, 커밋이 끝난 뒤에 완료를 기록합니다. 기록된 배치는 다시 쓰지 않습니다."""
+    committed = 0
+    for number, start in enumerate(range(0, len(plan.rows), batch_size)):
+        if number in (done or {}):
+            continue
+        rows = plan.rows[start : start + batch_size]
+        session.execute_write(_merge_batch, rows, run_id)
+        committed += 1
+        if ledger is not None:
+            _record_batch(
+                ledger,
+                {
+                    "run_id": run_id,
+                    "input_hash": plan.input_hash,
+                    "batch_size": batch_size,
+                    "batch": number,
+                    "rows": len(rows),
+                    "at": datetime.now(UTC).isoformat(timespec="seconds"),
+                },
+            )
+    return committed
 
 
 def _default_driver(uri: str) -> Any:
@@ -238,11 +294,23 @@ def main(
                     return 0
                 if problems:
                     raise UsageError("; ".join(problems))
-                if (args.expect_chunks, args.expect_links) != (new_chunks, new_links):
+                path = ledger_path()
+                done = completed_batches(
+                    path, args.run_id, plan.input_hash, args.batch_size
+                )
+                already = sum(
+                    done.values()
+                )  # 이전 실행에서 이미 커밋한 행은 승인 건수에 포함된다
+                if (args.expect_chunks, args.expect_links) != (
+                    new_chunks + already,
+                    new_links + already,
+                ):
                     raise UsageError(
                         "승인받은 건수와 지금 예정 건수가 다릅니다. 다시 확인받아야 합니다"
                     )
-                batches = write_chunks(session, plan, args.run_id, args.batch_size)
+                batches = write_chunks(
+                    session, plan, args.run_id, args.batch_size, path, done
+                )
                 print(f"회차 {args.run_id}: 커밋한 배치 {batches}개", file=out)
                 left_chunks, left_links, problems = read_target(session, plan)
                 if (left_chunks, left_links) != (0, 0) or problems:
@@ -253,6 +321,13 @@ def main(
                     )
         finally:
             driver.close()
+    except Neo4jError as exc:
+        # 메시지에는 접속 주소가 들어갈 수 있어 코드만 출력합니다.
+        print(f"중단: Neo4j가 요청을 거부했습니다({exc.code})", file=sys.stderr)
+        return 2
+    except DriverError as exc:
+        print(f"중단: Neo4j 연결 실패({type(exc).__name__})", file=sys.stderr)
+        return 2
     except PostWriteCheckError as exc:
         print(str(exc), file=sys.stderr)
         return 3
