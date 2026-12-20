@@ -99,11 +99,9 @@ def pick_context(item: dict, evidence: list[Evidence], keys: dict[str, tuple]) -
 
 
 def fake_complete(system: str, user: str) -> dict:
-    """호출 0회 확인용: 첫 청크의 앞 문장을 그대로 인용하고 짧게 풀어 씁니다."""
+    """호출 0회 확인용: 첫 청크의 첫 문장 조각을 그대로 인용하고 짧게 풀어 씁니다."""
     chunk_id = user.split("[chunk_id=", 1)[1].split("]", 1)[0]
-    text = user.split("]\n", 1)[1].split("\n", 1)[0]
-    end = min(len(text), 60)
-    return {"picks": [{"chunk_id": chunk_id, "start": 0, "end": end, "explanation": "해당 조문에 규정되어 있습니다."}]}
+    return {"answerable": True, "picks": [{"chunk_id": chunk_id, "from_segment": 0, "to_segment": 0, "explanation": "해당 조문에 규정되어 있습니다."}]}
 
 
 class Recorder:
@@ -155,13 +153,14 @@ def run_one(item: dict, context: list[Evidence], recorder: Recorder) -> dict:
 
 
 def position_stats(calls: list[dict], context: list[Evidence]) -> tuple[int, int]:
-    """(LLM이 낸 pick 수, 그중 코드가 받아들인 수)."""
+    """(LLM이 낸 pick 수, 그중 코드가 받아들인 수). answerable=false면 pick을 내도 0으로 셉니다(코드가 쓰지 않으므로)."""
     raw_total = valid_total = 0
     for call in calls:
         if not call["raw"]:
             continue
         try:
-            picks = LawPicks.model_validate(call["raw"]).picks
+            answer = LawPicks.model_validate(call["raw"])
+            picks = answer.picks if answer.answerable else []
         except Exception:  # noqa: BLE001 — 형식이 틀린 응답은 pick 0개로 셉니다.
             picks = []
         raw_total += len(picks)
