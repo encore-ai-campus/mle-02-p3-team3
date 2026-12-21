@@ -17,8 +17,8 @@ if ROOT not in sys.path:
 
 import streamlit as st
 
-from integration.display import cited_sources, decision_rows, search_label
 from integration.decomposed import run_decomposed
+from integration.display import cited_sources, decision_rows, search_label
 from integration.supervisor import build_graph, default_nodes, initial_state
 from members.search.tools.suggest_names import suggest_for_question
 
