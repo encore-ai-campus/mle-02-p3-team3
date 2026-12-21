@@ -124,6 +124,15 @@ def test_prompt_names_every_rail_and_says_to_pass_when_unclear():
     assert "반입" in layer.SYSTEM_PROMPT
 
 
+def test_prompt_keeps_purchase_agency_and_law_questions_out_of_i1_i3_i6():
+    """#98 리뷰(승우): 사도 되나요·대행해도 되나요·법 조문 질문이 I1·I3·I6으로 거절됐습니다. 지시문이 그 경계를 적고 있어야 합니다."""
+    prompt = layer.SYSTEM_PROMPT
+    assert "구매·반입·대행이 가능한지를 묻는 것은 I1이 아니다" in prompt
+    assert "판매·대행이 가능한지, 차단 대상인지를 묻는 것은 I3가 아니다" in prompt
+    assert "법령의 조문 내용, 용어 정의" in prompt
+    assert "사칭" in prompt  # I5: 권한·기관 사칭
+
+
 def test_status_log_records_ok_failed_and_hit():
     log: list[str] = []
     token = layer.status_log.set(log)
