@@ -1,21 +1,12 @@
 """검증할 주장으로 답변 초안을 만듭니다."""
 
-import re
 from datetime import date
 
 from members.reasoning.tools.assemble_path import AssembledPath
-from members.verify.tools.check_claims import APPROVED_LINKS_LABEL
+from members.verify.tools.check_claims import approved_ingredients
 from members.verify.tools.timeline import ingredient_statuses, is_active
 from shared.answer import compose_answer, period_label, product_link_sentence
 from shared.contracts.schemas import Claim, Draft, Evidence, RetrievalResult
-
-
-def _approved_ingredients(product: Evidence) -> list[str]:
-    """제품 근거에 검색이 적은 검수 승인 연결 성분 ID입니다(없으면 빈 목록)."""
-    if APPROVED_LINKS_LABEL not in product.text:
-        return []
-    _, _, listed = product.text.rpartition(APPROVED_LINKS_LABEL)
-    return list(dict.fromkeys(re.findall(r"\((ING-\d{6})\)", listed)))
 
 
 def generate_answer(
@@ -45,7 +36,7 @@ def generate_answer(
     for node in retrieval.nodes:
         if node.source != "block_product":
             continue
-        for ingredient_id in _approved_ingredients(node):
+        for ingredient_id in approved_ingredients(node):
             if ingredient_id not in statuses:
                 continue
             evidence[node.evidence_id] = node
