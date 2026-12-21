@@ -20,6 +20,7 @@ import streamlit as st
 from integration.decomposed import run_decomposed
 from integration.display import cited_sources, decision_rows, search_label
 from integration.supervisor import build_graph, default_nodes, initial_state
+from integration.supervisor_policy import llm_ask
 from members.search.tools.suggest_names import suggest_for_question
 
 EXAMPLES = (
@@ -61,7 +62,11 @@ def label(node_id: str, names: dict[str, str]) -> str:
 
 
 def ask(question: str, as_of: date | None, use_llm: bool) -> dict:
-    """그래프를 한 번 실행합니다. LLM을 끄면 단어 규칙만 쓰고 법령 질문은 분류하지 않습니다."""
+    """그래프를 한 번 실행합니다. Supervisor는 항상 켜 두고 결정을 `decisions`에 남깁니다.
+
+    LLM을 켜면 Supervisor도 LLM이 고르고(실패하면 규칙표), 끄면 규칙표만 씁니다. 끈 실행은 단어 규칙만 쓰고
+    법령 질문은 분류하지 않으며, 외부 호출이 나가지 않습니다.
+    """
     if use_llm:
         # 지연 import: LLM을 끈 실행은 Writer를 읽지 않습니다.
         from members.reasoning.agent import interpret_node
@@ -72,10 +77,12 @@ def ask(question: str, as_of: date | None, use_llm: bool) -> dict:
                 **default_nodes(),
                 "interpret": interpret_node,
                 "law_writer": llm_law_writer_node,
-            }
+            },
+            supervise=True,
+            ask=llm_ask,
         )
     else:
-        graph = build_graph(default_nodes())
+        graph = build_graph(default_nodes(), supervise=True)
     return graph.invoke(initial_state(question, as_of, read_question=not use_llm))
 
 

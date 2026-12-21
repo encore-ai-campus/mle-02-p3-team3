@@ -15,6 +15,18 @@ APP = str(ROOT / "integration" / "app.py")
 QUESTION = "에보디아민 제품 직구해도 되나요?"
 
 
+@pytest.fixture(autouse=True)
+def _no_real_supervisor_llm(monkeypatch):
+    """화면이 Supervisor LLM을 부르는 시험이 실제 OpenAI를 부르지 않게 합니다. 호출이 실패한 것으로 보고 규칙표가 대신합니다."""
+    from integration import app as screen
+    from shared.llm import LLMUnavailable
+
+    def unavailable(system, summary):
+        raise LLMUnavailable("시험에서는 호출하지 않습니다")
+
+    monkeypatch.setattr(screen, "llm_ask", unavailable)
+
+
 def _run(monkeypatch, search):
     real = supervisor.default_nodes()
     monkeypatch.setattr(supervisor, "default_nodes", lambda: {**real, "search": search})
@@ -142,9 +154,41 @@ def test_law_writer_is_connected_only_with_llm(monkeypatch, use_llm, status):
         lambda s: reasoning.law_writer_node(s, lambda state, found, as_of: [claim]),
     )
 
+    monkeypatch.setattr(
+        screen, "llm_ask", lambda system, summary: {"action": "search", "search_mode": "hybrid", "reason": "시험용 선택"}
+    )
+
     result = screen.ask("지정 해제 기준이 뭐예요?", None, use_llm)
 
     assert result["verdict"].status == status, result["verdict"]
+    # Supervisor는 LLM 사용 여부와 상관없이 켜져 있고, LLM을 켰을 때만 LLM이 고릅니다(끄면 규칙표, 외부 호출 없음).
+    [first] = result["decisions"][:1]
+    assert (first.point, first.source) == ("first_search", "llm" if use_llm else "rule")
+    if use_llm:
+        assert (first.action, first.search_mode, first.reason) == ("search", "hybrid", "시험용 선택")
+
+
+def test_supervisor_llm_failure_falls_back_to_the_rule_table_on_screen(monkeypatch):
+    """LLM 호출이 실패해도 화면 흐름은 규칙표로 이어지고, 결정 기록에 규칙표로 남습니다(자동 대체 fixture 사용)."""
+    from integration import app as screen
+    from members.reasoning import agent as reasoning
+
+    real = supervisor.default_nodes()
+    empty = {"entities": [], "match_tier": 0, "chunks": [], "paths": []}
+    monkeypatch.setattr(screen, "default_nodes", lambda: {**real, "search": lambda s: {"retrieval": empty}})
+    monkeypatch.setattr(
+        reasoning,
+        "interpret_node",
+        lambda s: {"interpretation": Interpretation(included=["에보디아민"], question_type="status"), "as_of": date(2026, 12, 21)},
+    )
+    from members.reasoning.tools import write_law
+
+    monkeypatch.setattr(write_law, "llm_law_writer_node", lambda s: {})
+
+    result = screen.ask(QUESTION, None, True)
+
+    assert result["decisions"], "결정이 기록돼야 합니다"
+    assert {d.source for d in result["decisions"]} == {"rule"}
 
 
 def test_r1_hold_shows_name_candidates_without_confirming(monkeypatch):
