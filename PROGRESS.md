@@ -7,7 +7,7 @@
 ## 팀 규칙
 
 - 브랜치: feat/ fix/ docs/ data/ (작업 브랜치에서 PR로 올립니다)
-- 커밋 메시지: feat fix docs (한국어, `feat(범위): 내용`)
+- 커밋 메시지: feat fix docs
 - main 직접 커밋: 금지 (병합은 사람이 PR 리뷰 뒤에 합니다)
 
 ## 할 일
@@ -71,7 +71,7 @@
 - 검색 보고서: docs/sections/search.md
 - 검증 보고서: docs/sections/verify.md
 
-> 만들면 여기에 경로를 추가합니다: RAGAS `docs/ragas_report.md`, Guardrails `docs/guardrails.md`, trajectory `docs/trajectory.md`(선택).
+> RAGAS 리포트, Guardrails 명세서, trajectory(선택)는 파일을 만든 뒤 이 목록에 경로를 추가합니다.
 
 ## 일지
 
