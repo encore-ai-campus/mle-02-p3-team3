@@ -79,3 +79,65 @@ def test_response_schema_meets_openai_strict_rules():
 
 def test_prompt_states_the_principle():
     assert "원문 그대로 한 개" in SYSTEM and "근거는 판정의 다음 단계" in SYSTEM
+
+
+# --- 12/21 #107 리뷰: 토글을 켜기 전에 막을 세 가지 --------------------------------------------------------------
+
+
+def test_a_date_dropped_from_a_subject_part_falls_back():
+    question = "2024년 4월 14일 기준으로 에보디아민과 실데나필은 각각 반입차단 성분인가요?"
+    dropped = ["에보디아민은 반입차단 성분인가요?", "실데나필은 반입차단 성분인가요?"]
+    assert decompose_question(question, _fake(dropped)) == [question]
+    kept = ["에보디아민은 2024년 4월 14일 기준으로 반입차단 성분인가요?", "실데나필은 2024년 4월 14일 기준으로 반입차단 성분인가요?"]
+    assert decompose_question(question, _fake(kept)) == kept
+
+
+def test_a_law_only_part_does_not_need_the_date():
+    question = "해제 기준이 뭔지, 그리고 에보디아민은 2024년 4월 14일 기준 차단인가요?"
+    parts = ["해제 기준이 뭔가요?", "에보디아민은 2024년 4월 14일 기준 차단인가요?"]
+    assert decompose_question(question, _fake(parts)) == parts
+
+
+def test_two_letter_ingredient_name_not_in_the_question_falls_back():
+    parts = ["대마는 반입차단 성분인가요?", "실데나필은 반입차단 성분인가요?"]
+    question = "에보디아민과 실데나필은 각각 반입차단 성분인가요?"
+    assert decompose_question(question, _fake(parts)) == [question]
+    parts = ["에보디아민은 반입차단 성분인가요?", "마황은 반입차단 성분인가요?"]
+    assert decompose_question(question, _fake(parts)) == [question]
+
+
+def test_a_two_letter_name_that_is_in_the_question_passes():
+    question = "대마와 마황은 각각 반입차단 성분인가요?"
+    parts = ["대마는 반입차단 성분인가요?", "마황은 반입차단 성분인가요?"]
+    assert decompose_question(question, _fake(parts)) == parts
+
+
+def test_one_letter_question_word_does_not_let_a_name_through():
+    question = "에보디아민과 실데나필은 각각 반입차단 성분인가요?"
+    parts = ["든든은 반입차단 성분인가요?", "실데나필은 반입차단 성분인가요?"]  # '든'으로 시작하는 이름
+    assert decompose_question(question, _fake(parts)) == [question]
+
+
+def test_a_dropped_negation_falls_back():
+    question = "에보디아민이 안 든 제품도 차단인가요, 그리고 해제 기준은 뭔가요?"
+    flipped = ["에보디아민이 든 제품도 차단인가요?", "해제 기준은 뭔가요?"]
+    assert decompose_question(question, _fake(flipped)) == [question]
+    kept = ["에보디아민이 안 든 제품도 차단인가요?", "해제 기준은 뭔가요?"]
+    assert decompose_question(question, _fake(kept)) == kept
+
+
+@pytest.mark.parametrize("word", ["안전", "안내", "안전하게"])
+def test_words_that_only_contain_an_are_not_negations(word):
+    question = f"{word} 기준이 뭔지, 그리고 에보디아민은 지금 차단인가요?"
+    parts = [f"{word} 기준이 뭔가요?", "에보디아민은 지금 차단인가요?"]
+    assert decompose_question(question, _fake(parts)) == parts
+
+
+def test_each_part_keeps_its_own_date_when_the_question_has_several():
+    question = "라즈베리 케톤은 2024년 4월 14일 기준, 석류씨는 2024년 5월 1일 기준 차단이었나요?"
+    parts = ["라즈베리 케톤은 2024년 4월 14일 기준 차단이었나요?", "석류씨는 2024년 5월 1일 기준 차단이었나요?"]
+    assert decompose_question(question, _fake(parts)) == parts
+    lost = ["라즈베리 케톤은 2024년 4월 14일 기준 차단이었나요?", "석류씨는 지금 차단이었나요?"]
+    assert decompose_question(question, _fake(lost)) == [question]
+    one_date_lost = ["라즈베리 케톤은 2024년 4월 14일 기준 차단이었나요?", "석류씨는 2024년 4월 14일 기준 차단이었나요?"]
+    assert decompose_question(question, _fake(one_date_lost)) == [question]

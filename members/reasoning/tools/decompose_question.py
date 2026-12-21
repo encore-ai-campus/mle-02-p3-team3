@@ -7,7 +7,8 @@
 - 나누지 않는 경우: 제품 → 성분 → 호 → 상위 법처럼 앞 단계의 답이 뒤 단계의 입력인 질문. 이는 그래프 경로 조회가 한 번에 합니다
   ("에보디아민은 어느 법 몇 조 때문에 막혔나요?", "차단인가요? 그리고 근거 조문도 알려 주세요").
 
-LLM은 하위 질문 문장만 냅니다. 코드가 그 문장이 원문에서 벗어나지 않았는지 검사하고(새 성분·제품·영문 이름, 숫자·날짜가 생기면 안 됩니다),
+LLM은 하위 질문 문장만 냅니다. 코드가 그 문장이 원문에서 벗어나지 않았는지 검사하고(새 성분·제품·영문 이름, 숫자·날짜가 생기면 안 되고,
+원문의 날짜는 성분·제품을 묻는 하위 질문마다 남아 있어야 하며, 원문의 부정어가 줄어들면 안 됩니다),
 하나라도 어긋나거나 LLM이 실패하면 **원문 한 개**로 돌려줍니다(분해하지 않는 쪽으로 실패합니다). 판정은 하위 질문마다 기존 그래프가
 각각 하며, 이 모듈은 판정하지 않습니다.
 
@@ -74,10 +75,16 @@ _HANGUL = re.compile(r"[가-힣]+")
 _ENDINGS = re.compile(
     r"(인가요|이었나요|였나요|되나요|있나요|하나요|인지도|인지|이에요|해요|주세요|해도|은요|는요|이요|도요|인가|으로|에서|에게|은|는|이|가|을|를|도|과|와|랑|의|에|로|요)$"
 )
-MIN_STEM_CHARS = 3
+MIN_STEM_CHARS = 2  # 대마·마황 같은 두 글자 성분명도 원문에 있는지 봅니다.
+# 날짜 표현(2024년·5월·1일, 2024-05-01)의 숫자입니다. 원문에 있던 날짜는 성분·제품을 묻는 하위 질문에 남아 있어야 합니다.
+_DATE_EXPRESSION = re.compile(
+    r"\d{4}\s*[-./]\s*\d{1,2}\s*[-./]\s*\d{1,2}|\d{4}\s*년(?:\s*\d{1,2}\s*월)?(?:\s*\d{1,2}\s*일)?|\d{1,2}\s*월(?:\s*\d{1,2}\s*일)?|\d{1,2}\s*일"
+)
+# 부정어: "안 든", "들지 않은", "없는", "못", "아닌". 한 글자 "안"은 낱말 하나일 때만 봅니다("안전"·"안내" 제외).
+_NEGATION = re.compile(r"(?<![가-힣])안(?![가-힣])|(?<![가-힣])못(?![가-힣])|않|없|아닌|아니")
 # 질문을 나누면서 새로 생길 수 있는 일반 질문 낱말입니다. 이름·숫자가 아니라 말투라서 원문에 없어도 됩니다.
 QUESTION_WORDS = frozenset(
-    ["알려", "알려주", "알려줘", "무엇", "어떻", "어떤", "어디", "언제", "누가", "누구", "반입", "반입차단", "반입되", "차단", "차단되", "차단됐", "대상", "성분", "제품", "직구", "대행", "여부", "가능", "가능한", "기준", "근거", "법령", "조문", "이유", "지금", "현재", "해제", "해제된", "지정", "절차", "시행", "시행규칙", "시행됐", "확인", "각각", "모두", "함께", "그리고", "또한", "포함", "들어간", "들어", "든"]
+    ["알려", "알려주", "알려줘", "무엇", "어떻", "어떤", "어디", "언제", "누가", "누구", "반입", "반입차단", "반입되", "차단", "차단되", "차단됐", "대상", "성분", "제품", "직구", "대행", "여부", "가능", "가능한", "기준", "근거", "법령", "조문", "이유", "지금", "현재", "해제", "해제된", "지정", "절차", "시행", "시행규칙", "시행됐", "확인", "각각", "모두", "함께", "그리고", "또한", "포함", "들어간", "들어", "든", "궁금", "뭔가", "뭔지", "뭐가", "어때", "어느", "어디서", "얼마", "며칠", "경우", "때문", "이후", "이전", "기간", "날짜", "규정", "규칙", "조항", "항목", "관련", "해당", "정의", "설명", "내용", "의미", "목록", "등록", "판매", "구매", "수입", "되는", "있는", "하는", "하려", "하면"]
 )
 
 
@@ -98,6 +105,23 @@ def _stems(part: str) -> list[str]:
     return stems
 
 
+def _is_question_word(stem: str) -> bool:
+    """말투 낱말인지 봅니다. 한 글자 낱말("든")은 같을 때만 인정하고, 그 글자로 시작하는 이름까지 통과시키지 않습니다."""
+    if stem in QUESTION_WORDS:
+        return True
+    return any(len(word) >= 2 and (word.startswith(stem) or stem.startswith(word)) for word in QUESTION_WORDS)
+
+
+def _dates(text: str) -> set[tuple[str, ...]]:
+    """글에 적힌 날짜를 숫자 묶음으로 돌려줍니다("2024년 5월 1일" → ("2024", "5", "1"))."""
+    return {tuple(_DIGITS.findall(found)) for found in _DATE_EXPRESSION.findall(_norm(text))}
+
+
+def _has_subject(part: str) -> bool:
+    """성분·제품 이름처럼 말투 낱말이 아닌 어간이 있는 하위 질문인지 봅니다(법·제도만 묻는 질문은 제외)."""
+    return any(not _is_question_word(stem) for stem in _stems(part))
+
+
 def parts_stay_within_question(question: str, parts: list[str]) -> bool:
     """하위 질문이 원문에 없는 이름·숫자를 만들지 않았는지, 개수와 길이가 규칙 안인지 검사합니다."""
     if not 2 <= len(parts) <= MAX_PARTS:
@@ -105,6 +129,8 @@ def parts_stay_within_question(question: str, parts: list[str]) -> bool:
     original = _compact(question)
     original_digits = set(_DIGITS.findall(_norm(question)))
     original_latin = set(_LATIN.findall(_norm(question).casefold()))
+    original_dates = _dates(question)
+    kept_dates: set[tuple[str, ...]] = set()
     seen: set[str] = set()
     for part in parts:
         if not MIN_PART_CHARS <= len(part) <= MAX_PART_CHARS:
@@ -118,9 +144,18 @@ def parts_stay_within_question(question: str, parts: list[str]) -> bool:
         if not {token for token in _LATIN.findall(_norm(part).casefold())} <= original_latin:
             return False
         for stem in _stems(part):
-            if stem not in original and not any(word.startswith(stem) or stem.startswith(word) for word in QUESTION_WORDS):
+            if stem not in original and not _is_question_word(stem):
                 return False
-    return True
+        # 원문의 날짜는 성분·제품을 묻는 하위 질문에 남아 있어야 합니다(빠지면 화면 기준일로 판정될 수 있습니다).
+        # 날짜가 하나뿐이면 모든 하위 질문이 그것을 갖고, 여러 개면 하위 질문마다 원문의 날짜를 하나 이상 가져야 합니다.
+        part_dates = _dates(part)
+        kept_dates |= part_dates
+        if original_dates and _has_subject(part) and (not part_dates or (len(original_dates) == 1 and part_dates != original_dates)):
+            return False
+    if not original_dates <= kept_dates:
+        return False
+    # 부정어가 줄면 뜻이 반대인 질문에 답하게 됩니다("안 든 제품" → "든 제품").
+    return sum(len(_NEGATION.findall(_norm(part))) for part in parts) >= len(_NEGATION.findall(_norm(question)))
 
 
 def decompose_question(question: str, complete: Complete = llm_complete) -> list[str]:
