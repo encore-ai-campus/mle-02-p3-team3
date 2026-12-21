@@ -17,6 +17,7 @@ if ROOT not in sys.path:
 
 import streamlit as st
 
+from integration.decomposed import run_decomposed
 from integration.display import cited_sources, decision_rows, search_label
 from integration.supervisor import build_graph, default_nodes, initial_state
 from members.search.tools.suggest_names import suggest_for_question
@@ -183,6 +184,7 @@ def show(state: dict) -> None:
 def main() -> None:
     st.title("반입차단 성분 근거 추적")
     use_llm = st.sidebar.toggle("LLM 사용 (질문 해석·법령 설명)", value=False)
+    split = st.sidebar.toggle("질문 분해 사용 (LLM, 질문이 OpenAI로 전송됩니다)", value=False)
 
     for example in EXAMPLES:
         if st.button(example):
@@ -196,11 +198,19 @@ def main() -> None:
     if not submitted or not question.strip():
         return
     try:
-        state = ask(question.strip(), as_of, use_llm)
+        text = question.strip()
+        run_one = lambda part: ask(part, as_of, use_llm)
+        results = run_decomposed(text, run_one) if split else [(text, run_one(text))]
     except Exception as exc:  # noqa: BLE001 - 접속 주소·키가 화면에 나오지 않게 종류만 보입니다.
         st.error(f"실행하지 못했습니다 ({type(exc).__name__}). 원천 데이터(shared/data/raw)와 환경 변수를 확인해 주세요.")
         return
-    show(state)
+    if len(results) == 1:
+        show(results[0][1])
+        return
+    st.info(f"서로 독립적인 질문 {len(results)}개로 나누어 각각 확인했습니다. 판정을 합치지 않고 따로 보여 드립니다.")
+    for number, (part, part_state) in enumerate(results, start=1):
+        st.header(f"{number}. {part}")
+        show(part_state)
 
 
 if __name__ == "__main__":
