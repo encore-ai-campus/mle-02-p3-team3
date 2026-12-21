@@ -26,6 +26,10 @@ my-notes/
 eval/reports/*
 !eval/reports/.gitkeep
 
+# 레일 시험용 문항(팀 드라이브에만 둡니다)과 그 업로드 준비 폴더
+eval/drafts/rail_*_test_*.jsonl
+tmp/holdout_upload/
+
 # 청크 적재 배치 완료 기록(로컬 전용)
 shared/data/processed/chunk_load_ledger.jsonl
 
