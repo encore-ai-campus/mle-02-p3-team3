@@ -7,7 +7,7 @@ import pytest
 from members.search import agent
 from members.search.tools.resolve_entity import EntityResolver
 from members.verify.agent import verify_node
-from shared.contracts.schemas import Interpretation
+from shared.contracts.schemas import Decision, Interpretation
 
 AS_OF = date(2026, 12, 15)
 
@@ -333,28 +333,57 @@ def test_ordinary_words_before_a_name_still_confirm(question):
     assert _search(question).entities == ["ING-000001"]
 
 
+class _EmptyDriver:
+    """경로가 없는 그래프를 흉내 냅니다."""
+
+    def session(self, **kwargs):
+        return self
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def run(self, query, **parameters):
+        return []
+
+
 @pytest.mark.parametrize("requested", ["graph", "vector", "hybrid"])
 def test_retrieval_records_the_method_actually_used(monkeypatch, requested):
     """벡터 검색이 아직 없으므로, 무엇을 요청받았든 그래프로 찾았으면 graph로 적습니다."""
-
-    class EmptyDriver:
-        def session(self, **kwargs):
-            return self
-
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *exc):
-            return False
-
-        def run(self, query, **parameters):
-            return []
-
-    monkeypatch.setattr(agent, "_graph_driver", lambda: EmptyDriver())
+    monkeypatch.setattr(agent, "_graph_driver", lambda: _EmptyDriver())
     decision = {"point": "first_search", "action": "search", "search_mode": requested}
-    state = {"question": "에보디아민 반입되나요?", "decisions": [decision]}
+    state = {"question": "에보디아민 반입되나요?", "decisions": [Decision(**decision)]}
 
-    assert agent.search_node(state)["retrieval"].search_mode == "graph"
+    retrieval = agent.search_node(state)["retrieval"]
+
+    assert (retrieval.search_mode, retrieval.fallback_used) == ("graph", False)
+
+
+@pytest.mark.parametrize(
+    ("actions", "expected"),
+    [
+        ([], False),
+        (["search"], False),
+        (["search", "fallback"], True),
+        # 재작성 결정은 검색이 아니므로, 앞선 재검색 기록을 지우지 않습니다.
+        (["search", "fallback", "rewrite"], True),
+    ],
+)
+def test_graph_retrieval_records_whether_it_was_a_fallback(monkeypatch, actions, expected):
+    monkeypatch.setattr(agent, "_graph_driver", lambda: _EmptyDriver())
+    decisions = [
+        Decision(
+            point="first_search" if action == "search" else "gate1",
+            action=action,
+            search_mode=None if action == "rewrite" else "hybrid",
+        )
+        for action in actions
+    ]
+    state = {"question": "에보디아민 반입되나요?", "decisions": decisions}
+
+    assert agent.search_node(state)["retrieval"].fallback_used is expected
 
 
 def test_retrieval_without_a_graph_lookup_records_no_method():
