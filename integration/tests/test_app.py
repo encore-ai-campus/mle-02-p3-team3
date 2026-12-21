@@ -248,3 +248,27 @@ def test_screen_says_when_there_are_no_decisions_and_no_cited_sources_for_a_hold
     assert any(c.value == "결정 기록이 없습니다." for c in app.caption)
     assert not app.table
     assert "인용 근거" not in [s.value for s in app.subheader]
+
+
+def test_split_questions_are_shown_separately_without_a_combined_verdict(monkeypatch):
+    from integration import decomposed
+
+    parts = ["해제 기준이 뭔가요?", "에보디아민은 지금 차단인가요?"]
+    monkeypatch.setattr(decomposed, "decompose_question", lambda q: parts)
+    real = supervisor.default_nodes()
+    empty = {"entities": [], "match_tier": 0, "chunks": [], "paths": []}
+    monkeypatch.setattr(supervisor, "default_nodes", lambda: {**real, "search": lambda state: {"retrieval": empty}})
+    app = AppTest.from_file(APP, default_timeout=30).run()
+    next(t for t in app.sidebar.toggle if "질문 분해" in t.label).set_value(True)
+    app.text_input[0].set_value("해제 기준이 뭔지, 그리고 에보디아민은 지금 차단인가요?")
+    next(b for b in app.button if b.label == "확인").click().run()
+
+    assert not app.exception
+    assert [h.value for h in app.header] == [f"1. {parts[0]}", f"2. {parts[1]}"]
+    assert any("2개로 나누어" in i.value for i in app.info)
+    assert len(app.warning) == 2  # 하위 질문마다 판정 한 개, 합친 판정은 없습니다
+
+
+def test_split_toggle_is_off_by_default():
+    app = AppTest.from_file(APP, default_timeout=30).run()
+    assert next(t for t in app.sidebar.toggle if "질문 분해" in t.label).value is False
