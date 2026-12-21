@@ -29,6 +29,7 @@ def _parse(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument("--pipeline", default="fixture", help="'fixture' 또는 '모듈:함수'")
     parser.add_argument("--limit", type=int, default=DEFAULT_LIMIT, help="앞에서부터 몇 문항을 돌릴지")
     parser.add_argument("--full", action="store_true", help="전체 문항을 돌립니다 (CP에서만)")
+    parser.add_argument("--exclude-holdout", action="store_true", help="holdout 표시가 있는 시험용 문항을 뺍니다")
     parser.add_argument("--repeats", type=int, default=1, help="반복 횟수 (RAGAS 측정은 3회)")
     parser.add_argument("--ragas", action="store_true", help="RAGAS 지표도 잽니다 (연결 전)")
     parser.add_argument("--out", type=Path, default=None, help="리포트 JSON 경로")
@@ -64,6 +65,11 @@ def main(argv: list[str] | None = None) -> int:
     if not items:
         print(f"골든셋이 비어 있습니다: {args.golden}\n(shared/data/golden_set.jsonl은 12/15 이후 팀이 채웁니다)")
         return 2
+    if args.exclude_holdout:
+        items = [item for item in items if not item.holdout]
+        if not items:
+            print(f"시험용을 빼면 남는 문항이 없습니다: {args.golden}")
+            return 2
     if not args.full:
         items = items[: args.limit]
 

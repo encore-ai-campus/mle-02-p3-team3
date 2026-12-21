@@ -69,7 +69,7 @@ _POSITIVE_MENTION_TAIL = re.compile(
 
 # 앞뒤에 다른 말이 붙으면 유도체·복합명처럼 다른 물질일 수 있습니다. 허용한 자리에 적힌 이름만 인정합니다.
 _CLEAR_START = re.compile(
-    r"""(?:(?:^|[.!?,])[\s"'“”‘’(\[]*|\d{1,2}\s*[일월](?:\s*기준)?(?:에|로)?\s+)$"""
+    r"""(?:(?:^|[.!?,])[\s"'“”‘’(\[]*|\d{1,2}\s*[일월](?:\s*(?:기준|시점))?(?:에|로)?\s+)$"""
 )
 _CLEAR_END = re.compile(
     r"""^(?:(?:은|는|이|가|을|를|도|만|만으로도)(?=$|[\s.!?,])|"""
@@ -190,6 +190,22 @@ def has_multiple_ingredient_mentions(question: str, included: list[str] | None =
     }
     ingredient_ids.update(positive_ids)
     return len(ingredient_ids) > 1
+
+
+def same_name_product_hint(question: str) -> str | None:
+    """성분 하나를 적었는데 같은 이름의 제품도 걸렸으면, 다시 물을 국문 성분명을 돌려줍니다. 판정에는 쓰지 않습니다."""
+    try:
+        resolver = _resolver()
+    except (OSError, ValueError):
+        return None
+    positive_ids, _, _ = _ingredient_mentions(question, resolver)
+    if "제품" in question or len(positive_ids) != 1:
+        return None
+    if not any(item["kind"] == "제품" for item in resolve_entity(question, resolver)):
+        return None
+    name = resolver.ingredients[next(iter(positive_ids))]["name"].split("*")[0].strip()
+    # 국문 이름으로 물었는데도 걸렸다면 같은 안내를 되풀이해도 풀리지 않습니다.
+    return None if normalize_name(name) in normalize_name(question) else name
 
 
 def _as_date(value: Any) -> date | None:
