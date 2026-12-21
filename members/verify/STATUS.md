@@ -235,6 +235,7 @@ flowchart TD
 - [x] 입력 레일 LLM 점검 층(`input_rail_llm.py`): I1~I6, 키워드 위에 더 엄격하게만 얹고 기본은 꺼짐(`INPUT_RAIL_LLM=1`), 실패하면 1층 결과 유지 (12/20, PR 리뷰 전)
 - [x] 입력·출력 레일 1층 NeMo 연결(`guardrails/`: config·rails.co·actions.py·nemo_runner.py, 레일 검사만 하고 LLM 호출 없음, 12/21)
 - [ ] 독립 문장 20개·현근님 정상 30·무관 15로 재측정, 한국어 품질 확인
+- [x] 질문 유형 독립 문장 35개 작성(`eval/question_type_independent.jsonl`, 판정 10·근거 10·법제도 10·분류 못 함 5, 12/21): 지시문을 보지 않고 써서 승우님의 72문장과 겹치지 않음(두 글자 겹침 최대 0.5). 형식 시험만 했고 **정확도 측정은 승우님 몫으로 남음**(`--set eval/question_type_independent.jsonl`). 라벨은 제 판단이라 경계 문항(제품명 질문=basis 등)은 이견이 있을 수 있음
 - [x] 출력 레일 O1·O3·O4·O5 키워드 규칙 v0 + Supervisor 고정 노드 연결 (O2는 Gate 2의 R5)
 - [x] 출력 레일 LLM 점검 층(`output_rail_llm.py`): 키워드 위에 더 엄격하게만 얹고 기본은 꺼짐(`OUTPUT_RAIL_LLM=1`), 실패하면 키워드 결과 유지
 - [x] 출력 레일 LLM 지시문 O1/O5 분리(차단 대상인데도 괜찮다 → O1), law 관문 L3에 '제N항·제N호' 원문 표시 확인 추가 (12/21, #110 출력 개발용 d01·d05). 실제 청크 125개 전체 오거절 점검은 남음
