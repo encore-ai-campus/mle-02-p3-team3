@@ -6,7 +6,8 @@
 
 R4는 "기준일에 지정 중이 아님"만으로 보류하지 않습니다. 수정본 10쪽의 시점별 정답률(지정·해제·제도 이전 문항에서
 그 날짜의 판정을 맞히는 것)을 위해, 기준일 상태를 먼저 계산하고 초안이 그와 같으면 답변합니다.
-R4 보류는 날짜로 판정할 수 없을 때만입니다: 지정일이 비어 있거나, 지정 기간 안이어도 경로 위 법 조문이 아직 시행 전일 때.
+R4 보류는 날짜로 판정할 수 없을 때만입니다: 지정일이 비어 있거나, 지정 기간 안이어도 경로 위 법 조문이 아직 시행 전일 때,
+또는 제품에서 시작한 질문인데 제품 등록일이 없어 R7(지정 전 등록)을 확인할 수 없을 때.
 """
 
 from dataclasses import dataclass, field
@@ -48,6 +49,10 @@ MESSAGES = {
 # 성분은 반입차단 목록에 있는데 지정 경로를 받지 못한 R2입니다. 이때 위의 "목록에는 없지만"은 사실이 아닙니다.
 R2_HISTORY_NOT_FOUND = "반입차단 성분의 지정 이력을 확인하지 못해 확정하지 않습니다. 반입할 수 있다는 뜻이 아닙니다."
 
+# 제품에서 시작한 질문인데 제품 등록일이 없는 R4입니다. 등록일이 없으면 R7(지정 전 등록)을 확인할 수 없습니다.
+# R4 기본 문장("질문하신 날짜에는…")은 조문 시행일 문제라 이 경우에 맞지 않습니다.
+R4_PRODUCT_DATE_UNKNOWN = "제품 등록일을 확인하지 못해, 성분 지정 전에 등록된 제품인지 판단할 수 없어 확정하지 않습니다."
+
 # 기준일에 지정 중인 성분이 없고 초안이 그 사실을 맞게 쓴 경우의 답변 안내입니다.
 NOT_BLOCKED_MESSAGES = {
     "REVOKED": "{as_of} 기준으로 반입차단 대상이 아닙니다(지정이 해제됨).",
@@ -83,6 +88,12 @@ def _ingredients_without_path(retrieval: RetrievalResult, paths: list[EvidencePa
     return ingredients - {p.edge.ingredient_id for p in paths}
 
 
+def _is_product_question(retrieval: RetrievalResult) -> bool:
+    """제품에서 시작한 질문인가: entities에 제품 ID가 있거나 검색 결과에 제품 노드가 있습니다."""
+    return (any(i.startswith("MFDS-PRD-") for i in retrieval.entities)
+            or any(n.source == "block_product" for n in retrieval.nodes))
+
+
 def _r2_only(missing: set[str], retries: int, statuses: dict[str, str] | None = None) -> Gate1Result:
     outcome = "RETRY" if retries < MAX_RETRIES else "HOLD"
     message = R2_HISTORY_NOT_FOUND if missing else _message(R2)
@@ -109,6 +120,7 @@ def decide_gate1(retrieval: RetrievalResult | None, as_of: date, retries: int = 
     reasons: set[ReasonCode] = {R2} if missing else set()
     details: dict[ReasonCode, str] = {}
     follow_up = ""
+    product_date_unknown = False
 
     if active:
         # 조문 시행일 이전: 경로 위 법 조문이 기준일에 아직 시행되지 않았으면 그 경로는 쓸 수 없습니다.
@@ -147,6 +159,11 @@ def decide_gate1(retrieval: RetrievalResult | None, as_of: date, retries: int = 
         if any(p.product_registered_at and p.product_registered_at < first_designated[p.edge.ingredient_id]
                for p in active):
             reasons.add(R7)
+        # 제품 시작 질문인데 등록일이 없으면 위 비교를 할 수 없어, 조용히 통과시키지 않고 R4로 보류합니다.
+        # 성분에서 시작한 질문은 등록일이 원래 없으므로 제외합니다.
+        if _is_product_question(retrieval) and any(p.product_registered_at is None for p in active):
+            reasons.add(R4)
+            product_date_unknown = bool(in_force)  # 조문 시행 전 R4가 함께면 그쪽 문장을 씁니다
 
     ordered = [code for code in PRIORITY if code in reasons]
     if not ordered:
@@ -155,6 +172,8 @@ def decide_gate1(retrieval: RetrievalResult | None, as_of: date, retries: int = 
         return _r2_only(missing, retries, statuses)  # 다른 사유가 없으면 재검색으로 경로를 찾아볼 수 있음
     top = ordered[0]
     text = _message(top, condition=details.get(R3, ""), detail=details.get(R6, ""))
+    if top == R4 and product_date_unknown:
+        text = R4_PRODUCT_DATE_UNKNOWN
     if top == R3:
         text = f"{text} {follow_up}"  # 조건에 해당하는지는 질문만으로 알 수 없어 되묻습니다.
     return Gate1Result("HOLD", ordered, text, statuses)
