@@ -4,6 +4,7 @@ import io
 import json
 
 import pytest
+from neo4j.exceptions import ServiceUnavailable
 
 from members.search.tools import load_embeddings
 from members.search.tools.law_embeddings import build_cache
@@ -18,6 +19,8 @@ class FakeDB:
         self.chunks = {doc_id: {"text": text, "embedding": None} for doc_id, text in texts.items()}
         self.indexes: list[dict] = []
         self.writes: list[str] = []
+        self.state_after_wait = "ONLINE"
+        self.wait_error: Exception | None = None
 
     def session(self, database):
         return self
@@ -41,7 +44,13 @@ class FakeDB:
             return list(self.indexes)
         if "CREATE VECTOR INDEX" in query:
             self.writes.append("index")
-            self.indexes.append(_index())
+            self.indexes.append(_index(state="POPULATING"))
+            return self
+        if "db.awaitIndex" in query:
+            if self.wait_error:
+                raise self.wait_error
+            for index in self.indexes:
+                index["state"] = self.state_after_wait
             return self
         found = [(row, self.chunks[row["doc_id"]]) for row in parameters["rows"] if row["doc_id"] in self.chunks]
         if "SET c.embedding" in query:
@@ -67,14 +76,14 @@ class FakeDB:
         pass
 
 
-def _index(dimensions=EMBEDDING_DIMENSIONS):
+def _index(dimensions=EMBEDDING_DIMENSIONS, state="ONLINE"):
     return {
         "name": "chunk_embedding",
         "type": "VECTOR",
         "labelsOrTypes": ["Chunk"],
         "properties": ["embedding"],
         "options": {"indexConfig": {"vector.dimensions": dimensions, "vector.similarity_function": "COSINE"}},
-        "state": "ONLINE",
+        "state": state,
     }
 
 
@@ -172,7 +181,11 @@ def _other_index(db):
     db.indexes.append(_index(dimensions=768))
 
 
-@pytest.mark.parametrize("damage", [_missing_chunk, _changed_text, _other_model, _other_index])
+def _failed_index(db):
+    db.indexes.append(_index(state="FAILED"))
+
+
+@pytest.mark.parametrize("damage", [_missing_chunk, _changed_text, _other_model, _other_index, _failed_index])
 def test_write_stops_when_the_target_is_not_ready(files, plan, db, monkeypatch, damage):
     damage(db)
 
@@ -181,6 +194,25 @@ def test_write_stops_when_the_target_is_not_ready(files, plan, db, monkeypatch, 
 
     assert _main(files, db, monkeypatch, *_approved(plan))[0] == 2
     assert db.writes == []
+
+
+@pytest.mark.parametrize("state", ["POPULATING", "FAILED"])
+def test_write_is_not_done_until_the_index_is_online(files, plan, db, monkeypatch, capsys, state):
+    db.state_after_wait = state
+
+    code, output = _main(files, db, monkeypatch, *_approved(plan))
+
+    assert code == 3 and "완료" not in output
+    assert state in capsys.readouterr().err
+
+
+def test_failure_while_waiting_after_commit_is_not_reported_as_a_plain_stop(files, plan, db, monkeypatch, capsys):
+    db.wait_error = ServiceUnavailable("neo4j+s://host-name.example 연결 불가")
+
+    assert _main(files, db, monkeypatch, *_approved(plan))[0] == 3
+    message = capsys.readouterr().err
+    assert "쓰기 후 확인 실패" in message and "ServiceUnavailable" in message
+    assert "host-name.example" not in message
 
 
 def test_missing_cache_stops_before_connecting(files, tmp_path, capsys):
