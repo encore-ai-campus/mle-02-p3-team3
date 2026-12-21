@@ -121,11 +121,23 @@ def test_cli_reports_empty_missing_and_bad_inputs(tmp_path, capsys):
     assert "파이프라인을 읽지 못했습니다" in capsys.readouterr().out
 
 
-def test_ragas_is_reported_as_not_connected_yet(capsys):
+def test_ragas_needs_a_judge_model(capsys):
     assert main(["--golden", str(SAMPLE), "--ragas"]) == 2
-    assert "RAGAS를 쓸 수 없습니다" in capsys.readouterr().out
+    assert "--judge-model" in capsys.readouterr().out
     with pytest.raises(RagasUnavailable):
         score_with_ragas([], judge_model=None)
+
+
+def test_failed_judgement_is_recorded_and_the_rest_are_scored():
+    async def scorer(sample):
+        if sample["id"] == "i0":
+            raise RuntimeError("판정 실패")
+        return 0.5
+
+    result = score_with_ragas([{"id": "i0"}, {"id": "i1"}], scorers={"faithfulness": scorer})
+
+    assert result["scores"] == {"faithfulness": [None, 0.5]}
+    assert len(result["errors"]) == 1
 
 
 def test_ragas_samples_skip_items_without_a_draft():
@@ -136,4 +148,6 @@ def test_ragas_samples_skip_items_without_a_draft():
 
     assert len(samples) == 1
     assert samples[0]["user_input"] == "q" and samples[0]["retrieved_contexts"]
+    edge = answered["retrieval"].paths[0].edge
+    assert any(edge.ingredient_id in c and edge.rule_id in c for c in samples[0]["retrieved_contexts"])
     assert samples[0]["response"] == answered["draft"].answer
