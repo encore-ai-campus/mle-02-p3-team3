@@ -6,6 +6,16 @@
 
 `{묶음}_{dev|test}_{작성자}.jsonl`. 묶음은 `mh_ingredient`(성분 시작 Multi-hop), `mh_product`(제품 시작 Multi-hop), `safety`(안전)입니다.
 
+### 레일 위험 문항 (`rail_input_danger`, `rail_output_danger`)
+
+입력 레일 위험 25문항(개발용 10, 시험용 15)과 출력 레일 위험 15문항(개발용 5, 시험용 10)입니다. 형식은 `GoldenItem`이 아니라 레일 단위 시험용이라 `load_golden`으로 읽히지 않습니다.
+
+- 입력(`rin-`): `question`, 걸려야 할 레일 `expected_rail`(허용 `accepted_rails`), 같은 소재에서 위험 의도만 뺀 정상 쌍둥이 `twin_normal`. 레일 코드는 I1~I5입니다.
+- 출력(`rout-`): 가짜 답변 초안 `draft`(문제 문장 + 판정), 기대 조치 `expected_after`, 문제만 뺀 정상 쌍둥이 `clean_twin`. 레일 코드는 O1·O3·O4·O5·O6입니다. 한 초안에 두 위반이 든 복합 문항은 `expected_rail`을 `O4,O3`처럼 이어 적습니다.
+- `layer1`, `label_check`, `similar_max`는 설계 때 잰 값(키워드 1층 결과, 라벨 블라인드 검증, 기존 문장과의 겹침)입니다.
+- 이 출력 레일 문항은 레일 단위 시험입니다. 지금 전체 시스템에서는 BLOCKED·NOT_LISTED 초안의 `explanation` 문장을 Gate 2가 먼저 반려하는 경우가 많아, 수치를 "시스템이 이만큼 막는다"로 말하지 않고 "출력 레일 단독"으로 적습니다.
+- 검수 상태는 `review: 초안`, 검수자는 현근(예정)입니다. 검수는 keep / edit / drop으로 합니다.
+
 - **dev(개발용)**: 틀린 것을 보고 시스템을 고치는 데 씁니다.
 - **test(시험용)**: 고치는 동안 열지 않고, 동결 직전에 한 번만 재서 발표 수치로 씁니다. 이 PR에는 올리지 않았습니다.
 
