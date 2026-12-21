@@ -9,6 +9,7 @@
 ``--check``로 확인한 해시·대상·건수를 팀에 공유해 승인받은 뒤 ``--write``합니다. 실행 시점의 값이 다르면 멈춥니다.
 ``embedding``이 없는 청크만 채우고 이미 있는 값은 덮어쓰지 않습니다. 채우기는 트랜잭션 하나입니다.
 벡터 인덱스 ``chunk_embedding``(graph_schema.md 7절)은 없을 때만 만듭니다. 스키마 변경이라 함께 승인받아야 합니다.
+``FAILED`` 인덱스가 있으면 쓰지 않고, 쓴 뒤에는 인덱스가 ``ONLINE``이 될 때까지 기다립니다. 안 되면 종료 코드 3입니다.
 
 되돌리기(건수를 먼저 세고 승인받은 뒤 직접 실행):
 
@@ -42,6 +43,8 @@ from shared.graph.run_load import UsageError, check_write_target
 from shared.llm import EMBEDDING_DIMENSIONS, EMBEDDING_MODEL
 
 INDEX_NAME = "chunk_embedding"
+INDEX_TIMEOUT_SECONDS = 300
+_AWAIT_INDEX = "CALL db.awaitIndex($name, $seconds)"
 
 _INDEX = """
 SHOW INDEXES YIELD name, type, labelsOrTypes, properties, options, state
@@ -116,7 +119,11 @@ def _index_problem(index: dict) -> str | None:
         and config.get("vector.dimensions") == EMBEDDING_DIMENSIONS
         and str(config.get("vector.similarity_function", "")).lower() == "cosine"
     )
-    return None if same else f"설정이 다른 인덱스 {index['name']}가 이미 있습니다"
+    if not same:
+        return f"설정이 다른 인덱스 {index['name']}가 이미 있습니다"
+    if index["state"] == "FAILED":  # POPULATING은 정상이라 쓴 뒤에 기다립니다
+        return f"인덱스 {index['name']}가 FAILED 상태입니다. 원인을 확인하고 승인받아 지운 뒤 다시 만드세요"
+    return None
 
 
 def read_target(session: Any, plan: Plan) -> Target:
@@ -146,6 +153,34 @@ def _set_embeddings(tx: Any, rows: list[dict], run_id: str, expected: int) -> No
 
 def _create_index(tx: Any) -> None:
     tx.run(_CREATE_INDEX).consume()
+
+
+def _await_index(tx: Any) -> None:
+    tx.run(_AWAIT_INDEX, name=INDEX_NAME, seconds=INDEX_TIMEOUT_SECONDS).consume()
+
+
+def _write(session: Any, plan: Plan, target: Target, run_id: str) -> Target:
+    """채우고, 인덱스를 만들고, ONLINE까지 확인합니다. 커밋 뒤의 실패는 PostWriteCheckError로 알립니다."""
+    if target.new_embeddings:
+        session.execute_write(_set_embeddings, plan.rows, run_id, target.new_embeddings)
+    try:
+        if target.new_index:
+            session.execute_write(_create_index)
+        session.execute_read(_await_index)
+        after = read_target(session, plan)
+    except (Neo4jError, DriverError) as exc:
+        reason = getattr(exc, "code", None) or type(exc).__name__
+        raise PostWriteCheckError(
+            f"쓰기 후 확인 실패(회차 {run_id}): {reason}. 임베딩은 이미 커밋됐을 수 있습니다. "
+            "다시 쓰지 말고 --check로 상태를 먼저 본다"
+        ) from exc
+    if (after.new_embeddings, after.new_index) != (0, 0) or after.index_state != "ONLINE" or after.problems:
+        raise PostWriteCheckError(
+            f"쓰기 후 확인 실패(회차 {run_id}): 빈 임베딩 {after.new_embeddings}, "
+            f"없는 인덱스 {after.new_index}, 인덱스 상태 {after.index_state}, 주의 {after.problems or '없음'}. "
+            "다시 쓰지 말고 --check로 상태를 먼저 본다"
+        )
+    return after
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -210,18 +245,8 @@ def main(
                     raise UsageError("; ".join(target.problems))
                 if (args.expect_embeddings, args.expect_index) != (target.new_embeddings, target.new_index):
                     raise UsageError("승인받은 건수와 지금 예정 건수가 다릅니다. 다시 확인받아야 합니다")
-                if target.new_embeddings:
-                    session.execute_write(_set_embeddings, plan.rows, args.run_id, target.new_embeddings)
-                if target.new_index:
-                    session.execute_write(_create_index)
-                after = read_target(session, plan)
+                after = _write(session, plan, target, args.run_id)
                 print(f"회차 {args.run_id}: 완료, 인덱스 상태 {after.index_state}", file=out)
-                if (after.new_embeddings, after.new_index) != (0, 0) or after.problems:
-                    raise PostWriteCheckError(
-                        f"쓰기 후 확인 실패(회차 {args.run_id}): 빈 임베딩 {after.new_embeddings}, "
-                        f"없는 인덱스 {after.new_index}, 주의 {after.problems or '없음'}. "
-                        "다시 쓰지 말고 --check로 상태를 먼저 본다"
-                    )
         finally:
             driver.close()
     except Neo4jError as exc:
