@@ -126,6 +126,15 @@ def _interpreted_ids(
     return found, unresolved
 
 
+def _all_confirmed(name: str, confirmed: set[str], resolver: EntityResolver) -> bool:
+    """이름이 가리키는 성분이 있고, 모두 이미 확정한 성분인지 봅니다."""
+    ids: set[str] = set()
+    for candidate in name_candidates(name):
+        key = normalize_name(candidate)
+        ids |= resolver.ingredient_names.get(key, set()) | resolver.ingredient_aliases.get(key, set())
+    return bool(ids) and ids <= confirmed
+
+
 def _ingredient_mentions(
     question: str, resolver: EntityResolver
 ) -> tuple[set[str], set[str], set[str]]:
@@ -390,6 +399,8 @@ def search_node(state) -> dict[str, RetrievalResult]:
     raw = state.get("interpretation")
     interpretation = Interpretation.model_validate(raw) if raw is not None else Interpretation()
     interpreted_ids, unresolved = _interpreted_ids(question, interpretation.included, resolver)
+    # 글자 매칭이 이미 확정한 성분의 이름은 뒤따르는 말 때문에 위에서 못 바꿨어도 확인 못 한 이름이 아닙니다.
+    unresolved = [name for name in unresolved if not _all_confirmed(name, positive_ids, resolver)]
     positive_ids |= interpreted_ids - negated_ids - covered_ids
     # 해석이 불확실·제외로 본 이름과 대조표에서 찾지 못한 이름은 버리지 않고 R1 근거로 넘깁니다.
     doubtful = [*unresolved, *interpretation.unclear, *interpretation.excluded]
