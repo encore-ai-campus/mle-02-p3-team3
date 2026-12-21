@@ -20,7 +20,12 @@ from .tools.law_embeddings import CACHE as EMBEDDINGS
 from .tools.law_embeddings import StaleEmbeddings, load_vectors
 from .tools.law_search import search_law_chunks
 from .tools.multi_hop import GraphPathRow, multi_hop_paths
-from .tools.resolve_entity import EntityResolver, normalize_name, resolve_entity
+from .tools.resolve_entity import (
+    _APPROVED_STATUSES,
+    EntityResolver,
+    normalize_name,
+    resolve_entity,
+)
 
 _SNAPSHOT_DATE = date(2026, 12, 13)
 _RESOLVER: EntityResolver | None = None
@@ -139,6 +144,8 @@ def _ingredient_mentions(
                 ):
                     continue
                 if _CHEMICAL_PREFIX.search(before):
+                    continue
+                if name in resolver.leading_only_names and before.strip():
                     continue
                 if _NEGATED_MENTION.match(after) or _NEGATED_ACTION_TAIL.match(after):
                     negated.update(ids)
@@ -326,6 +333,17 @@ def search_node(state) -> dict[str, RetrievalResult]:
         for item in candidates
     ]
 
+    # 확정한 제품의 승인 연결 성분입니다. 제품명 안에 적힌 같은 성분은 따로 확인하지 않습니다.
+    linked_products = [
+        item for item in candidates
+        if item["kind"] == "제품" and item.get("confirmed") and item.get("approved")
+    ]
+    approved_ids = {i for item in linked_products for i in item["approved"]}
+    candidates = [
+        item for item in candidates
+        if item["kind"] != "성분" or item["id"] not in approved_ids
+    ]
+
     for candidate in candidates:
         entity_id = str(candidate.get("id") or "")
         is_contract_id = (
@@ -341,7 +359,7 @@ def search_node(state) -> dict[str, RetrievalResult]:
             confirmed = (
                 unique_ingredient
                 and entity_id in positive_ids
-                and resolver.ingredients[entity_id]["review_status"] in {"APPROVED", "VERIFIED", "REVIEWED"}
+                and resolver.ingredients[entity_id]["review_status"] in _APPROVED_STATUSES
             )
         if confirmed and is_contract_id:
             evidence = _evidence(candidate, resolver)
@@ -353,7 +371,19 @@ def search_node(state) -> dict[str, RetrievalResult]:
         else:
             unmatched.append(question.strip())
 
-        if candidate.get("kind") == "제품":
+        if candidate in linked_products:
+            names = []
+            for ingredient_id in candidate["approved"]:
+                evidence = _evidence({"kind": "성분", "id": ingredient_id}, resolver)
+                entities.append(ingredient_id)
+                nodes[ingredient_id] = evidence
+                names.append(f"{resolver.ingredients[ingredient_id]['name']}({ingredient_id})")
+            product_node = nodes[entity_id]
+            nodes[entity_id] = product_node.model_copy(
+                update={"text": f"{product_node.text}; 검수 승인 성분: {', '.join(names)}"}
+            )
+            unmatched.extend(candidate["unapproved"])
+        elif candidate.get("kind") == "제품":
             linked = candidate.get("linked", [])
             product = resolver.products.get(entity_id, {})
             raw_ingredients = str(product.get("ingredients_raw") or "").strip()
@@ -387,6 +417,17 @@ def search_node(state) -> dict[str, RetrievalResult]:
     if driver is not None:
         rows = fetch_path_rows(driver, ingredients, _as_of(state))
         retrieval = multi_hop_paths(retrieval, _with_law_basis(rows))
+        # 제품에서 시작한 질문은 등록일이 있어야 R7(지정 전 등록)을 판정할 수 있습니다.
+        if linked_products:
+            registered = _as_date(resolver.products[linked_products[0]["id"]].get("registered_at"))
+            retrieval = retrieval.model_copy(
+                update={
+                    "paths": [
+                        path.model_copy(update={"product_registered_at": registered})
+                        for path in retrieval.paths
+                    ]
+                }
+            )
         # 요청받은 방식(decisions의 search_mode)과 상관없이 실제로 쓴 방식을 적습니다. 지금은 그래프뿐입니다.
         retrieval = retrieval.model_copy(update={"search_mode": "graph"})
     return {"retrieval": retrieval}

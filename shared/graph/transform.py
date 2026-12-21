@@ -290,7 +290,8 @@ def transform_bundle(
             cid,
             _text(mapping, "source_system"),
             name.strip(),
-            _text(mapping, "name_en_raw"),
+            # 원천 영문명이 틀린 행은 검수자가 적은 정정값을 씁니다. 원천 대조는 name_en_raw로 합니다.
+            _text(mapping, "name_en_corrected", optional=True) or _text(mapping, "name_en_raw"),
             condition.strip() or None,
         )
         approved.append(ingredient)

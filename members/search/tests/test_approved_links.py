@@ -1,0 +1,139 @@
+from datetime import date
+
+import pytest
+
+from members.search import agent
+from members.search.tools.resolve_entity import EntityResolver, _read_approved_links
+from members.verify.agent import verify_node
+
+AS_OF = date(2026, 12, 15)
+SINGLE = "Pomegranate bark(pomegranate(fruit peel)extract)"
+MIXED = "Pomegranate bark, Echinacea spp."
+
+
+@pytest.fixture(autouse=True)
+def resolver(monkeypatch):
+    monkeypatch.delenv("NEO4J_URI", raising=False)
+    ingredients = [{"RAW_IRDNT_NM": "석류피", "RAW_IRDNT_ENG_NM": "Pomegranate bark"}]
+    id_map = {"석류피": {"canonical_id": "ING-000005", "review_status": "APPROVED"}}
+    products = [
+        {"SELF_IMPORT_SEQ": "1", "PRDT_NM": "Single Extract", "INGR_NM_LST": SINGLE, "CRET_DTM": "20251216"},
+        {"SELF_IMPORT_SEQ": "2", "PRDT_NM": "Mixed Tablet", "INGR_NM_LST": MIXED},
+        {"SELF_IMPORT_SEQ": "3", "PRDT_NM": "Changed Tablet", "INGR_NM_LST": "Pomegranate bark, New"},
+    ]
+    links = {
+        "MFDS-PRD-1": [("ING-000005", SINGLE)],
+        "MFDS-PRD-2": [("ING-000005", MIXED)],
+        "MFDS-PRD-3": [("ING-000005", "Pomegranate bark")],
+    }
+    built = EntityResolver(ingredients, products, id_map, approved_links=links)
+    monkeypatch.setattr(agent, "_RESOLVER", built)
+    return built
+
+
+def _search(question):
+    state = {"question": question, "as_of": AS_OF}
+    state.update(agent.search_node(state))
+    return state
+
+
+@pytest.mark.parametrize(
+    "question",
+    ["Single Extract", "Single Extract 직구해도 되나요?", "Single Extract은 반입되나요?"],
+)
+def test_approved_link_confirms_product_and_ingredient(question):
+    retrieval = _search(question)["retrieval"]
+
+    assert retrieval.entities == ["MFDS-PRD-1", "ING-000005"]
+    assert retrieval.unmatched_mentions == []
+    product = next(node for node in retrieval.nodes if node.source == "block_product")
+    assert "검수 승인 성분: 석류피(ING-000005)" in product.text
+
+
+def test_unapproved_source_ingredient_still_holds_r1():
+    state = _search("Mixed Tablet")
+
+    assert "ING-000005" in state["retrieval"].entities
+    assert state["retrieval"].unmatched_mentions == ["Echinacea spp."]
+    assert verify_node(state, today=AS_OF)["verdict"].hold_reasons == ["R1"]
+
+
+def test_approval_is_ignored_when_source_text_changed():
+    retrieval = _search("Changed Tablet")["retrieval"]
+
+    assert retrieval.entities == ["MFDS-PRD-3"]
+    assert retrieval.unmatched_mentions
+
+
+def test_product_name_followed_by_other_words_is_not_confirmed():
+    retrieval = _search("Single Extract 말고 다른 제품은 직구해도 되나요?")["retrieval"]
+
+    assert retrieval.entities == []
+
+
+def test_graph_paths_carry_product_registration_date(monkeypatch):
+    path = {
+        "node_ids": ["ING-000005", "44조의3①-2"],
+        "edge": {"ingredient_id": "ING-000005", "rule_id": "44조의3①-2", "relation": "BLOCKED_BY", "valid_from": "2023-07-03"},
+    }
+    monkeypatch.setattr(agent, "_graph_driver", lambda: object())
+    monkeypatch.setattr(
+        agent,
+        "fetch_path_rows",
+        lambda driver, ids, as_of: [
+            {"ingredient_id": "ING-000005", "paths": [{**path, "node_ids": [*path["node_ids"], "V"]}], "nodes": [], "chunks": []}
+        ],
+    )
+
+    retrieval = _search("Single Extract")["retrieval"]
+
+    assert [p.product_registered_at for p in retrieval.paths] == [date(2025, 12, 16)]
+
+
+@pytest.mark.parametrize("registered", [None, "", "not-a-date"])
+def test_unknown_registration_date_is_passed_as_none(resolver, monkeypatch, registered):
+    resolver.products["MFDS-PRD-1"]["registered_at"] = registered
+    path = {
+        "node_ids": ["ING-000005", "44조의3①-2", "V"],
+        "edge": {"ingredient_id": "ING-000005", "rule_id": "44조의3①-2", "relation": "BLOCKED_BY", "valid_from": "2023-07-03"},
+    }
+    monkeypatch.setattr(agent, "_graph_driver", lambda: object())
+    monkeypatch.setattr(
+        agent,
+        "fetch_path_rows",
+        lambda driver, ids, as_of: [
+            {"ingredient_id": "ING-000005", "paths": [path], "nodes": [], "chunks": []}
+        ],
+    )
+
+    retrieval = _search("Single Extract")["retrieval"]
+
+    assert [p.product_registered_at for p in retrieval.paths] == [None]
+
+
+def test_reviewed_ingredient_status_is_not_treated_as_approved(resolver):
+    resolver.ingredients["ING-000005"]["review_status"] = "REVIEWED"
+
+    retrieval = _search("Single Extract")["retrieval"]
+
+    assert "ING-000005" not in retrieval.entities
+
+
+@pytest.mark.parametrize("status", ["REVIEWED", "VERIFIED", "PENDING"])
+def test_direct_ingredient_question_confirms_only_approved_status(resolver, status):
+    resolver.ingredients["ING-000005"]["review_status"] = status
+
+    retrieval = _search("Pomegranate bark")["retrieval"]
+
+    assert retrieval.entities == []
+
+
+def test_only_approved_match_rows_are_read(tmp_path):
+    source = tmp_path / "links.csv"
+    source.write_text(
+        "product_id,candidate_canonical_id,product_source_ingredients,review_status,decision\n"
+        "P1,ING-1,a,APPROVED,MATCH\nP2,ING-1,a,PENDING,NO_MATCH\nP3,ING-1,a,APPROVED,NO_MATCH\n",
+        encoding="utf-8-sig",
+    )
+
+    assert _read_approved_links(source) == {"P1": [("ING-1", "a")]}

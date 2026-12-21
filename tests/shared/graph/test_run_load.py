@@ -110,7 +110,7 @@ def test_default_input_paths_are_inside_repo():
 )
 def test_include_pending_loads_all_ingredients_but_default_stays_reviewed_scope():
     default = run_load.build_bundle(run_load.PRODUCTS, run_load.INGREDIENTS, run_load.ID_MAP)
-    assert (len(default.ingredients), len(default.blocked_by), len(default.exclusions)) == (317, 317, 1)
+    assert (len(default.ingredients), len(default.blocked_by), len(default.exclusions)) == (318, 318, 0)
 
     full = run_load.build_bundle(
         run_load.PRODUCTS, run_load.INGREDIENTS, run_load.ID_MAP, include_pending=True
@@ -219,3 +219,13 @@ def test_with_law_failure_returns_nonzero_and_closes_driver(stub_bundle, monkeyp
     )
     assert code == 1 and driver.closed
     assert "되돌리지 않았습니다" in capsys.readouterr().err
+
+
+@pytest.mark.skipif(
+    not (run_load.PRODUCTS.exists() and run_load.INGREDIENTS.exists() and run_load.ID_MAP.exists()),
+    reason="스냅샷 원본 파일이 없습니다",
+)
+def test_corrected_english_name_is_loaded_instead_of_source_name():
+    bundle = run_load.build_bundle(run_load.PRODUCTS, run_load.INGREDIENTS, run_load.ID_MAP)
+    names = {i.canonical_id: i.name_en for i in bundle.ingredients}
+    assert names["ING-000198"] == "Papaver somniferum L."
