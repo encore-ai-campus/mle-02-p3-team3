@@ -169,6 +169,56 @@ def test_r1_hold_shows_name_candidates_without_confirming(monkeypatch):
     assert not app.error and not app.success
 
 
+def test_multiple_listed_ingredients_get_one_at_a_time_guidance(monkeypatch):
+    from members.search import agent
+    from members.search.tools.resolve_entity import EntityResolver
+    from members.reasoning import agent as reasoning_agent
+    from shared.contracts.schemas import Interpretation
+
+    question = "Evodiamine and Raspberry ketone in this product?"
+    rows = [
+        {"RAW_IRDNT_NM": "에보디아민", "RAW_IRDNT_ENG_NM": "Evodiamine", "RAW_IRDNT_ETC_NM": ""},
+        {"RAW_IRDNT_NM": "라즈베리케톤", "RAW_IRDNT_ENG_NM": "Raspberry ketone", "RAW_IRDNT_ETC_NM": ""},
+    ]
+    resolver = EntityResolver(
+        rows,
+        [],
+        {
+            "에보디아민": {"canonical_id": "ING-000001", "review_status": "APPROVED"},
+            "라즈베리케톤": {"canonical_id": "ING-000002", "review_status": "APPROVED"},
+        },
+    )
+    monkeypatch.setattr(agent, "_resolver", lambda: resolver)
+    monkeypatch.setattr(
+        reasoning_agent,
+        "interpret_node",
+        lambda state: {
+            "interpretation": Interpretation(
+                question_type="status", included=["Evodiamine", "Raspberry ketone"]
+            )
+        },
+    )
+    real = supervisor.default_nodes()
+    empty = {
+        "entities": [], "match_tier": None, "chunks": [], "paths": [],
+        "unmatched_mentions": [question],
+    }
+    monkeypatch.setattr(
+        supervisor,
+        "default_nodes",
+        lambda: {**real, "search": lambda state: {"retrieval": empty}},
+    )
+    app = AppTest.from_file(APP, default_timeout=30).run()
+    app.toggle[0].set_value(True).run()
+    app.text_input[0].set_value(question)
+    next(b for b in app.button if b.label == "확인").click().run()
+
+    assert not app.exception
+    assert any("한 번에 한 성분씩" in text.value for text in app.text)
+    assert not any("성분명을 확인하지 못했습니다" in text.value for text in app.text)
+    assert not app.error and not app.success
+
+
 def _show_script():
     """화면의 show()에 State를 직접 넣어 그리는 스크립트입니다(AppTest.from_function용, 그래프를 돌리지 않습니다)."""
     from datetime import date as _date
