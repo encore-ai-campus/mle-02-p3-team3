@@ -174,6 +174,24 @@ def _ingredient_mentions(
     return matches - negated, covered - remaining, negated
 
 
+def has_multiple_ingredient_mentions(question: str, included: list[str] | None = None) -> bool:
+    """Whether search resolution recognizes more than one ingredient in a question."""
+    try:
+        resolver = _resolver()
+    except (OSError, ValueError):
+        return False  # 원천 파일이 없으면 안내만 빠집니다(판정에는 쓰지 않습니다)
+    positive_ids, covered_ids, negated_ids = _ingredient_mentions(question, resolver)
+    interpreted_ids, _ = _interpreted_ids(question, included or [], resolver)
+    positive_ids |= interpreted_ids - negated_ids - covered_ids
+    ingredient_ids = {
+        item["id"]
+        for item in resolve_entity(question, resolver)
+        if item["kind"] == "성분" and item["id"] not in covered_ids
+    }
+    ingredient_ids.update(positive_ids)
+    return len(ingredient_ids) > 1
+
+
 def _as_date(value: Any) -> date | None:
     if not value:
         return None
