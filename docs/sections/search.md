@@ -47,7 +47,7 @@
 
 ## 검토·PR 상태
 
-- 제품–성분 링크 검토 작업표 100건은 검수를 마쳤다(MATCH 75 / HOLD 25, [작업표](../review/2026-12-15_product_ingredient_link_review_worklist.csv)). 골든 4성분 21건도 검수했다(MATCH 12 / NO_MATCH 9, [검수표](../review/2026-12-18_golden4_product_ingredient_link_review.csv)). 두 표 모두 `review_status`는 팀 확정 전이라 `PENDING`이며, 그래프의 `CONTAINS`는 아직 적재하지 않았다.
+- 제품–성분 링크 검토 작업표 100건은 검수를 마쳤다(MATCH 75 / HOLD 25, [작업표](../review/2026-12-15_product_ingredient_link_review_worklist.csv)). 골든 4성분 21건도 검수했다(MATCH 12 / NO_MATCH 9, [검수표](../review/2026-12-18_golden4_product_ingredient_link_review.csv)). `review_status`는 12/21 기준 작업표 `APPROVED` 60 / `PENDING` 40, 골든4 `APPROVED` 12 / `PENDING` 9다. 그래프의 `CONTAINS`는 12/20에 4,680건을 적재했다.
 - 12/21: 환경변수 `PRODUCT_LINKS_BULK=1`이면 `CONTAINS` 적재기의 입력 목록을 그대로 읽는다(12/21 main 기준 파일 3개, 제품 3,726개, 연결 4,680건). 기본은 꺼짐이고 골든4(12건)만 읽는다. 작업표 100건과 AI 표기 검수 파일의 승인은 프로젝트 담당자의 일괄 승인이며 행별 사람 확인이 아니다. 켜도 답변 근거에는 똑같이 `검수 승인 성분`으로 표시되어 이 차이가 드러나지 않는다. 최종 판정(Aura 경로)까지의 평가는 하지 않았다.
 - 검색 PR #31, #32, #63은 main에 병합됐다. #63에서 확정 성분의 지정 경로 Neo4j 읽기 어댑터와 검색 노드 연결이 반영됐다.
 - PR #64는 병합됐다. 검토 노트북은 `members/search/notebooks/`에 있다.
