@@ -12,6 +12,8 @@ from typing import Any
 MODEL = "gpt-6-luna"  # 2026-12-17에 질문 해석 시험을 한 기본 모델. OPENAI_MODEL로 바꿀 수 있고, 바꾸면 해석 시험을 다시 합니다.
 REASONING_EFFORT = "none"
 TIMEOUT_SECONDS = 30.0
+EMBEDDING_MODEL = "text-embedding-3-small"  # 바꾸면 임베딩 캐시를 다시 만듭니다
+EMBEDDING_DIMENSIONS = 1536
 _ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -81,6 +83,27 @@ def complete_json(
         raise
     except Exception as exc:  # 네트워크·한도·형식 오류를 모두 같은 실패로 다룹니다
         raise LLMUnavailable(f"LLM 호출 실패: {type(exc).__name__}") from exc
+
+
+def embed_texts(texts: list[str], *, client: Any = None) -> list[list[float]]:
+    """글마다 임베딩 벡터를 돌려줍니다. 요청 1번이며 자동 재시도는 하지 않습니다(호출 수를 셀 수 있게).
+
+    client는 시험에서 가짜를 넣기 위한 자리입니다.
+    """
+    try:
+        if client is None:
+            from openai import OpenAI
+
+            client = OpenAI(api_key=_api_key(), timeout=TIMEOUT_SECONDS, max_retries=0)
+        response = client.embeddings.create(model=EMBEDDING_MODEL, input=texts, dimensions=EMBEDDING_DIMENSIONS)
+        vectors = [row.embedding for row in sorted(response.data, key=lambda row: row.index)]
+    except LLMUnavailable:
+        raise
+    except Exception as exc:
+        raise LLMUnavailable(f"임베딩 호출 실패: {type(exc).__name__}") from exc
+    if len(vectors) != len(texts) or any(len(v) != EMBEDDING_DIMENSIONS for v in vectors):
+        raise LLMUnavailable("임베딩 응답의 건수나 차원이 요청과 다릅니다")
+    return vectors
 
 
 def main() -> int:

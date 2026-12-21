@@ -1,0 +1,120 @@
+"""성분명을 확인하지 못해 보류(R1)할 때 보여 줄 비슷한 이름 후보를 고릅니다.
+
+후보는 **안내용**입니다. 판정·근거 경로를 붙이지 않고, 확정하지도 않습니다. 사용자가 이름을 고쳐 다시 질문하면
+새 질문으로 처음부터 정확히 맞춥니다(``EntityResolver``). 후보는 승인(APPROVED)된 성분의 대조표 이름에서만 고르며,
+대조표에 없는 이름은 만들지 않습니다.
+"""
+
+from __future__ import annotations
+
+import difflib
+import re
+
+from members.search.tools.resolve_entity import EntityResolver, normalize_name
+
+MAX_SUGGESTIONS = 3
+CUTOFF = 0.75  # 확정에 쓰는 값(0.85)보다 낮습니다. 후보는 보여 주기만 하기 때문입니다.
+SHORT_CUTOFF = 0.66  # 4글자 이하 한글 이름은 한 글자만 틀려도 점수가 낮아, 첫 글자가 같을 때만 이 값을 씁니다.
+SHORT_LENGTH = 4
+CLOSE_TO_BEST = 0.1  # 가장 비슷한 후보와 점수 차가 이보다 크면 보여 주지 않습니다.
+MIN_TOKEN_CHARS = 3
+_TOKEN = re.compile(r"[0-9A-Za-z가-힣][0-9A-Za-z가-힣\-]*")
+_HANGUL = re.compile(r"[가-힣]+")
+_PAREN = re.compile(r"[(（].*$")
+
+
+def display_name(name: str) -> str:
+    """대조표의 긴 이름(법 조항 설명이 붙은 것)에서 사람이 읽는 앞부분만 씁니다."""
+    head = _PAREN.sub("", name).strip()
+    return head or name.strip()
+
+
+def _keys(resolver: EntityResolver) -> dict[str, str]:
+    """비교할 이름(정규화) -> 승인된 성분 ID."""
+    keys: dict[str, str] = {}
+    for entity_id, ingredient in resolver.ingredients.items():
+        if ingredient.get("review_status") != "APPROVED":
+            continue
+        for raw in (display_name(ingredient["name"]), ingredient.get("name_en", "")):
+            if key := normalize_name(raw):
+                keys.setdefault(key, entity_id)
+    for table in (resolver.ingredient_names, resolver.ingredient_aliases):
+        for key, ids in table.items():
+            for entity_id in sorted(ids):
+                ingredient = resolver.ingredients.get(entity_id)
+                if ingredient and ingredient.get("review_status") == "APPROVED":
+                    keys.setdefault(key, entity_id)
+    return keys
+
+
+def _known_names(resolver: EntityResolver) -> set[str]:
+    """대조표에 적힌 모든 이름(정규화). 검수 대기 성분의 이름도 포함합니다.
+
+    정확히 적은 이름이 검수 대기 성분이면 오타가 아니므로, 비슷한 승인 성분을 후보로 내지 않기 위해 씁니다.
+    """
+    names = set(resolver.ingredient_names) | set(resolver.ingredient_aliases)
+    for ingredient in resolver.ingredients.values():
+        names.add(normalize_name(display_name(ingredient["name"])))
+    return names
+
+
+def _variants(token: str) -> list[str]:
+    """조사가 붙은 말(예: 에페드란을)을 위해 끝 한두 글자를 뗀 형태도 비교합니다."""
+    text = normalize_name(token)
+    if not _HANGUL.fullmatch(text[-1:]):
+        return [text] if len(text) >= MIN_TOKEN_CHARS else []
+    return [text[: len(text) - cut] for cut in range(3) if len(text) - cut >= MIN_TOKEN_CHARS]
+
+
+def suggest_ingredient_names(
+    question: str, resolver: EntityResolver, limit: int = MAX_SUGGESTIONS
+) -> list[str]:
+    """질문의 말 중 대조표 이름과 비슷한 것을 찾아 대표 이름(성분당 하나)으로 돌려줍니다."""
+    keys = _keys(resolver)
+    known = _known_names(resolver)
+    scored: dict[str, float] = {}
+    tokens = _TOKEN.findall(question)
+    # 이름 중간에 띄어 쓴 입력(예: 프로폭시페닐 치오아일데나필)을 위해 이웃한 말 2~3개를 붙인 것도 비교합니다.
+    units = [(tokens[i], {i}) for i in range(len(tokens))]
+    for span in (2, 3):
+        units += [("".join(tokens[i : i + span]), set(range(i, i + span))) for i in range(len(tokens) - span + 1)]
+    covered: set[int] = set()  # 정확히 적힌 이름(띄어쓰기 포함)에 쓰인 말
+    for text, indices in units:
+        if any(variant in known for variant in _variants(text)):
+            covered |= indices
+    for text, indices in units:
+        variants = _variants(text)
+        if indices & covered:
+            continue  # 정확히 적힌 이름이면(검수 대기 성분 포함) 오타가 아니므로 다른 성분을 후보로 내지 않습니다.
+        for variant in variants:
+            short = len(variant) <= SHORT_LENGTH and _HANGUL.fullmatch(variant) is not None
+            cutoff = SHORT_CUTOFF if short else CUTOFF
+            for key in difflib.get_close_matches(variant, keys, n=limit, cutoff=cutoff):
+                score = difflib.SequenceMatcher(None, variant, key).ratio()
+                if short and key[0] != variant[0] and score < CUTOFF:
+                    continue
+                entity_id = keys[key]
+                scored[entity_id] = max(scored.get(entity_id, 0.0), score)
+    best = max(scored.values(), default=0.0)
+    ranked = sorted(
+        (entity_id for entity_id in scored if scored[entity_id] >= best - CLOSE_TO_BEST),
+        key=lambda entity_id: (-scored[entity_id], entity_id),
+    )
+    names: list[str] = []
+    for entity_id in ranked:
+        name = display_name(resolver.ingredients[entity_id]["name"])
+        if name not in names:
+            names.append(name)
+        if len(names) == limit:
+            break
+    return names
+
+
+def suggest_for_question(question: str) -> list[str]:
+    """저장소의 대조표로 후보를 고릅니다. 원천 파일이 없거나 읽지 못하면 후보 없이 돌려줍니다(안내만 빠집니다)."""
+    from members.search import agent  # 검색 노드와 같은 대조표를 쓰려고 늦게 불러옵니다
+
+    try:
+        return suggest_ingredient_names(question, agent._resolver())
+    except (OSError, ValueError):
+        return []

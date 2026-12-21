@@ -18,6 +18,7 @@ if ROOT not in sys.path:
 import streamlit as st
 
 from integration.supervisor import build_graph, default_nodes, initial_state
+from members.search.tools.suggest_names import suggest_for_question
 
 EXAMPLES = (
     "에보디아민 제품 직구해도 되나요?",
@@ -58,8 +59,21 @@ def label(node_id: str, names: dict[str, str]) -> str:
 
 
 def ask(question: str, as_of: date | None, use_llm: bool) -> dict:
-    """그래프를 한 번 실행합니다. LLM 해석을 끄면 단어 규칙만 씁니다."""
-    graph = build_graph() if use_llm else build_graph(default_nodes())
+    """그래프를 한 번 실행합니다. LLM을 끄면 단어 규칙만 쓰고 법령 질문은 분류하지 않습니다."""
+    if use_llm:
+        # 지연 import: LLM을 끈 실행은 Writer를 읽지 않습니다.
+        from members.reasoning.agent import interpret_node
+        from members.reasoning.tools.write_law import llm_law_writer_node
+
+        graph = build_graph(
+            {
+                **default_nodes(),
+                "interpret": interpret_node,
+                "law_writer": llm_law_writer_node,
+            }
+        )
+    else:
+        graph = build_graph(default_nodes())
     return graph.invoke(initial_state(question, as_of, read_question=not use_llm))
 
 
@@ -83,6 +97,12 @@ def show(state: dict) -> None:
     reasons = [str(r) for r in _get(verdict, "hold_reasons") or []]
     if reasons:
         st.caption(f"보류 사유: {', '.join(reasons)}")
+    if status == "HOLD" and "R1" in reasons and (names_hint := suggest_for_question(state.get("question") or "")):
+        # 안내만 합니다. 후보를 확정하거나 판정에 쓰지 않고, 다시 질문하면 새 질문으로 처음부터 확인합니다.
+        st.info(
+            "혹시 이 중 하나인가요? 정확한 이름으로 다시 질문해 주세요: " + ", ".join(names_hint)
+            + "\n\n입력하신 이름이 맞다면 이 목록에서 확인되지 않은 성분입니다(반입할 수 있다는 뜻은 아닙니다)."
+        )
     if state.get("as_of"):
         st.caption(f"기준일: {state['as_of']}")
     for warning in _get(verdict, "warnings") or []:
@@ -133,7 +153,7 @@ def show(state: dict) -> None:
 
 def main() -> None:
     st.title("반입차단 성분 근거 추적")
-    use_llm = st.sidebar.toggle("LLM 질문 해석 사용", value=False)
+    use_llm = st.sidebar.toggle("LLM 사용 (질문 해석·법령 설명)", value=False)
 
     for example in EXAMPLES:
         if st.button(example):
