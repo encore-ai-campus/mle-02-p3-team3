@@ -17,6 +17,7 @@
 | 법령 조문 청크 검색 (`members/search/tools/law_search.py`) | `law` 경로 질문이면 로컬 조문 청크 125개에서 질문이 번호로 지목한 조·항·호를 먼저, 나머지는 글자 2개 겹침이 큰 순으로 모두 5개를 `retrieval.chunks`에 담는다. 임베딩과 DB는 쓰지 않는다. 원천 `shared/data/raw/law/articles.json`이 없으면 `FileNotFoundError`가 난다. |
 | 조문 청크 분할·적재 코드 (`members/search/tools/chunk_law.py`, `load_chunks.py`) | `articles.json`의 조문 10개를 항·호 청크 125개로 나눈다. 적재 코드는 기본이 드라이런이고, `--check`는 읽기 전용이며, `--write`는 승인받은 입력 해시와 건수가 같을 때만 실행된다. 이 코드로 Aura에 쓴 적은 없다(#77). 제안 내용은 [청크·임베딩 안](../review/2026-12-19_청크_임베딩_안.md)에 있다. |
 | 청크 임베딩 (`members/search/tools/law_embeddings.py`) | 법령 청크 벡터를 로컬 파일에 캐시한다. `law` 질문에 `vector`·`hybrid`가 요청되면 쓴다. Aura 벡터 인덱스는 없다. |
+| 임베딩 적재·벡터 인덱스 (`members/search/tools/load_embeddings.py`) | 로컬 캐시의 벡터를 Aura `Chunk.embedding`에 채우고 `chunk_embedding` 인덱스를 만드는 코드다. 기본이 드라이런이고 `--check`는 읽기 전용이며 `--write`는 승인받은 해시·건수가 같을 때만 실행된다. **Aura에 실행한 적은 없고, 검색 노드도 아직 이 인덱스를 조회하지 않는다.** |
 | Hit@k·이름 일치 지표 | 지표 산출과 측정은 예정이며 결과값을 측정 완료로 기록하지 않는다. |
 | Streamlit (`integration/app.py`) | 판정, 근거 경로, 근거 원문을 표시한다. 질문 해석 LLM 사용은 사이드바 스위치이고 기본은 꺼짐이다. 조문 청크를 그 조문 아래에 모아 보인다(#80). `ANSWERED` 상태 표시는 #78(초안)에 있다. |
 | 데이터·Neo4j 적재 | Aura 쓰기는 승인 게이트 대상이다. 12/19 읽기 전용 조회로 성분 4개의 경로 및 2023-06-11 시행 조문 버전 적재를 확인했다(연혁 적재 항목 갱신). 이 확인은 전체 데이터 적재 완료를 뜻하지 않는다. |
