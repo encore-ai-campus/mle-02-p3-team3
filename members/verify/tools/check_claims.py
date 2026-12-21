@@ -79,10 +79,16 @@ def _check_rule(
     return ["문장이 틀과 다름: 기대 " + " 또는 ".join(f"'{sentence}'" for sentence in expected)]
 
 
-def _approved_ingredients(product: Evidence) -> set[str]:
-    """제품 근거에 검색이 적은 승인 연결 성분 ID입니다. State 계약에 검수 칸이 없어 이 표기를 읽습니다."""
+def approved_ingredients(product: Evidence) -> list[str]:
+    """제품 근거에 검색이 적은 검수 승인 연결 성분 ID를 적힌 순서대로, 중복 없이 돌려줍니다(표기가 없으면 빈 목록).
+
+    State 계약에 검수 칸이 없어 검색 노드가 붙인 `APPROVED_LINKS_LABEL` 표기를 읽습니다. Gate 2의 link 대조와
+    추론의 link 주장 만들기가 같은 함수를 쓰도록 공개합니다(표기가 바뀌어도 한 곳만 고치면 됩니다).
+    """
+    if APPROVED_LINKS_LABEL not in product.text:
+        return []
     _, _, listed = product.text.rpartition(APPROVED_LINKS_LABEL)
-    return set(re.findall(r"\((ING-\d{6})\)", listed)) if APPROVED_LINKS_LABEL in product.text else set()
+    return list(dict.fromkeys(re.findall(r"\((ING-\d{6})\)", listed)))
 
 
 def _check_link(
@@ -92,7 +98,7 @@ def _check_link(
         (node.evidence_id, ingredient)
         for node in retrieval.nodes
         if node.source == "block_product" and node.evidence_id in cited_ids
-        for ingredient in _approved_ingredients(node) & cited_ids
+        for ingredient in set(approved_ingredients(node)) & cited_ids
     )
     if not pairs:
         return ["연결 주장에 검수 승인 연결의 제품·성분 근거가 함께 없음"]
