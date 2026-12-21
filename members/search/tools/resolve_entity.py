@@ -212,6 +212,12 @@ class EntityResolver:
             for primary_name in (ingredient["name"], ingredient["name_en"]):
                 if primary_name:
                     self.ingredient_names[normalize_name(primary_name)].add(entity_id)
+            # 원천 이름 뒤 "* 조건" 문구는 질문에 적지 않습니다. 조건은 그래프의 condition_text가 따로 판정합니다.
+            if "*" in name:
+                base = name.split("*")[0].strip()
+                for part in (base, *base.split("/")):
+                    if key := normalize_name(part):
+                        self.ingredient_names[key].add(entity_id)
             if short := normalize_name(mapped.get("name_ko_short")):
                 self.ingredient_names[short].add(entity_id)
                 self.leading_only_names.add(short)
@@ -221,7 +227,8 @@ class EntityResolver:
             aliases = _split_names(row.get("RAW_IRDNT_ETC_NM"))
             aliases += _split_names(mapped.get("other_names_raw"))
             for alias in aliases:
-                for variant in _variants(alias):
+                # 원천의 나열 끝 "젤라틴 등"은 "젤라틴"으로도 찾습니다.
+                for variant in _variants(alias) | _variants(alias.removesuffix(" 등")):
                     self.ingredient_aliases[variant].add(entity_id)
 
         for row in products:
