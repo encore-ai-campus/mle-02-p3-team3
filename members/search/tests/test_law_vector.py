@@ -134,13 +134,14 @@ def test_damaged_cache_is_stale_and_search_falls_back(corpus, damage):
     assert _retrieve("vector").search_mode is None
 
 
-def test_supervised_graph_runs_vector_search_for_law_question(corpus, monkeypatch):
-    """Supervisor를 켠 그래프에서 규칙표가 고른 vector가 검색까지 전달되는지 봅니다. 해석·Writer·임베딩은 가짜입니다."""
+def test_supervised_graph_runs_hybrid_search_for_law_question(corpus, monkeypatch):
+    """Supervisor를 켠 그래프에서 규칙표가 고른 hybrid가 검색까지 전달되는지 봅니다. 해석·Writer·임베딩은 가짜입니다."""
     law_embeddings.build_cache(*corpus, embed=_fake_embed)
     monkeypatch.setattr(check_law_module, "approved_names", lambda: frozenset())
 
     def write(state, retrieval, as_of):
-        chunk = retrieval.chunks[0]
+        # 순위는 검색 방식에 따라 달라지므로 인용할 문장이 든 청크를 고릅니다(이 시험은 방식이 전달되는지만 봅니다).
+        chunk = next(c for c in retrieval.chunks if "과태료를 부과한다." in c.text)
         return [
             Claim(
                 claim_id="c1",
@@ -168,5 +169,5 @@ def test_supervised_graph_runs_vector_search_for_law_question(corpus, monkeypatc
 
     result = graph.invoke(initial_state(QUESTION))
 
-    assert result["retrieval"].search_mode == "vector"
+    assert result["retrieval"].search_mode == "hybrid"
     assert result["verdict"].status == "ANSWERED", result["verdict"]

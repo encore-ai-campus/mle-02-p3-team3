@@ -25,6 +25,27 @@
 
 ---
 
+## 2026-12-21 (월) — trajectory 평가 스크립트
+
+강사님이 trajectory를 추가하면 가산점이 있다고 해서, 기획서의 trajectory 평가(기대 경로와 실제 경로 비교)를 코드로 만들었습니다. 이미 있던 것은 Langfuse에 남는 노드 순서(`tracing.py`)와 Supervisor 규칙표(기대 선택)뿐이고, 실제 그래프 실행의 경로를 기대 경로와 비교하는 부분은 없었습니다.
+
+**만든 것**
+- `eval/trajectory.py`(순수 함수): 노드 순서를 비교용으로 정리(`check_as_of`→`interpret`, `decide_*` 제외), 유형별 허용 경로 표(PROFILES), 판정(`judge`: 맞으면 통과, 아니면 처음 갈라진 곳과 기대·실제 노드), 작업자 호출 수, 상한·시작·끝 점검, 요약.
+- `eval/check_trajectory.py`(실행기): 골든셋 문항과 유형(`eval/trajectory_set.jsonl`)을 짝지어(모르는 유형·빠진 문항·expected_status와 안 맞는 유형은 한꺼번에 보고) 실제 그래프를 `run_traced`로 돌려 JSON 보고서와 디버깅 리포트 틀(`.md`)을 냄. 한 문항이 실패해도 나머지는 계속 돌고, 실패는 따로 셈. Langfuse로는 `--langfuse`를 줄 때만 보냄.
+- 유형: answer(재검색 0~2회, 재작성 0~1회), law_answer, refuse(작업자 0회), hold_not_found(재검색 2회 뒤 보류), hold_gate1, hold_early(R4 등), hold_citation(R5).
+- 기대 경로는 시스템 출력을 베끼지 않고 정책(재검색 최대 2회·재작성 1회·거절은 입력 레일에서 끝)에서 정함. 상한은 `integration/supervisor.py`와 같은지 시험이 확인.
+
+**시험:** 38개(실제 그래프를 가짜 노드로 돌려 얻은 노드 순서로 유형 표를 확인, 어긋남 보고, 짝짓기 오류, 보고서). 전체 1214개 통과(streamlit·원천 자료가 없는 이 PC에서 9개 건너뜀), `ruff check .` 통과.
+
+**이 PC에서 확인한 것과 못 한 것:** 실제 그래프(`fake_path`)로 골든 16문항을 돌렸을 때 거절 문항(g10)만 실행되어 경로가 맞고 작업자 호출 0회였습니다. 나머지 15문항은 원천 자료(`shared/data/raw`)가 없어 검색 단계에서 실패(`FileNotFoundError`)했습니다. 그래서 **일치율 수치는 아직 없습니다**. 원천 자료가 있는 PC에서 12/22에 돌립니다.
+
+**정해야 할 것(팀)**
+- 작업자 노드의 정의(지금은 interpret·search·gate1·reasoning·law_writer·gate2). 기획서의 에이전트 이름(Linker 등)은 옛날 것이라 현재 노드로 옮겼습니다.
+- Supervisor를 켠 경로(`--supervise`)의 기대 경로. 지금은 `decide_*` 노드를 빼고 같은 표로 비교하고, 결정 자체의 일치는 `eval/check_supervisor_policy.py`가 따로 잽니다. Langfuse trace에 `decisions`를 담는 일(`tracing.py`)은 남았습니다.
+- 강사님: 가산점이 이 지표들인지, 에이전트별 호출 기록까지 요구하는지 확인.
+
+---
+
 ## 2026-12-21 (월) — 제품 등록일이 없으면 R4 보류
 
 #100 리뷰에서 확인한 문제: 제품에서 시작한 질문인데 제품 등록일(`product_registered_at`)이 비어 있거나 형식이 깨져 `None`이면, R7(성분 지정 전에 등록된 제품) 비교를 건너뛰고 그대로 확정 답변이 나갔습니다. 지정 전 등록 제품도 "차단"으로 확정될 수 있었습니다.

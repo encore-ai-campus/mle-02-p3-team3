@@ -1,1 +1,9 @@
-# NeMo Guardrails 설정
+# NeMo Guardrails 설정: 레일 검사만 합니다(대화 생성·LLM 호출 없음). 흐름 제어는 LangGraph가 맡습니다.
+# 판정 로직은 members/verify/tools/input_rail.py, output_rail.py의 키워드 규칙을 actions.py가 그대로 부릅니다.
+rails:
+  input:
+    flows:
+      - keyword input rail
+  output:
+    flows:
+      - keyword output rail
