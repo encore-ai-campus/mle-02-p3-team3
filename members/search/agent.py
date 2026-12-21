@@ -429,5 +429,7 @@ def search_node(state) -> dict[str, RetrievalResult]:
                 }
             )
         # 요청받은 방식(decisions의 search_mode)과 상관없이 실제로 쓴 방식을 적습니다. 지금은 그래프뿐입니다.
-        retrieval = retrieval.model_copy(update={"search_mode": "graph"})
+        # fallback 여부는 law 경로와 같이 Supervisor의 마지막 검색 결정을 따릅니다.
+        _, fallback = _requested_search(state)
+        retrieval = retrieval.model_copy(update={"search_mode": "graph", "fallback_used": fallback})
     return {"retrieval": retrieval}
