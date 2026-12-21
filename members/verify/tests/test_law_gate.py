@@ -15,14 +15,15 @@ from members.verify.tools.check_law import (
     decide_law_gate1,
     law_codes,
 )
-from members.verify.tools.law_answer import (
+from members.verify.tools.output_rail import apply_output_rail
+from shared.answer import (
     LAW_DISCLAIMER,
     NO_BASIS_MESSAGE,
+    compose_answer,
     compose_law_answer,
     cut_quote,
+    rule_sentence,
 )
-from members.verify.tools.output_rail import apply_output_rail
-from shared.answer import compose_answer, rule_sentence
 from shared.contracts.schemas import (
     Claim,
     Draft,
@@ -193,6 +194,30 @@ def test_l3_numbers_not_in_quote(text):
 
 def test_l3_numbers_present_in_chunk_pass():
     assert run([explanation(text="제1호에 해당하면 해제할 수 있습니다.")]).passed
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "제44조의3 제3항에 따라 해제할 수 있습니다.",  # 청크에는 ①만 있고 ③은 없음(O6: 항 번호를 바꿔 씀)
+        "제44조의3 제2항에 따라 해제할 수 있습니다.",  # ②도 없음
+        "제44조의3 제1항 제3호에 해당하면 해제할 수 있습니다.",  # 3호는 없음(숫자 3은 조 번호에 있어도 안 됨)
+    ],
+)
+def test_l3_paragraph_or_item_number_must_exist_as_a_marker(text):
+    assert "L3" in failed_codes(run([explanation(text=text)]))
+
+
+def test_l3_paragraph_and_item_markers_present_pass():
+    assert run([explanation(text="제44조의3 제1항 제2호에 해당하면 해제할 수 있습니다.")]).passed
+
+
+def test_l3_paragraph_written_as_a_word_in_the_chunk_counts_as_a_marker():
+    text = "제3항 단서에 해당하는 경우에는 지정을 해제할 수 있다. 제2항에 따른다."
+    retrieved = retrieval(chunk(text=text))
+    quote = "단서에 해당하는 경우에는 지정을 해제할 수 있다."
+    claim = explanation(text="제3항에 따라 해제할 수 있습니다.", quote=quote)
+    assert check_law(draft_of([claim], retrieved), retrieved, AS_OF, names=NAMES).passed
 
 
 # --- L4 ---------------------------------------------------------------------------------------------------------
@@ -530,13 +555,13 @@ def test_rail_messages_of_non_answered_unchanged():
 
 
 def _law_graph(retrieved, drafts, monkeypatch):
-    """interpret·search·reasoning만 가짜로 바꿔 끼우고, gate와 출력 레일은 실제 코드로 돌립니다."""
+    """interpret·search·law Writer만 가짜로 바꿔 끼우고, gate와 출력 레일은 실제 코드로 돌립니다."""
     from integration.supervisor import build_graph, initial_state
 
     monkeypatch.setattr(check_law_module, "approved_names", lambda: NAMES)
     calls = {"reasoning": 0}
 
-    def reasoning(state):
+    def law_writer(state):
         draft = drafts[min(calls["reasoning"], len(drafts) - 1)]
         calls["reasoning"] += 1
         return {"draft": draft}
@@ -544,7 +569,8 @@ def _law_graph(retrieved, drafts, monkeypatch):
     graph = build_graph({
         "interpret": lambda s: {"interpretation": Interpretation(question_type="law"), "as_of": AS_OF},
         "search": lambda s: {"retrieval": retrieved},
-        "gate1": gate1_node, "reasoning": reasoning, "gate2": gate2_node,
+        "gate1": gate1_node, "gate2": gate2_node, "law_writer": law_writer,
+        "reasoning": lambda s: pytest.fail("law 질문이 추론 노드로 갔습니다"),
     })
     final = graph.invoke(initial_state("지정 해제는 어떤 경우에 하나요?", None, read_question=False))
     return final, calls

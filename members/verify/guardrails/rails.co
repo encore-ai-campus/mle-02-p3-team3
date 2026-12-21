@@ -1,1 +1,20 @@
-# 입력·출력 레일 (Colang)
+# 입력·출력 레일 (Colang 1.0)
+# 걸리면 거절 문장 대신 레일 ID(I1~I5, O1·O3·O4·O5)를 내보냅니다. 안내 문구는 코드(tools/)가 붙입니다.
+
+define bot refuse input
+  "{{ rail }}"
+
+define bot refuse output
+  "{{ rail }}"
+
+define flow keyword input rail
+  $rail = execute keyword_input_check
+  if $rail
+    bot refuse input
+    stop
+
+define flow keyword output rail
+  $rail = execute keyword_output_check
+  if $rail
+    bot refuse output
+    stop

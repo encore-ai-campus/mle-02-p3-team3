@@ -54,7 +54,7 @@
 | `tools/output_rail_llm.py` | 출력 레일 LLM 점검 층 (`shared/llm.py`로 호출, `OUTPUT_RAIL_LLM=1`일 때만 켜짐) |
 | `tools/freshness.py` | 출처 최종 갱신일이 180일을 넘으면 경고 |
 | `eval.py` | 검증 평가 지표 |
-| `guardrails/` | NeMo Guardrails 설정 자리(아직 비어 있음) |
+| `guardrails/` | NeMo Guardrails 설정(`config.yml`, `rails.co`)과 키워드 규칙을 부르는 `actions.py`, 레일만 검사하는 `nemo_runner.py` |
 | `tests/` | 이 폴더의 테스트와 샘플(`fixtures/`) |
 | `notebooks/` | 단계별로 눈으로 확인하는 실험 노트북 (`requirements-notebook.txt`로 환경 준비) |
 

@@ -18,7 +18,11 @@ from members.verify.agent import (
     verify_node,
 )
 from members.verify.tools.check_claims import check_claims
-from members.verify.tools.decide_hold import MAX_RETRIES, decide_gate1
+from members.verify.tools.decide_hold import (
+    MAX_RETRIES,
+    R4_PRODUCT_DATE_UNKNOWN,
+    decide_gate1,
+)
 from shared.answer import compose_answer, status_sentence
 from shared.contracts.schemas import Claim, EvidencePath, PathEdge, ReasonCode
 
@@ -280,6 +284,73 @@ def test_registered_on_designation_day_is_not_r7(state):
     _with_paths(state, [_edge(state, product_registered_at=D("2023-07-03"))])
 
     assert _verdict(state).status == "BLOCKED"
+
+
+# --- Gate 1: 제품 시작 질문의 등록일 ----------------------------------------------
+# 등록일이 없으면 R7(지정 전 등록)을 확인할 수 없습니다. 조용히 넘기면 지정 전 제품도 확정 답변이 됩니다.
+
+
+def test_product_question_without_registered_date_is_r4(state):
+    """fixture는 제품(MFDS-PRD-S001)에서 시작한 질문입니다. 등록일이 비면 확정하지 않습니다."""
+    _with_paths(state, [_edge(state, product_registered_at=None)])
+
+    verdict = _verdict(state)
+
+    assert (verdict.status, verdict.hold_reasons) == ("HOLD", [ReasonCode.R4])
+    assert verdict.message == R4_PRODUCT_DATE_UNKNOWN
+
+
+def test_product_question_detected_by_product_node_alone(state):
+    """entities에 제품 ID가 없어도 검색 결과에 제품 노드가 있으면 제품 시작 질문입니다."""
+    retrieval = state["retrieval"]
+    state["retrieval"] = retrieval.model_copy(
+        update={"entities": [e for e in retrieval.entities if not e.startswith("MFDS-PRD-")]})
+    _with_paths(state, [_edge(state, product_registered_at=None)])
+
+    assert _verdict(state).hold_reasons == [ReasonCode.R4]
+
+
+def test_ingredient_question_without_registered_date_still_passes(state):
+    """성분에서 시작한 질문은 등록일이 원래 없습니다. 제품 ID·제품 노드가 없으면 그대로 답변합니다."""
+    retrieval = state["retrieval"]
+    state["retrieval"] = retrieval.model_copy(update={
+        "entities": [e for e in retrieval.entities if not e.startswith("MFDS-PRD-")],
+        "nodes": [n for n in retrieval.nodes if n.source != "block_product"],
+    })
+    _with_paths(state, [_edge(state, product_registered_at=None)])
+
+    assert decide_gate1(state["retrieval"], state["as_of"]).outcome == "PASS"
+
+
+def test_product_question_with_registered_date_is_unchanged(state):
+    """등록일이 있으면 지금처럼 R7만 비교합니다: 지정 뒤 등록은 통과, 지정 전 등록은 R7."""
+    after = decide_gate1(_with_paths(state, [_edge(state, product_registered_at=D("2024-02-01"))])["retrieval"],
+                         state["as_of"])
+    before = decide_gate1(_with_paths(state, [_edge(state, product_registered_at=D("2023-06-12"))])["retrieval"],
+                          state["as_of"])
+
+    assert after.outcome == "PASS"
+    assert before.reasons == [ReasonCode.R7]
+
+
+@pytest.mark.parametrize("period", [{"valid_to": D("2025-01-01")}, {"valid_from": D("2027-01-01")}],
+                         ids=["revoked", "not-yet"])
+def test_product_without_date_is_not_held_when_nothing_is_active(state, period):
+    """기준일에 지정 중인 성분이 없으면 R7을 볼 일이 없으므로 등록일이 없어도 보류하지 않습니다."""
+    _with_paths(state, [_edge(state, product_registered_at=None, **period)])
+
+    assert decide_gate1(state["retrieval"], state["as_of"]).outcome == "PASS"
+
+
+def test_law_not_in_force_keeps_its_own_r4_message(state):
+    """조문 시행 전 R4와 겹치면 조문 쪽 문장을 씁니다(날짜 문제가 더 근본적)."""
+    _with_paths(state, [_edge(state, product_registered_at=None)])
+    state["as_of"] = D("2023-12-31")
+
+    verdict = _verdict(state)
+
+    assert verdict.hold_reasons == [ReasonCode.R4]
+    assert verdict.message == "질문하신 날짜에는 다른 기준이 적용됐습니다."
 
 
 def test_gate1_hold_wins_over_bad_claims_but_reports_them(state):
@@ -692,8 +763,9 @@ def _with_two_ingredients(state, a, b):
     for node_id, original in [(B, ING), (RULE_B, RULE)]:
         node = next(n for n in retrieval.nodes if n.evidence_id == original)
         nodes.append(node.model_copy(update={"evidence_id": node_id, "node_id": node_id}))
-    first = _edge(state, product_registered_at=None, **a)
-    second = _edge(state, product_registered_at=None, ingredient_id=B, rule_id=RULE_B, **b)
+    registered = D("2023-07-03")  # 두 성분 지정일과 같은 날: R7도, 등록일 없음 R4도 걸리지 않게 합니다
+    first = _edge(state, product_registered_at=registered, **a)
+    second = _edge(state, product_registered_at=registered, ingredient_id=B, rule_id=RULE_B, **b)
     swap = {ING: B, RULE: RULE_B}
     second = second.model_copy(update={"node_ids": [swap.get(i, i) for i in second.node_ids]})
     state["retrieval"] = retrieval.model_copy(

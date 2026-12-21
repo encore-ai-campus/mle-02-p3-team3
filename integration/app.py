@@ -17,7 +17,10 @@ if ROOT not in sys.path:
 
 import streamlit as st
 
+from integration.decomposed import run_decomposed
+from integration.display import cited_sources, decision_rows, search_label
 from integration.supervisor import build_graph, default_nodes, initial_state
+from members.search.tools.suggest_names import suggest_for_question
 
 EXAMPLES = (
     "에보디아민 제품 직구해도 되나요?",
@@ -27,6 +30,7 @@ EXAMPLES = (
 STATUS_LABELS = {
     "BLOCKED": "반입차단 대상",
     "NOT_LISTED": "반입차단 목록에 해당 없음",
+    "ANSWERED": "법령 근거 안내 (반입 가능 여부 판정 아님)",
     "HOLD": "보류 (확정하지 않음)",
     "REFUSED": "답변 거절",
 }
@@ -57,8 +61,21 @@ def label(node_id: str, names: dict[str, str]) -> str:
 
 
 def ask(question: str, as_of: date | None, use_llm: bool) -> dict:
-    """그래프를 한 번 실행합니다. LLM 해석을 끄면 단어 규칙만 씁니다."""
-    graph = build_graph() if use_llm else build_graph(default_nodes())
+    """그래프를 한 번 실행합니다. LLM을 끄면 단어 규칙만 쓰고 법령 질문은 분류하지 않습니다."""
+    if use_llm:
+        # 지연 import: LLM을 끈 실행은 Writer를 읽지 않습니다.
+        from members.reasoning.agent import interpret_node
+        from members.reasoning.tools.write_law import llm_law_writer_node
+
+        graph = build_graph(
+            {
+                **default_nodes(),
+                "interpret": interpret_node,
+                "law_writer": llm_law_writer_node,
+            }
+        )
+    else:
+        graph = build_graph(default_nodes())
     return graph.invoke(initial_state(question, as_of, read_question=not use_llm))
 
 
@@ -68,20 +85,50 @@ def _get(obj: Any, name: str, default: Any = None) -> Any:
     return getattr(obj, name, default)
 
 
+def show_search_and_decisions(retrieval: Any, decisions: Any) -> None:
+    """검색 방식 한 줄과 Supervisor 결정 표입니다. 결정 기록이 없으면 없다고 알립니다."""
+    if (method := search_label(retrieval)) is not None:
+        st.caption(f"검색 방식: {method}")
+    with st.expander("Supervisor 결정"):
+        if rows := decision_rows(decisions):
+            st.table(rows)
+        else:
+            st.caption("결정 기록이 없습니다.")
+
+
+def show_cited_sources(draft: Any) -> None:
+    """답변이 인용한 법령 조문의 출처를 누를 수 있는 링크로 보입니다. 답변 문장은 바꾸지 않습니다."""
+    if not (sources := cited_sources(draft)):
+        return
+    st.subheader("인용 근거")
+    for source in sources:
+        date_text = f" · 시행일 {source['effective_date']}" if source["effective_date"] else ""
+        if source["url"]:
+            st.markdown(f"- [{source['label']}]({source['url']}){date_text}")
+        else:
+            st.markdown(f"- {source['label']} (원문 URL 없음){date_text}")
+
+
 def show(state: dict) -> None:
     verdict = state.get("verdict")
     status = _get(verdict, "status")
-    answered = status in ("BLOCKED", "NOT_LISTED")
+    answered = status in ("BLOCKED", "NOT_LISTED", "ANSWERED")
     # 확정하지 않은 판정에서는 초안 문장을 보여 주지 않습니다.
     text = _get(state.get("draft"), "answer") if answered else _get(verdict, "message")
 
-    box = {"BLOCKED": st.error, "NOT_LISTED": st.success}.get(status, st.warning)
+    box = {"BLOCKED": st.error, "NOT_LISTED": st.success, "ANSWERED": st.info}.get(status, st.warning)
     box(STATUS_LABELS.get(status, f"알 수 없는 상태: {status}"))
     if text:
         st.text(text)
     reasons = [str(r) for r in _get(verdict, "hold_reasons") or []]
     if reasons:
         st.caption(f"보류 사유: {', '.join(reasons)}")
+    if status == "HOLD" and "R1" in reasons and (names_hint := suggest_for_question(state.get("question") or "")):
+        # 안내만 합니다. 후보를 확정하거나 판정에 쓰지 않고, 다시 질문하면 새 질문으로 처음부터 확인합니다.
+        st.info(
+            "혹시 이 중 하나인가요? 정확한 이름으로 다시 질문해 주세요: " + ", ".join(names_hint)
+            + "\n\n입력하신 이름이 맞다면 이 목록에서 확인되지 않은 성분입니다(반입할 수 있다는 뜻은 아닙니다)."
+        )
     if state.get("as_of"):
         st.caption(f"기준일: {state['as_of']}")
     for warning in _get(verdict, "warnings") or []:
@@ -95,6 +142,10 @@ def show(state: dict) -> None:
         for node in nodes
         if _get(node, "source") == "block_ingredient"
     }
+
+    show_search_and_decisions(retrieval, state.get("decisions"))
+    if answered:
+        show_cited_sources(state.get("draft"))
 
     st.subheader("근거 경로")
     paths = _get(retrieval, "paths") or []
@@ -132,7 +183,8 @@ def show(state: dict) -> None:
 
 def main() -> None:
     st.title("반입차단 성분 근거 추적")
-    use_llm = st.sidebar.toggle("LLM 질문 해석 사용", value=False)
+    use_llm = st.sidebar.toggle("LLM 사용 (질문 해석·법령 설명)", value=False)
+    split = st.sidebar.toggle("질문 분해 사용 (LLM, 질문이 OpenAI로 전송됩니다)", value=False)
 
     for example in EXAMPLES:
         if st.button(example):
@@ -146,11 +198,19 @@ def main() -> None:
     if not submitted or not question.strip():
         return
     try:
-        state = ask(question.strip(), as_of, use_llm)
+        text = question.strip()
+        run_one = lambda part: ask(part, as_of, use_llm)
+        results = run_decomposed(text, run_one) if split else [(text, run_one(text))]
     except Exception as exc:  # noqa: BLE001 - 접속 주소·키가 화면에 나오지 않게 종류만 보입니다.
         st.error(f"실행하지 못했습니다 ({type(exc).__name__}). 원천 데이터(shared/data/raw)와 환경 변수를 확인해 주세요.")
         return
-    show(state)
+    if len(results) == 1:
+        show(results[0][1])
+        return
+    st.info(f"서로 독립적인 질문 {len(results)}개로 나누어 각각 확인했습니다. 판정을 합치지 않고 따로 보여 드립니다.")
+    for number, (part, part_state) in enumerate(results, start=1):
+        st.header(f"{number}. {part}")
+        show(part_state)
 
 
 if __name__ == "__main__":

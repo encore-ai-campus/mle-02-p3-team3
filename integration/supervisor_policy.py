@@ -37,12 +37,12 @@ SYSTEM_PROMPT = """너는 해외직구 반입차단 조회 서비스의 Supervis
 
 search_mode:
   graph = 성분·제품 이름으로 지정 이력과 근거 경로를 찾는다.
-  vector = 원문(조문·공고) 청크를 의미로 찾는다. 이름을 못 찾았거나 법·제도 일반 질문에 쓴다.
-  hybrid = 둘을 함께 쓴다. 이유·근거(어느 법, 몇 조)를 묻거나 그래프만으로 부족할 때 쓴다.
+  vector = 원문(조문·공고) 청크를 의미로만 찾는다. 이름을 못 찾아 후보를 넓힐 때 쓴다.
+  hybrid = 둘을 함께 쓴다(법·제도 질문에서는 글자 겹침과 의미 검색을 합친다). 이유·근거(어느 법, 몇 조)를 묻거나 법·제도 일반 질문이거나 그래프만으로 부족할 때 쓴다.
   none = search_mode가 필요 없는 행동(rewrite, hold)일 때.
 
 기본 기준(question_type):
-  status(판정) → graph. basis(근거) → hybrid. law(법·제도) → vector. unclear → 이름이 있으면 graph, 없으면 hold.
+  status(판정) → graph. basis(근거) → hybrid. law(법·제도) → hybrid. unclear → 이름이 있으면 graph, 없으면 hold.
   retry_reasons가 R1(성분을 확정하지 못함)이면 vector로 이름 후보를 넓히고, R2(근거 경로 없음)이면 hybrid로 원문을 더한다.
   R5(답변 문장의 인용이 근거와 맞지 않음)이면 같은 근거로 문장만 다시 쓰는 rewrite가 기본이다. 근거가 아예 모자라서 문장이 안 맞는 것으로 보일 때만 fallback을 고르고, 그 이유를 reason에 적는다.
   더 찾아도 나아질 것이 없으면 hold를 고른다.
@@ -128,7 +128,7 @@ def rule_choice(point: Point, state: Mapping[str, Any]) -> Choice:
         question_type = _get(interpretation, "question_type", "status") if interpretation is not None else "status"
         if question_type == "unclear" and ("hold", None) in allowed:
             return ("hold", None)
-        wanted: Choice = ("search", {"basis": "hybrid", "law": "vector"}.get(question_type, "graph"))
+        wanted: Choice = ("search", {"basis": "hybrid", "law": "hybrid"}.get(question_type, "graph"))
     elif point == "gate1":
         wanted = ("fallback", "vector" if str(ReasonCode.R1) in _retry_reasons(state) else "hybrid")
     else:

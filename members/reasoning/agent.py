@@ -12,6 +12,7 @@ from members.reasoning.tools.interpret_question import (
     llm_parse,
 )
 from shared.contracts.schemas import (
+    Claim,
     Draft,
     Interpretation,
     ReasonCode,
@@ -38,6 +39,43 @@ def reasoning_node(state: GraphState) -> dict:
     except ValueError:
         return {"draft": Draft(answer="", claims=[], evidence_path=[], as_of_used=as_of)}
     return {"draft": generate_answer(retrieval, paths, as_of, state.get("as_of_start"))}
+
+
+LawWriter = Callable[[GraphState, RetrievalResult, date], list[Claim]]
+
+
+def law_writer_node(state: GraphState, write: LawWriter | None = None) -> dict:
+    """법·제도 일반 질문(law)의 초안을 씁니다. 설명 문장은 `write`(LLM Writer)가 만들고, 답변 문장은 코드가 조립합니다.
+
+    `write`가 없으면 쓸 설명이 없는 빈 초안을 냅니다. law 관문(Gate 2)은 이를 "근거 없음" 보류(R2)로 닫으므로
+    LLM Writer가 붙기 전에도 law 질문이 인용 없는 답으로 나가지 않습니다. 답변 조립은 관문이 L8로 대조하는
+    `compose_law_answer`와 같은 함수를 씁니다. 인용 구절(`quote`)은 Writer가 구간만 고르고 코드가 원문에서 자릅니다.
+    """
+    raw_as_of = state.get("as_of")
+    as_of = date.fromisoformat(raw_as_of) if isinstance(raw_as_of, str) else raw_as_of or date.today()
+    # 설명이 없는 초안: 답변은 고지문만 있고 claims가 비어 있다. 관문이 "Writer가 쓸 설명이 없다"로 읽어 바로 보류(R2)한다.
+    from shared.answer import compose_law_answer
+
+    empty = {"draft": Draft(answer=compose_law_answer([], {}), claims=[], evidence_path=[], as_of_used=as_of)}
+    raw_retrieval = state.get("retrieval")
+    if write is None or raw_retrieval is None:
+        return empty
+    retrieval = RetrievalResult.model_validate(raw_retrieval)
+    claims = write(state, retrieval, as_of)
+    if not claims:
+        return empty
+    from members.verify.tools.check_law import law_chunks
+
+    chunks = {e.evidence_id: e for e in law_chunks(retrieval)}
+    cited = list(dict.fromkeys(i for c in claims for i in c.evidence_ids if i in chunks))
+    return {
+        "draft": Draft(
+            answer=compose_law_answer(claims, chunks),
+            claims=claims,
+            evidence_path=[chunks[i] for i in cited],
+            as_of_used=as_of,
+        )
+    }
 
 
 def interpret_node(state: GraphState, parse: Callable | None = None, today: date | None = None) -> dict:

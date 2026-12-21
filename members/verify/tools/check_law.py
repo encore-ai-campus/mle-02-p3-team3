@@ -17,7 +17,12 @@ from datetime import date
 from functools import lru_cache
 from pathlib import Path
 
-from shared.answer import is_allowed_other_text
+from shared.answer import (
+    NO_BASIS_MESSAGE,
+    compose_law_answer,
+    is_allowed_other_text,
+    normalize_space,
+)
 from shared.contracts.schemas import (
     ClaimCheck,
     Draft,
@@ -30,7 +35,6 @@ from shared.contracts.schemas import (
 
 from .check_claims import MARK_PATTERN, ClaimReport
 from .decide_hold import MAX_REWRITES, MESSAGES, _law_in_force
-from .law_answer import NO_BASIS_MESSAGE, compose_law_answer, normalize_space
 
 R2, R4, R5 = ReasonCode.R2, ReasonCode.R4, ReasonCode.R5
 
@@ -51,6 +55,9 @@ _ALLOWED_KINDS = ("explanation", "other")
 _HANGUL_NUMBERED = re.compile(r"제[일이삼사오육칠팔구십백]+(?:조|항|호)")
 _CIRCLED = {c: str(i) for i, c in enumerate("①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳", 1)}
 _NUMBER = re.compile(r"\d+")
+_PARAGRAPH_REF = re.compile(r"제\s*(\d+)\s*항")
+_ITEM_REF = re.compile(r"제\s*(\d+)\s*호")
+_ITEM_MARKER = re.compile(r"(?:^|\n)\s*(\d+)\s*\.")
 _TERMINATOR = re.compile(r"[.!?。]\s*\S")
 _IMPORT_JUDGEMENT = re.compile(r"반입.{0,12}(가능|불가|허용|금지|안되|안돼|못|할수없|해도되|됩니다)")
 
@@ -142,14 +149,36 @@ def _numbers(text: str) -> set[int]:
     return {int(n) for n in _NUMBER.findall(text)}
 
 
-def _check_l3(text: str, haystack: str) -> list[str]:
-    """설명 속 숫자·조문 번호가 인용 구절·청크·조문 버전 ID에 있어야 합니다. 한글 수사로 쓴 번호는 허용하지 않습니다."""
+def _markers(texts: list[str]) -> tuple[set[int], set[int]]:
+    """인용한 원문에서 항(①②…, '제N항')과 호('N.' 줄머리, '제N호') 번호를 모읍니다."""
+    paragraphs: set[int] = set()
+    items: set[int] = set()
+    for text in texts:
+        paragraphs |= {int(_CIRCLED[c]) for c in text if c in _CIRCLED}
+        paragraphs |= {int(n) for n in _PARAGRAPH_REF.findall(text)}
+        items |= {int(n) for n in _ITEM_MARKER.findall(text)}
+        items |= {int(n) for n in _ITEM_REF.findall(text)}
+    return paragraphs, items
+
+
+def _check_l3(text: str, haystack: str, sources: list[str] | None = None) -> list[str]:
+    """설명 속 숫자·조문 번호가 인용 구절·청크·조문 버전 ID에 있어야 합니다. 한글 수사로 쓴 번호는 허용하지 않습니다.
+
+    '제N항'·'제N호'는 숫자가 어딘가에 있는 것만으로는 부족하고, 원문에 그 항·호 표시가 있어야 합니다
+    (조 번호나 날짜에 같은 숫자가 있어서 항 번호를 바꿔 써도 통과하던 O6를 코드로 막습니다).
+    """
     problems = []
     if match := _HANGUL_NUMBERED.search(text):
         problems.append(f"L3 한글 수사로 쓴 번호는 쓸 수 없음: '{match.group()}'")
     extra = sorted(_numbers(text) - _numbers(haystack))
     if extra:
         problems.append(f"L3 인용에 없는 숫자·번호: {', '.join(map(str, extra))}")
+    if sources is not None:
+        paragraphs, items = _markers(sources)
+        wrong = [f"제{n}항" for n in map(int, _PARAGRAPH_REF.findall(text)) if n not in paragraphs]
+        wrong += [f"제{n}호" for n in map(int, _ITEM_REF.findall(text)) if n not in items]
+        if wrong:
+            problems.append(f"L3 인용 원문에 그 항·호 표시가 없음: {', '.join(wrong)}")
     return problems
 
 
@@ -205,7 +234,7 @@ def _check_claim(
         problems.append("L2 인용 구절이 인용한 청크 원문에 없음")
 
     haystack = " ".join([quote, *(c.text for c in cited), *(c.node_id or "" for c in cited)])
-    problems += _check_l3(claim.text, haystack)
+    problems += _check_l3(claim.text, haystack, [quote, *(c.text for c in cited)])
     problems += _check_l4(claim.text)
     problems += _check_l5(claim.text, names)
     return problems

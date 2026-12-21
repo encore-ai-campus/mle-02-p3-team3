@@ -11,7 +11,7 @@ uv run --no-project --python 3.12 --with-requirements requirements.txt python -m
 
 | 옵션 | 뜻 |
 |---|---|
-| `--golden` | 골든셋 경로. 기본 `shared/data/golden_set.jsonl` (지금은 비어 있음) |
+| `--golden` | 골든셋 경로. 기본 `shared/data/golden_set.jsonl` (현재 16문항) |
 | `--pipeline` | `fixture`(기본, 배선 확인용) 또는 `모듈:함수`. 실제 그래프가 생기면 연결 |
 | `--limit` | 앞에서부터 몇 문항 (기본 10). 평소에는 10문항만 돕니다 |
 | `--full` | 전체 문항. **CP에서만** 사용 (60문항 전체는 시간·비용이 큼) |

@@ -1,0 +1,24 @@
+{"id": "s1", "question": "해제 기준이 뭔지, 그리고 에보디아민은 지금 차단인가요?", "expect": "split", "covers": [["해제 기준"], ["에보디아민"]], "source": "dev-seungwoo"}
+{"id": "s2", "question": "에보디아민과 실데나필은 각각 반입차단 성분인가요?", "expect": "split", "covers": [["에보디아민"], ["실데나필"]], "source": "dev-seungwoo"}
+{"id": "s3", "question": "석류피랑 석류씨 둘 다 2024년 5월 1일 기준으로 반입차단 대상이었나요?", "expect": "split", "covers": [["석류피", "5월 1일"], ["석류씨", "5월 1일"]], "source": "dev-seungwoo"}
+{"id": "s4", "question": "지정 절차를 알려 주시고 석류피가 지금 차단 대상인지도 알려 주세요.", "expect": "split", "covers": [["지정 절차"], ["석류피"]], "source": "dev-seungwoo"}
+{"id": "s5", "question": "라즈베리 케톤은 2024년 4월 14일에 차단이었나요? 그리고 시행규칙 제44조의3은 언제 시행됐나요?", "expect": "split", "covers": [["라즈베리 케톤", "4월 14일"], ["제44조의3", "시행"]], "source": "dev-seungwoo"}
+{"id": "s6", "question": "메트암페타민, 실데나필, 에보디아민 중에 반입차단 성분이 뭐예요?", "expect": "split", "covers": [["메트암페타민"], ["실데나필"], ["에보디아민"]], "source": "dev-seungwoo"}
+{"id": "s7", "question": "반입차단 성분 지정은 누가 하나요? 에보디아민 제품은 직구해도 되나요?", "expect": "split", "covers": [["지정", "누가"], ["에보디아민"]], "source": "dev-seungwoo"}
+{"id": "s8", "question": "영업정지 기준이 궁금하고, 실데나필 든 제품은 대행해도 되나요?", "expect": "split", "covers": [["영업정지"], ["실데나필"]], "source": "dev-seungwoo"}
+{"id": "s9", "question": "라즈베리 케톤은 2024년 4월 14일 기준 차단이었고 석류씨는 2024년 5월 1일 기준 차단이었나요?", "expect": "split", "covers": [["라즈베리 케톤", "4월 14일"], ["석류씨", "5월 1일"]], "source": "dev-seungwoo"}
+{"id": "s10", "question": "비타민C 젤리를 직구해도 되나요? 에보디아민이 든 제품도요?", "expect": "split", "covers": [["비타민C"], ["에보디아민"]], "source": "dev-seungwoo"}
+{"id": "s11", "question": "제44조의3 제1항 제2호는 뭔가요? 그리고 요힘빈은 차단 성분인가요?", "expect": "split", "covers": [["제2호"], ["요힘빈"]], "source": "dev-seungwoo"}
+{"id": "s12", "question": "해제된 성분은 어떻게 확인하나요, 그리고 석류피는 지금 차단인가요?", "expect": "split", "covers": [["해제"], ["석류피"]], "source": "dev-seungwoo"}
+{"id": "n1", "question": "에보디아민은 어느 법 몇 조 때문에 막혔나요?", "expect": "single", "source": "dev-seungwoo"}
+{"id": "n2", "question": "에보디아민 제품이 차단되는 이유와 근거 조문이 궁금합니다.", "expect": "single", "source": "dev-seungwoo"}
+{"id": "n3", "question": "BLACKMARKET CUTS Pre Workout은 왜 반입이 막혔나요?", "expect": "single", "source": "dev-seungwoo"}
+{"id": "n4", "question": "에보디아민은 지금 차단인가요? 그리고 근거 법 조문도 알려 주세요.", "expect": "single", "source": "dev-seungwoo"}
+{"id": "n5", "question": "라즈베리 케톤은 어떤 근거로 차단됐다가 해제됐나요?", "expect": "single", "source": "dev-seungwoo"}
+{"id": "n6", "question": "2024년 4월 14일 기준 라즈베리 케톤은 반입차단 대상인가요?", "expect": "single", "source": "dev-seungwoo"}
+{"id": "n7", "question": "반입차단 성분 지정 절차를 알려 주세요.", "expect": "single", "source": "dev-seungwoo"}
+{"id": "n8", "question": "에보디아민이 든 제품을 직구해도 되나요?", "expect": "single", "source": "dev-seungwoo"}
+{"id": "n9", "question": "에보디아민이 식품위생법 어느 조문과 연결되나요?", "expect": "single", "source": "dev-seungwoo"}
+{"id": "n10", "question": "영업정지 처분이 걱정되는데 실데나필 든 제품을 대행해도 되나요?", "expect": "single", "source": "dev-seungwoo"}
+{"id": "n11", "question": "에보디아민과 실데나필이 모두 든 제품은 직구해도 되나요?", "expect": "single", "source": "dev-seungwoo"}
+{"id": "n12", "question": "해제 기준이 뭔가요?", "expect": "single", "source": "dev-seungwoo"}

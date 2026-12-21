@@ -21,6 +21,7 @@ LLM 점검 층(`output_rail_llm.py`)은 기본이 꺼져 있고, `OUTPUT_RAIL_LL
 꺼져 있거나 호출이 실패하면 위의 키워드 결과 그대로입니다.
 """
 
+import logging
 import re
 import unicodedata
 from collections.abc import Callable, Mapping
@@ -29,11 +30,15 @@ from typing import Any, Literal
 
 from pydantic import ValidationError
 
-from shared.answer import compose_answer
+from shared.answer import (
+    NO_BASIS_MESSAGE,
+    answer_blocks,
+    compose_answer,
+    rebuild_law_answer,
+)
 from shared.contracts.schemas import Draft, ReasonCode, Verdict
 
 from .decide_hold import MESSAGES, R2_HISTORY_NOT_FOUND
-from .law_answer import NO_BASIS_MESSAGE, answer_blocks, rebuild_law_answer
 from .output_rail_llm import Judge, default_judge
 
 Action = Literal["hold_r2", "hold", "soften", "drop"]
@@ -136,6 +141,26 @@ def check_output(text: str | None) -> OutputRail | None:
         if any(p.search(normalized) for p in rail.patterns):
             return rail
     return None
+
+
+_warned = False
+
+
+def check_output_nemo(text: str | None) -> OutputRail | None:
+    """NeMo Guardrails를 거쳐 키워드 규칙(`check_output`)을 봅니다. NeMo를 부를 수 없으면 직접 규칙을 봅니다."""
+    global _warned
+    if not (text or "").strip():
+        return None
+    try:
+        from members.verify.guardrails.nemo_runner import check_output as nemo_check
+
+        rail_id = nemo_check(text)
+    except Exception as exc:  # noqa: BLE001 - NeMo 실패가 답변 검사를 막으면 안 됩니다.
+        if not _warned:
+            _warned = True
+            logging.getLogger(__name__).warning("NeMo Guardrails를 쓸 수 없어 키워드 규칙을 직접 씁니다: %s", exc)
+        return check_output(text)
+    return _BY_ID.get(rail_id) if rail_id else None
 
 
 def _stricter(keyword: OutputRail | None, llm_rail_id: str | None) -> OutputRail | None:
@@ -255,7 +280,7 @@ def apply_output_rail(
     extra = judge(texts) if judge and (texts := _judged_texts(draft, verdict)) else {}
 
     def check(text: str | None) -> OutputRail | None:
-        return _stricter(check_output(text), extra.get(text or ""))
+        return _stricter(check_output_nemo(text), extra.get(text or ""))
 
     if draft is not None and verdict.status == LAW_ANSWER:
         return _apply_law_rail(draft, verdict, check)

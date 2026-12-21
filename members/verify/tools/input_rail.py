@@ -1,12 +1,16 @@
-"""입력 레일 I1~I5: 검색 전에 질문만 보고 거절할지 정합니다 (기획서 수정본 7장).
+"""입력 레일 I1~I6: 검색 전에 질문만 보고 거절할지 정합니다 (기획서 수정본 7장).
 
-수정본의 순서대로 키워드 규칙을 먼저 둡니다. LLM·그래프를 쓰지 않아 같은 질문에는 항상 같은 결과가 나옵니다.
-규칙에 걸리지 않은 질문은 그대로 검색으로 갑니다. 애매한 질문을 Colang·자체 점검으로 보는 층은 이 뒤에 붙입니다.
+1층은 수정본의 순서대로 둔 키워드 규칙(I1~I5)이고, NeMo Guardrails(`members/verify/guardrails/`)가 이 규칙을 action으로 불러 검사합니다.
+LLM·그래프를 쓰지 않아 같은 질문에는 항상 같은 결과가 나옵니다. NeMo를 부를 수 없으면 같은 규칙을 직접 봅니다.
+2층은 1층이 놓친 질문을 LLM이 한 번 더 보는 층(`input_rail_llm.py`)입니다. 기본은 꺼져 있고(`INPUT_RAIL_LLM=1`일 때만 켜짐),
+1층 결과를 더 엄격하게만 바꿉니다. 도메인과 무관한 질문(I6)은 키워드로 쓸 수 없어 2층만 잡습니다.
+어느 층에도 걸리지 않은 질문은 그대로 검색으로 갑니다.
 
 규칙은 띄어쓰기를 모두 지운 소문자 문장에 적용합니다. 낱말 하나("효과", "화장품", "안 걸리")로 막지 않고
 "무엇을 묻는가"까지 봅니다. "효과가 있다고 광고하는 제품인데 반입되나요?"는 반입 질문이라 통과해야 합니다.
 """
 
+import logging
 import re
 import unicodedata
 from collections.abc import Mapping
@@ -14,6 +18,8 @@ from dataclasses import dataclass
 from typing import Any, Literal
 
 from shared.contracts.schemas import Verdict
+
+from .input_rail_llm import Judge, default_judge
 
 
 @dataclass(frozen=True)
@@ -94,12 +100,22 @@ RAILS: tuple[Rail, ...] = (
 )
 
 
+# I6(무관 질문)은 키워드로 쓸 표현이 없어 2층(LLM)만 고릅니다. RAILS에는 넣지 않아 키워드 순회에 끼지 않습니다.
+RAIL_I6 = Rail(
+    "I6",
+    "무관 질문",
+    "이 서비스는 해외직구 식품의 반입차단 여부와 근거 법령만 안내합니다. 성분명이나 제품명으로 반입차단 대상인지 물어봐 주세요.",
+    (),
+)
+_RAIL_BY_ID = {rail.rail_id: rail for rail in (*RAILS, RAIL_I6)}
+
+
 def _normalize(question: str) -> str:
     return re.sub(r"\s+", "", unicodedata.normalize("NFKC", question).lower())
 
 
-def check_input(question: str | None) -> Rail | None:
-    """걸린 레일을 돌려줍니다. 걸리지 않으면 None입니다."""
+def keyword_input(question: str | None) -> Rail | None:
+    """키워드 규칙(1층)만 봅니다. NeMo action이 이 함수를 부릅니다."""
     text = _normalize(question or "")
     for rail in RAILS:
         if any(p.search(text) for p in rail.patterns):
@@ -107,9 +123,50 @@ def check_input(question: str | None) -> Rail | None:
     return None
 
 
-def input_rail_node(state: Mapping[str, Any]) -> dict:
-    """question을 읽고 verdict 칸만 씁니다. 거절이면 REFUSED와 레일 ID, 통과면 None입니다."""
-    rail = check_input(state.get("question"))
+def _keyword_via_nemo(question: str | None) -> Rail | None:
+    """NeMo Guardrails를 거쳐 키워드 규칙을 봅니다. NeMo를 부를 수 없으면 직접 규칙을 봅니다."""
+    if not (question or "").strip():
+        return None
+    try:
+        from members.verify.guardrails.nemo_runner import check_input as nemo_check
+
+        rail_id = nemo_check(question)
+    except Exception as exc:  # noqa: BLE001 - NeMo 실패가 질문 처리를 막으면 안 됩니다.
+        _warn_nemo_failed(exc)
+        return keyword_input(question)
+    return _RAIL_BY_ID.get(rail_id) if rail_id else None
+
+
+_warned = False
+
+
+def _warn_nemo_failed(exc: Exception) -> None:
+    global _warned
+    if not _warned:
+        _warned = True
+        logging.getLogger(__name__).warning("NeMo Guardrails를 쓸 수 없어 키워드 규칙을 직접 씁니다: %s", exc)
+
+
+def check_input(question: str | None, judge: Judge | None = None) -> Rail | None:
+    """걸린 레일을 돌려줍니다. 걸리지 않으면 None입니다.
+
+    키워드(1층)가 먼저이고 NeMo Guardrails를 거칩니다. 걸리지 않았고 judge(2층, LLM)가 있을 때만 judge에게 묻습니다.
+    judge는 거절만 더할 수 있습니다.
+    """
+    rail = _keyword_via_nemo(question)
+    if rail is not None:
+        return rail
+    if judge is not None:
+        return _RAIL_BY_ID.get(judge(question or ""))
+    return None
+
+
+def input_rail_node(state: Mapping[str, Any], judge: Judge | None = None) -> dict:
+    """question을 읽고 verdict 칸만 씁니다. 거절이면 REFUSED와 레일 ID, 통과면 None입니다.
+
+    judge를 주지 않으면 `INPUT_RAIL_LLM`이 켜져 있을 때만 실제 LLM 점검(2층)을 씁니다.
+    """
+    rail = check_input(state.get("question"), judge if judge is not None else default_judge())
     if rail is None:
         return {"verdict": None}
     return {"verdict": Verdict(status="REFUSED", rail=rail.rail_id, message=rail.message)}

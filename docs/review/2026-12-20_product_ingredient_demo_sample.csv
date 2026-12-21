@@ -1,0 +1,29 @@
+﻿sample_group,product_id,product_name,product_source_ingredients,lookup_token,candidate_canonical_id,candidate_name_ko,candidate_name_en,match_tier,review_status,reviewer,decision,evidence_note
+golden_approved,MFDS-PRD-20269931,BLACKMARKET CUTS Pre Workout,"Evodiamine, Agmatine",Evodiamine,ING-000200,에보디아민,Evodiamine,1,APPROVED,주승우,MATCH,#85 검수 결과를 옮김
+golden_approved,MFDS-PRD-20262220,Transform super burner thermogenic drink mix,"Theobromine, Evodiamine",Evodiamine,ING-000200,에보디아민,Evodiamine,1,APPROVED,주승우,MATCH,#85 검수 결과를 옮김
+golden_approved,MFDS-PRD-20176846,thermonex,"옥타파민, Synephrine, 에보디아민",Evodiamine,ING-000200,에보디아민,Evodiamine,1,APPROVED,주승우,MATCH,#85 검수 결과를 옮김
+golden_approved,MFDS-PRD-20268213,LIVINGOOD DAILY BLOOD PRESSURE SUPPORT,"N-acetyl-cysteine, Pomegranate bark(Pomegranate pericarp)",Pomegranate bark,ING-000164,석류피,Pomegranate bark,1,APPROVED,주승우,MATCH,#85 검수 결과를 옮김
+golden_approved,MFDS-PRD-20267580,NATURE'S BOUNTY HIGH POTENCY Women's Multi COMPLETE MULTIVITAMIN,"Pomegranate bark, Echinacea spp.",Pomegranate bark,ING-000164,석류피,Pomegranate bark,1,APPROVED,주승우,MATCH,#85 검수 결과를 옮김
+golden_approved,MFDS-PRD-20251850,Super Nutrition Prostate Support,Pomegranate bark(hull),Pomegranate bark,ING-000164,석류피,Pomegranate bark,1,APPROVED,주승우,MATCH,#85 검수 결과를 옮김
+golden_approved,MFDS-PRD-20259674,Virnoux Sperm Health Support,Pomegranate bark(hull),Pomegranate bark,ING-000164,석류피,Pomegranate bark,1,APPROVED,주승우,MATCH,#85 검수 결과를 옮김
+golden_approved,MFDS-PRD-20256097,Raab Vitalfood Granatapfel Extrakt(Raab Vitalfood Pomegranate Extract),Pomegranate bark(Granatapfelschalenextrakt),Pomegranate bark,ING-000164,석류피,Pomegranate bark,1,APPROVED,주승우,MATCH,#85 검수 결과를 옮김
+golden_approved,MFDS-PRD-20252099,Raab Vitalfood Eisen Komplex(Raab Vitalfood Iron Complex),Pomegranate bark(Granatapfel-schalenextrakt),Pomegranate bark,ING-000164,석류피,Pomegranate bark,1,APPROVED,주승우,MATCH,#85 검수 결과를 옮김
+golden_approved,MFDS-PRD-20251127,Vital Proteins Apple Cider Vinegar Gummies Apple,Pomegranate bark(pomegranate(fruit peel)extract),Pomegranate bark,ING-000164,석류피,Pomegranate bark,1,APPROVED,주승우,MATCH,#85 검수 결과를 옮김
+golden_approved,MFDS-PRD-20259455,Nouel Liver Health Skin Support Immunity Boost,"N-acetyl-cysteine(N-acetyl cysteine), Pomegranate bark(pomegranate(punica gracatum) pericarp extract)",Pomegranate bark,ING-000164,석류피,Pomegranate bark,1,APPROVED,주승우,MATCH,#85 검수 결과를 옮김
+golden_approved,MFDS-PRD-20258809,Country Life Once Daily Core Daily 1 For Women 50+,Pomegranate bark(Pomegranate (from punica granatum)(peel)),Pomegranate bark,ING-000164,석류피,Pomegranate bark,1,APPROVED,주승우,MATCH,#85 검수 결과를 옮김
+demo_candidate,MFDS-PRD-20175548,lipodrene xtreme,Yohimbine,Yohimbine,ING-000213,요힘빈,Yohimbine,1,PENDING,,,
+demo_candidate,MFDS-PRD-20175564,methylburn extreme,Yohimbine,Yohimbine,ING-000213,요힘빈,Yohimbine,1,PENDING,,,
+demo_candidate,MFDS-PRD-20175576,zhen gongfu,sildenafil,sildenafil,ING-000180,실데나필,Sildenafil,1,PENDING,,,
+demo_candidate,MFDS-PRD-20175598,power erect,"sildenafil, tadalafil",sildenafil,ING-000180,실데나필,Sildenafil,1,PENDING,,,
+demo_candidate,MFDS-PRD-20175670,kraken extreme pre workout,L-Citrulline,L-Citrulline,ING-000175,시트룰린,L-citrulline,1,PENDING,,,
+demo_candidate,MFDS-PRD-20175758,intra build,L-Citrulline,L-Citrulline,ING-000175,시트룰린,L-citrulline,1,PENDING,,,
+demo_candidate,MFDS-PRD-20175552,nite burn,melatonin,melatonin,ING-000119,멜라토닌,Melatonin,1,PENDING,,,
+demo_candidate,MFDS-PRD-20175711,ab cuts sleek lean dreamweaver pm,melatonin,melatonin,ING-000119,멜라토닌,Melatonin,1,PENDING,,,
+demo_candidate,MFDS-PRD-20175562,dr’s secret bio herbs coffee,tadalafil,tadalafil,ING-000255,타다라필,Tadalafil,1,PENDING,,,
+demo_candidate,MFDS-PRD-20175627,prolongz sexual performance strips one month supply,tadalafil,tadalafil,ING-000255,타다라필,Tadalafil,1,PENDING,,,
+demo_candidate,MFDS-PRD-20175553,14day teatox,sennoside,sennoside,ING-000167,센노사이드,Sennoside,1,PENDING,,,
+demo_candidate,MFDS-PRD-20175575,diet master herb tea,sennoside,sennoside,ING-000167,센노사이드,Sennoside,1,PENDING,,,
+demo_candidate,MFDS-PRD-20175540,stiff4hours,icarine,icarine,ING-000222,이카린,Icarine,1,PENDING,,,
+demo_candidate,MFDS-PRD-20175578,herbamax once a day for men,icarine,icarine,ING-000222,이카린,Icarine,1,PENDING,,,
+demo_candidate,MFDS-PRD-20175573,slim perfect arm,sibutramine,sibutramine,ING-000173,시부트라민,Sibutramine,1,PENDING,,,
+demo_candidate,MFDS-PRD-20175592,trim-fast slimming softgel,sibutramine,sibutramine,ING-000173,시부트라민,Sibutramine,1,PENDING,,,

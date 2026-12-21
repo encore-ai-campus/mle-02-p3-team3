@@ -1,0 +1,141 @@
+"""trajectory 실행기 시험: 문항 짝짓기, 문항별 판정, 보고서 모양. 실제 그래프·LLM은 부르지 않고 실행 함수를 주입합니다."""
+
+import json
+
+import pytest
+
+from eval.check_trajectory import (
+    TrajectorySetError,
+    debug_report,
+    evaluate,
+    format_report,
+    load_profiles,
+    main,
+    paired_items,
+)
+from eval.golden import GoldenItem, load_golden
+from eval.trajectory import PROFILES
+from shared.contracts.schemas import Verdict
+
+ANSWER = ["input_rail", "interpret", "search", "check_period", "gate1", "reasoning", "gate2", "today_note", "output_rail"]
+REFUSE = ["input_rail", "output_rail"]
+
+
+def item(id, status="NOT_LISTED", **kw):
+    return GoldenItem(id=id, question=f"{id} 질문", ground_truth="x", expected_status=status, **kw)
+
+
+def runner(table):
+    """문항 id → (최종 판정 상태, 노드 순서)를 돌려주는 가짜 실행 함수."""
+
+    def run(it):
+        status, tokens = table[it.id]
+        return {"verdict": Verdict(status=status), "retries": tokens.count("count_retry"), "rewrites": 0, "decisions": []}, tokens, f"t-{it.id}"
+
+    return run
+
+
+# --- 문항 짝짓기 -------------------------------------------------------------------------------------------------
+
+
+def test_the_shipped_set_covers_every_golden_item_with_a_known_profile():
+    profiles = load_profiles()
+    golden = {g.id for g in load_golden()}
+    assert set(profiles) == golden and set(profiles.values()) <= set(PROFILES)
+    assert len(paired_items(load_golden(), profiles)) == len(golden)
+
+
+def test_profile_must_fit_the_expected_status():
+    with pytest.raises(TrajectorySetError, match="g1.*refuse.*NOT_LISTED"):
+        paired_items([item("g1", "NOT_LISTED")], {"g1": "refuse"})
+
+
+def test_unknown_profile_unknown_id_and_missing_item_are_all_reported():
+    with pytest.raises(TrajectorySetError) as error:
+        paired_items([item("g1"), item("g2")], {"g1": "nope", "zz": "answer"})
+    text = str(error.value)
+    assert "nope" in text and "zz" in text and "g2" in text
+
+
+def test_load_profiles_rejects_a_duplicate_id(tmp_path):
+    path = tmp_path / "set.jsonl"
+    path.write_text('{"id":"g1","profile":"answer"}\n{"id":"g1","profile":"refuse"}\n', encoding="utf-8")
+    with pytest.raises(TrajectorySetError, match="중복"):
+        load_profiles(path)
+
+
+# --- 평가 --------------------------------------------------------------------------------------------------------
+
+
+def test_evaluate_reports_match_workers_and_status():
+    items = [(item("a"), "answer"), (item("b", "REFUSED"), "refuse"), (item("c"), "answer")]
+    wrong = ["input_rail", "interpret", "search", "check_period", "gate1", "today_note", "output_rail"]
+    run = runner({"a": ("NOT_LISTED", ANSWER), "b": ("REFUSED", REFUSE), "c": ("HOLD", wrong)})
+    report = evaluate(items, run)
+    rows = {r["id"]: r for r in report["rows"]}
+    assert rows["a"]["matched"] and rows["a"]["workers"] == 5 and rows["a"]["status_ok"]
+    assert rows["b"]["matched"] and rows["b"]["workers"] == 0
+    assert not rows["c"]["matched"] and rows["c"]["expected_node"] == "reasoning" and rows["c"]["actual_node"] == "today_note"
+    assert not rows["c"]["status_ok"]
+    summary = report["summary"]
+    assert summary["match_rate"] == 0.667 and summary["refuse_worker_calls"] == 0
+    assert rows["a"]["trace_id"] == "t-a"
+
+
+def test_a_crash_is_a_failed_row_not_a_crash_of_the_run():
+    def run(it):
+        raise RuntimeError("boom")
+
+    row = evaluate([(item("a"), "answer")], run)["rows"][0]
+    assert not row["matched"] and "RuntimeError" in row["error"] and row["tokens"] == []
+
+
+# --- 보고서 ------------------------------------------------------------------------------------------------------
+
+
+def _report():
+    run = runner({"a": ("NOT_LISTED", ANSWER), "c": ("HOLD", ["input_rail", "output_rail"])})
+    return evaluate([(item("a"), "answer"), (item("c"), "answer")], run)
+
+
+def test_format_report_lists_only_mismatches_with_the_divergence():
+    text = format_report(_report())
+    assert "일치율 0.5" in text and "c " in text and "interpret" in text
+    assert "a 질문" not in text
+
+
+def test_debug_report_leaves_blanks_for_cause_and_fix():
+    text = debug_report(_report())
+    assert "### c" in text and "재현 질문: c 질문" in text and "trace: t-c" in text
+    assert "원인:" in text and "수정 후 결과:" in text and "### a" not in text
+
+
+def test_debug_report_without_mismatch_says_so():
+    run = runner({"a": ("NOT_LISTED", ANSWER)})
+    assert "어긋난 문항이 없습니다" in debug_report(evaluate([(item("a"), "answer")], run))
+
+
+# --- 실행 --------------------------------------------------------------------------------------------------------
+
+
+def test_main_writes_the_json_and_markdown_reports(tmp_path, capsys):
+    golden = tmp_path / "golden.jsonl"
+    golden.write_text(json.dumps({"id": "a", "question": "q", "ground_truth": "x", "expected_status": "NOT_LISTED"}) + "\n", encoding="utf-8")
+    profiles = tmp_path / "set.jsonl"
+    profiles.write_text('{"id":"a","profile":"answer"}\n', encoding="utf-8")
+    out = tmp_path / "out.json"
+    code = main(["--golden", str(golden), "--set", str(profiles), "--out", str(out)], run=runner({"a": ("NOT_LISTED", ANSWER)}))
+    assert code == 0
+    saved = json.loads(out.read_text(encoding="utf-8"))
+    assert saved["summary"]["match_rate"] == 1.0
+    assert out.with_suffix(".md").exists()
+    assert "일치율 1.0" in capsys.readouterr().out
+
+
+def test_failed_runs_are_counted_apart_from_rule_violations():
+    def run(it):
+        raise RuntimeError("boom")
+
+    report = evaluate([(item("a"), "answer")], run)
+    assert report["summary"]["errors"] == 1 and report["summary"]["invariant_violations"] == 0
+    assert "실행 실패: RuntimeError" in format_report(report) and "실행 실패" in debug_report(report)

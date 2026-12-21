@@ -203,6 +203,24 @@ def after_decision(state: GraphState) -> Literal["hold", "rewrite", "search"]:
     return "hold" if action == "hold" else "rewrite" if action == "rewrite" else "search"
 
 
+def route_after_gate1(state: GraphState) -> str:
+    """Gate 1 뒤 목적지입니다. 통과한 질문이 law 경로(법·제도 일반 질문)면 추론 대신 law Writer로 갑니다.
+
+    law 판단은 검증 쪽 `is_law_path` 한 곳만 씁니다. 두 gate 노드도 같은 함수로 law 경로를 정합니다.
+    """
+    from members.verify import is_law_path
+
+    destination = route(state)
+    return "law" if destination == "reasoning" and is_law_path(state) else destination
+
+
+def after_rewrite(state: GraphState) -> Literal["law", "reasoning"]:
+    """재작성할 때도 law 경로는 law Writer로, 그 밖은 추론으로 돌아갑니다."""
+    from members.verify import is_law_path
+
+    return "law" if is_law_path(state) else "reasoning"
+
+
 def default_nodes() -> dict[str, NodeFn]:
     """실제 에이전트 노드입니다. 검색 노드는 성분을 찾지만 그래프 경로(paths)는 비워 반환하므로, 그대로 돌리면 R2로 보류됩니다."""
     from members.reasoning.agent import reasoning_node
@@ -210,6 +228,13 @@ def default_nodes() -> dict[str, NodeFn]:
     from members.verify.agent import gate1_node, gate2_node
 
     return {"search": search_node, "gate1": gate1_node, "reasoning": reasoning_node, "gate2": gate2_node}
+
+
+def default_law_writer() -> NodeFn:
+    """law 경로의 초안 노드입니다. LLM Writer가 붙기 전에는 빈 초안을 내고, law 관문이 근거 없음(R2)으로 닫습니다."""
+    from members.reasoning.agent import law_writer_node
+
+    return law_writer_node
 
 
 def build_graph(nodes: Mapping[str, NodeFn] | None = None, *, supervise: bool = False, ask: "Ask | None" = None):
@@ -242,6 +267,8 @@ def build_graph(nodes: Mapping[str, NodeFn] | None = None, *, supervise: bool = 
     graph.add_node("output_rail", output_rail_node)  # 고정 노드: 모든 끝은 여기를 지납니다
     for name in ("search", "gate1", "reasoning", "gate2"):
         graph.add_node(name, chosen[name])
+    # nodes로 바꿔 끼울 때 "law_writer"는 넣어도 되고 빼도 됩니다. 빼면 기본 law Writer를 씁니다(다른 네 노드와 다릅니다).
+    graph.add_node("law_writer", (nodes or {}).get("law_writer") or default_law_writer())
     graph.add_node("count_retry", count_retry)
     graph.add_node("count_rewrite", count_rewrite)
     graph.add_node("force_hold", force_hold)
@@ -251,6 +278,7 @@ def build_graph(nodes: Mapping[str, NodeFn] | None = None, *, supervise: bool = 
 
     after_verify = {
         "reasoning": "reasoning",
+        "law": "law_writer",
         "search": "count_retry",
         "rewrite": "count_rewrite",
         "hold": "force_hold",
@@ -279,11 +307,14 @@ def build_graph(nodes: Mapping[str, NodeFn] | None = None, *, supervise: bool = 
         graph.add_conditional_edges("decide_gate2", after_decision, after_decide)
     else:
         gate1_verify = gate2_verify = after_verify
-    graph.add_conditional_edges("gate1", route, gate1_verify)
+    graph.add_conditional_edges("gate1", route_after_gate1, gate1_verify)
     graph.add_edge("reasoning", "gate2")
+    graph.add_edge("law_writer", "gate2")
     graph.add_conditional_edges("gate2", route, gate2_verify)
     graph.add_edge("count_retry", "search")
-    graph.add_edge("count_rewrite", "reasoning")
+    graph.add_conditional_edges(
+        "count_rewrite", after_rewrite, {"law": "law_writer", "reasoning": "reasoning"}
+    )
     graph.add_edge("force_hold", "today_note")
     graph.add_edge("today_note", "output_rail")
     graph.add_edge("output_rail", END)
