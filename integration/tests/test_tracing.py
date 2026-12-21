@@ -432,6 +432,57 @@ def test_calls_outside_run_traced_leave_no_trace_of_the_log(base):
     assert status_log.get() is None
 
 
+# --- 입력 레일 LLM 점검 호출 결과를 점수로 남김 ---------------------------------------------------------------------
+
+
+def _asking_input_judge(base, complete):
+    """그래프 안(노드)에서 입력 LLM 점검을 한 번 부르는 가짜 검색 노드입니다."""
+    from members.verify.tools.input_rail_llm import judge_question
+
+    def search(state):
+        judge_question("점검할 질문입니다.", complete)
+        return {"retrieval": base["retrieval"]}
+
+    return _graph(search)
+
+
+def test_input_llm_pass_is_scored_ok_without_a_layer(base):
+    _, record = _record(_asking_input_judge(base, lambda *a, **k: {"rail": "none"}), _start(base))
+
+    assert record.scores["input_rail_llm"] == "ok"
+    assert "input_rail_layer" not in record.scores
+    assert "output_rail_llm" not in record.scores
+
+
+def test_input_llm_refusal_records_the_layer(base):
+    _, record = _record(_asking_input_judge(base, lambda *a, **k: {"rail": "I2"}), _start(base))
+
+    assert record.scores["input_rail_llm"] == "ok"
+    assert record.scores["input_rail_layer"] == "llm"
+
+
+def test_input_llm_failure_is_scored_failed_and_the_answer_is_unchanged(base):
+    final, record = _record(_asking_input_judge(base, _broken), _start(base))
+
+    assert record.scores["input_rail_llm"] == "failed"
+    assert "input_rail_layer" not in record.scores
+    assert final == _found(base).invoke(_start(base))
+
+
+def test_no_input_llm_call_means_no_input_score(base):
+    _, record = _record(_found(base), _start(base))
+
+    assert "input_rail_llm" not in record.scores and "input_rail_layer" not in record.scores
+
+
+def test_input_log_is_reset_after_the_run(base):
+    from members.verify.tools.input_rail_llm import status_log
+
+    run_traced(_asking_input_judge(base, _broken), _start(base), sink=Capture())
+
+    assert status_log.get() is None
+
+
 # --- law 질문(법·제도 일반 질문) 점수 ---------------------------------------------------------------------------
 
 
