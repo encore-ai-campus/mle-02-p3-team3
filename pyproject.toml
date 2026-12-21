@@ -16,6 +16,7 @@ dependencies = [
     "pydantic>=2,<3",
     "python-calamine>=0.4.0",
     "streamlit>=1.40,<2",
+    "nemoguardrails>=0.25.0",
 ]
 
 [dependency-groups]
