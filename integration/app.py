@@ -99,7 +99,10 @@ def show(state: dict) -> None:
         st.caption(f"보류 사유: {', '.join(reasons)}")
     if status == "HOLD" and "R1" in reasons and (names_hint := suggest_for_question(state.get("question") or "")):
         # 안내만 합니다. 후보를 확정하거나 판정에 쓰지 않고, 다시 질문하면 새 질문으로 처음부터 확인합니다.
-        st.info("혹시 이 중 하나인가요? 정확한 이름으로 다시 질문해 주세요: " + ", ".join(names_hint))
+        st.info(
+            "혹시 이 중 하나인가요? 정확한 이름으로 다시 질문해 주세요: " + ", ".join(names_hint)
+            + "\n\n입력하신 이름이 맞다면 이 목록에서 확인되지 않은 성분입니다(반입할 수 있다는 뜻은 아닙니다)."
+        )
     if state.get("as_of"):
         st.caption(f"기준일: {state['as_of']}")
     for warning in _get(verdict, "warnings") or []:

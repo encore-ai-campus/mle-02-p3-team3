@@ -11,7 +11,7 @@ from members.search.tools.suggest_names import (
 EPHEDRINE = "에페드린(「마약류 관리에 관한 법률」제2조제3호에 해당되는 것)"
 
 
-def _resolver(approved: bool = True):
+def _resolver(approved: bool = True, pending_extra: bool = False):
     rows = [
         {"RAW_IRDNT_NM": EPHEDRINE, "RAW_IRDNT_ENG_NM": "Ephedrine", "RAW_IRDNT_ETC_NM": "마황 알칼로이드"},
         {"RAW_IRDNT_NM": "요힘빈", "RAW_IRDNT_ENG_NM": "Yohimbine", "RAW_IRDNT_ETC_NM": ""},
@@ -22,6 +22,10 @@ def _resolver(approved: bool = True):
         agent.normalize_name(row["RAW_IRDNT_NM"]): {"canonical_id": f"ING-00000{i}", "review_status": status}
         for i, row in enumerate(rows, start=1)
     }
+    if pending_extra:  # 검수 대기 성분(요힘비닌·바데나필)이 대조표에 있는 경우
+        for i, (ko, en) in enumerate([("요힘비닌", "Yohimbinine"), ("바데나필", "Vardenafil")], start=10):
+            rows.append({"RAW_IRDNT_NM": ko, "RAW_IRDNT_ENG_NM": en, "RAW_IRDNT_ETC_NM": ""})
+            id_map[agent.normalize_name(ko)] = {"canonical_id": f"ING-0000{i}", "review_status": "PENDING"}
     return EntityResolver(rows, [], id_map)
 
 
@@ -36,7 +40,8 @@ def test_display_name_drops_the_legal_description():
         ("에페드란 직구해도 되나요?", ["에페드린"]),
         ("에페드란을 사도 되나요", ["에페드린"]),  # 조사가 붙은 말
         ("요힘비 직구", ["요힘빈"]),  # 세 글자 이름의 한 글자 오타
-        ("sildenafill 반입돼요?", ["실데나필"]),  # 영문 오타는 한글 대표 이름으로 보여 줍니다
+        ("sildenafill 반입돼요?", ["실데나필"]),
+        ("에페 드란 직구해도 되나요?", ["에페드린"]),  # 이름 중간 띄어쓰기  # 영문 오타는 한글 대표 이름으로 보여 줍니다
     ],
 )
 def test_typos_get_the_approved_name(question, expected):
@@ -71,3 +76,15 @@ def test_suggest_for_question_gives_nothing_when_source_files_are_missing(monkey
 
     monkeypatch.setattr(agent, "_resolver", missing)
     assert suggest_for_question("에페드란") == []
+
+
+@pytest.mark.parametrize("question", ["요힘비닌 직구해도 되나요?", "바데나필 든 제품 반입돼요?", "Yohimbinine 반입?", "vardenafil 직구"])
+def test_exact_name_of_a_pending_ingredient_is_not_a_typo(question):
+    # 검수 대기 성분의 정확한 이름이면 비슷한 승인 성분(요힘빈·실데나필)을 후보로 내지 않습니다.
+    assert suggest_ingredient_names(question, _resolver(pending_extra=True)) == []
+
+
+def test_exact_name_written_with_a_space_is_not_suggested_against():
+    rows = [{"RAW_IRDNT_NM": "라즈베리 케톤", "RAW_IRDNT_ENG_NM": "Raspberry ketone", "RAW_IRDNT_ETC_NM": ""}]
+    resolver = EntityResolver(rows, [], {"라즈베리케톤": {"canonical_id": "ING-000001", "review_status": "APPROVED"}})
+    assert suggest_ingredient_names("라즈베리 케톤 직구해도 되나요?", resolver) == []

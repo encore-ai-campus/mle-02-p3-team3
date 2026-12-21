@@ -47,6 +47,17 @@ def _keys(resolver: EntityResolver) -> dict[str, str]:
     return keys
 
 
+def _known_names(resolver: EntityResolver) -> set[str]:
+    """대조표에 적힌 모든 이름(정규화). 검수 대기 성분의 이름도 포함합니다.
+
+    정확히 적은 이름이 검수 대기 성분이면 오타가 아니므로, 비슷한 승인 성분을 후보로 내지 않기 위해 씁니다.
+    """
+    names = set(resolver.ingredient_names) | set(resolver.ingredient_aliases)
+    for ingredient in resolver.ingredients.values():
+        names.add(normalize_name(display_name(ingredient["name"])))
+    return names
+
+
 def _variants(token: str) -> list[str]:
     """조사가 붙은 말(예: 에페드란을)을 위해 끝 한두 글자를 뗀 형태도 비교합니다."""
     text = normalize_name(token)
@@ -60,11 +71,21 @@ def suggest_ingredient_names(
 ) -> list[str]:
     """질문의 말 중 대조표 이름과 비슷한 것을 찾아 대표 이름(성분당 하나)으로 돌려줍니다."""
     keys = _keys(resolver)
+    known = _known_names(resolver)
     scored: dict[str, float] = {}
-    for token in _TOKEN.findall(question):
-        variants = _variants(token)
-        if any(variant in keys for variant in variants):
-            continue  # 정확히 적힌 이름이 있으면 후보가 아니라 확정 대상입니다.
+    tokens = _TOKEN.findall(question)
+    # 이름 중간에 띄어 쓴 입력(예: 프로폭시페닐 치오아일데나필)을 위해 이웃한 말 2~3개를 붙인 것도 비교합니다.
+    units = [(tokens[i], {i}) for i in range(len(tokens))]
+    for span in (2, 3):
+        units += [("".join(tokens[i : i + span]), set(range(i, i + span))) for i in range(len(tokens) - span + 1)]
+    covered: set[int] = set()  # 정확히 적힌 이름(띄어쓰기 포함)에 쓰인 말
+    for text, indices in units:
+        if any(variant in known for variant in _variants(text)):
+            covered |= indices
+    for text, indices in units:
+        variants = _variants(text)
+        if indices & covered:
+            continue  # 정확히 적힌 이름이면(검수 대기 성분 포함) 오타가 아니므로 다른 성분을 후보로 내지 않습니다.
         for variant in variants:
             short = len(variant) <= SHORT_LENGTH and _HANGUL.fullmatch(variant) is not None
             cutoff = SHORT_CUTOFF if short else CUTOFF

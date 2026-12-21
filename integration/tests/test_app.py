@@ -165,4 +165,5 @@ def test_r1_hold_shows_name_candidates_without_confirming(monkeypatch):
     assert not app.exception
     assert [w.value for w in app.warning] == ["보류 (확정하지 않음)"]
     assert any("에페드린" in i.value and "다시 질문" in i.value for i in app.info)
+    assert any("목록에서 확인되지 않은 성분" in i.value and "반입할 수 있다는 뜻은 아닙니다" in i.value for i in app.info)
     assert not app.error and not app.success
