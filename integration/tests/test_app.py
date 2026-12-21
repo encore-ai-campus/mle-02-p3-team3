@@ -170,9 +170,9 @@ def test_r1_hold_shows_name_candidates_without_confirming(monkeypatch):
 
 
 def test_multiple_listed_ingredients_get_one_at_a_time_guidance(monkeypatch):
+    from members.reasoning import agent as reasoning_agent
     from members.search import agent
     from members.search.tools.resolve_entity import EntityResolver
-    from members.reasoning import agent as reasoning_agent
     from shared.contracts.schemas import Interpretation
 
     question = "Evodiamine and Raspberry ketone in this product?"
@@ -217,6 +217,17 @@ def test_multiple_listed_ingredients_get_one_at_a_time_guidance(monkeypatch):
     assert any("한 번에 한 성분씩" in text.value for text in app.text)
     assert not any("성분명을 확인하지 못했습니다" in text.value for text in app.text)
     assert not app.error and not app.success
+
+
+def test_multiple_ingredient_check_is_off_without_source_files(monkeypatch):
+    from members.search import agent
+
+    def missing():
+        raise FileNotFoundError("block_ingredient.json")
+
+    monkeypatch.setattr(agent, "_resolver", missing)
+
+    assert agent.has_multiple_ingredient_mentions("에보디아민이랑 석류씨") is False
 
 
 def _show_script():

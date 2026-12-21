@@ -170,7 +170,10 @@ def _ingredient_mentions(
 
 def has_multiple_ingredient_mentions(question: str, included: list[str] | None = None) -> bool:
     """Whether search resolution recognizes more than one ingredient in a question."""
-    resolver = _resolver()
+    try:
+        resolver = _resolver()
+    except (OSError, ValueError):
+        return False  # 원천 파일이 없으면 안내만 빠집니다(판정에는 쓰지 않습니다)
     positive_ids, covered_ids, negated_ids = _ingredient_mentions(question, resolver)
     interpreted_ids, _ = _interpreted_ids(question, included or [], resolver)
     positive_ids |= interpreted_ids - negated_ids - covered_ids
