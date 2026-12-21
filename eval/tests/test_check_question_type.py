@@ -6,6 +6,7 @@ import pytest
 
 from eval.check_question_type import (
     DEFAULT_SET,
+    INDEPENDENT_SET,
     TYPES,
     evaluate,
     format_report,
@@ -30,6 +31,16 @@ def test_the_shipped_sentence_set_is_valid_and_covers_every_type():
     assert {r["question_type"] for r in rows} == set(TYPES)
     assert len({r["question"] for r in rows}) == len(rows)
     assert DEFAULT_SET.exists()
+
+
+def test_independent_set_is_valid_and_distinct_from_the_implementer_set():
+    """구현자가 아닌 사람이 쓴 문장 파일의 형식만 봅니다(문장 내용은 시험에서 열어 보지 않습니다)."""
+    independent = load_set(INDEPENDENT_SET)
+    implementer = {r["question"] for r in load_set()}
+
+    assert {r["question_type"] for r in independent} == set(TYPES)
+    assert len(independent) >= 30
+    assert not {r["question"] for r in independent} & implementer
 
 
 def test_set_rejects_unknown_types_and_duplicate_ids(tmp_path):

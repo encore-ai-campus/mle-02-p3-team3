@@ -54,6 +54,12 @@ uv run python -m eval.check_question_type --repeat 3
 
 문장은 구현자가 쓴 것이라 최종 성능이 아니라 지시문을 바꿀 때의 회귀 확인용입니다. 구현자가 아닌 사람이 쓴 문장으로 다시 확인해야 합니다.
 
+구현자가 아닌 사람이 쓴 문장 35개는 `question_type_independent.jsonl`입니다(판정 10·근거 10·법제도 10·분류 못 함 5). **지시문을 고치는 사람은 이 파일을 열어 보지 않습니다.** 열어 본 뒤에는 독립 측정이 아닙니다.
+
+```
+uv run python -m eval.check_question_type --set eval/question_type_independent.jsonl --repeat 3
+```
+
 ## 리포트
 
 `meta`(골든셋, 문항 수, 반복, 파이프라인, 시작 시각), `summary`(지표별 `n`, `mean`, `std`, `total`, `per_repeat_mean`),
