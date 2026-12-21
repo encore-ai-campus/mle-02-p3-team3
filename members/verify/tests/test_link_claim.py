@@ -6,7 +6,11 @@ import pytest
 
 from members.search import agent
 from members.search.tools.resolve_entity import EntityResolver
-from members.verify.tools.check_claims import check_claims
+from members.verify.tools.check_claims import (
+    APPROVED_LINKS_LABEL,
+    approved_ingredients,
+    check_claims,
+)
 from shared.answer import compose_answer, product_link_sentence, status_sentence
 from shared.contracts.schemas import Claim, Draft, Evidence, EvidencePath, PathEdge
 
@@ -136,3 +140,27 @@ def test_reworded_link_sentence_is_rejected():
 
     assert report.unsupported_claims == ["c1"]
     assert "문장이 틀과 다름" in report.checks[0].note
+
+
+def _product(text):
+    return Evidence(evidence_id=PRODUCT, source="block_product", text=text)
+
+
+def test_approved_ingredients_reads_ids_in_written_order_without_duplicates():
+    text = f"제품{APPROVED_LINKS_LABEL}석류피(ING-000005), 요힘빈(ING-000006), 석류피(ING-000005)"
+
+    assert approved_ingredients(_product(text)) == ["ING-000005", "ING-000006"]
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["제품 (ING-000009)", f"제품{APPROVED_LINKS_LABEL}", f"제품{APPROVED_LINKS_LABEL}성분 이름만, ID 없음"],
+)
+def test_approved_ingredients_is_empty_without_a_label_or_ids(text):
+    assert approved_ingredients(_product(text)) == []
+
+
+def test_ids_before_the_label_are_not_read():
+    text = f"제품 (ING-000009){APPROVED_LINKS_LABEL}석류피(ING-000005)"
+
+    assert approved_ingredients(_product(text)) == ["ING-000005"]
