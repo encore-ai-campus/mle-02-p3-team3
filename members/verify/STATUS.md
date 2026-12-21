@@ -189,6 +189,7 @@ flowchart TD
 | `tools/output_rail.py` | 출력 레일 O1·O3·O4·O5 규칙, `apply_output_rail`, `output_rail_node` |
 | `tools/freshness.py` | 출처 최종 갱신일 180일 초과 경고 (`Evidence.source_updated_at`) |
 | `tests/test_verify.py`, `tests/fixtures/state_hold_r4.json` | 테스트와 보류 샘플 |
+| `eval/trajectory.py`, `eval/check_trajectory.py`, `eval/trajectory_set.jsonl` | trajectory 평가: 그래프가 거친 노드 순서를 질문 유형(answer·law_answer·refuse·hold_*)별 기대 경로와 비교해 일치율·작업자 호출 수·상한을 냄. 시험은 `eval/tests/test_trajectory.py`, `test_check_trajectory.py` |
 | `tests/test_law_gate.py` | `law` 관문 테스트(가짜 청크, L1~L8, 판정 매핑, 분기, 출력 레일, 그래프 끝까지) |
 | `tests/test_output_rail.py` | 출력 레일 테스트 (걸릴 문장, 걸리면 안 되는 부정·유보 문장, 우리가 만드는 모든 문구) |
 | `tests/test_input_rail.py` | 입력 레일 테스트 (걸릴 질문, 막으면 안 되는 질문, 골든셋 15문항) |
@@ -237,6 +238,8 @@ flowchart TD
 - [x] 출력 레일 LLM 점검 층(`output_rail_llm.py`): 키워드 위에 더 엄격하게만 얹고 기본은 꺼짐(`OUTPUT_RAIL_LLM=1`), 실패하면 키워드 결과 유지
 - [ ] 출력 레일: 바뀐 문장을 Gate 2에 한 번 더 통과시키기 (원안 기획서에만 있음, 수정본에는 없음)
 - [x] Langfuse 연결 — OpenTelemetry 방식, 새 의존성 없음 (12/18 예정분을 앞당김)
+- [x] trajectory 평가 스크립트(12/21): `python -m eval.check_trajectory --pipeline graph|fake_path [--supervise] [--langfuse]`. 시험 38개. 이 PC에서는 원천 자료가 없어 거절 문항(g10)만 실제 그래프로 돌려 맞는 것을 확인했고, 나머지 15문항은 원천 자료가 있는 PC에서 돌려야 함(12/22)
+- [ ] trajectory 측정과 디버깅 리포트 (12/22~23): 골든 16문항 일치율(목표 0.80), 작업자 호출 평균(목표 6회 이하), 어긋난 문항의 원인·수정·수정 후 결과, 팀 합의 필요: 작업자 노드 정의, Supervisor 켠 경로의 기대치, Langfuse에 `decisions` 담기
 - [ ] faithfulness·보류·거절 정확도 측정 (12/21)
 - [ ] Guardrails 공격 질문셋 차단·오탐 측정 (12/22)
 - [ ] `docs/sections/verify.md` + 종합 리포트 (12/23)
