@@ -65,7 +65,7 @@ def ask(question: str, as_of: date | None, use_llm: bool) -> dict:
     """그래프를 한 번 실행합니다. Supervisor는 항상 켜 두고 결정을 `decisions`에 남깁니다.
 
     LLM을 켜면 Supervisor도 LLM이 고르고(실패하면 규칙표), 끄면 규칙표만 씁니다. 끈 실행은 단어 규칙만 쓰고
-    법령 질문은 분류하지 않으며, 외부 호출이 나가지 않습니다.
+    법령 질문은 분류하지 않으며, LLM 호출이 나가지 않습니다(`NEO4J_URI`가 있으면 Neo4j는 조회합니다).
     """
     if use_llm:
         # 지연 import: LLM을 끈 실행은 Writer를 읽지 않습니다.
