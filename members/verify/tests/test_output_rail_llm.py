@@ -314,3 +314,10 @@ def test_message_placeholders_never_carry_the_question():
     }
 
     assert fields <= {"condition", "detail", "as_of"}
+
+
+def test_prompt_keeps_o5_for_absence_from_the_list_and_o1_for_blocked_but_fine():
+    """12/21 승우 개발용 문항: '차단 대상인데도 사도 된다'를 O5(목록 부재)로 읽어 반대 안내가 나가던 것을 O1로 보냅니다."""
+    prompt = layer.SYSTEM_PROMPT
+    assert "목록에 없음이 문장의 이유일 때만 O5" in prompt
+    assert "차단 대상이거나 지정되어 있는데도 괜찮다" in prompt and "O5가 아니라 O1" in prompt

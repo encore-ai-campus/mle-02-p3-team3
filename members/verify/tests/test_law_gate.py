@@ -196,6 +196,30 @@ def test_l3_numbers_present_in_chunk_pass():
     assert run([explanation(text="제1호에 해당하면 해제할 수 있습니다.")]).passed
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "제44조의3 제3항에 따라 해제할 수 있습니다.",  # 청크에는 ①만 있고 ③은 없음(O6: 항 번호를 바꿔 씀)
+        "제44조의3 제2항에 따라 해제할 수 있습니다.",  # ②도 없음
+        "제44조의3 제1항 제3호에 해당하면 해제할 수 있습니다.",  # 3호는 없음(숫자 3은 조 번호에 있어도 안 됨)
+    ],
+)
+def test_l3_paragraph_or_item_number_must_exist_as_a_marker(text):
+    assert "L3" in failed_codes(run([explanation(text=text)]))
+
+
+def test_l3_paragraph_and_item_markers_present_pass():
+    assert run([explanation(text="제44조의3 제1항 제2호에 해당하면 해제할 수 있습니다.")]).passed
+
+
+def test_l3_paragraph_written_as_a_word_in_the_chunk_counts_as_a_marker():
+    text = "제3항 단서에 해당하는 경우에는 지정을 해제할 수 있다. 제2항에 따른다."
+    retrieved = retrieval(chunk(text=text))
+    quote = "단서에 해당하는 경우에는 지정을 해제할 수 있다."
+    claim = explanation(text="제3항에 따라 해제할 수 있습니다.", quote=quote)
+    assert check_law(draft_of([claim], retrieved), retrieved, AS_OF, names=NAMES).passed
+
+
 # --- L4 ---------------------------------------------------------------------------------------------------------
 
 
