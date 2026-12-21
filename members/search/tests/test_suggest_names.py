@@ -1,0 +1,90 @@
+import pytest
+
+from members.search import agent
+from members.search.tools.resolve_entity import EntityResolver
+from members.search.tools.suggest_names import (
+    display_name,
+    suggest_for_question,
+    suggest_ingredient_names,
+)
+
+EPHEDRINE = "에페드린(「마약류 관리에 관한 법률」제2조제3호에 해당되는 것)"
+
+
+def _resolver(approved: bool = True, pending_extra: bool = False):
+    rows = [
+        {"RAW_IRDNT_NM": EPHEDRINE, "RAW_IRDNT_ENG_NM": "Ephedrine", "RAW_IRDNT_ETC_NM": "마황 알칼로이드"},
+        {"RAW_IRDNT_NM": "요힘빈", "RAW_IRDNT_ENG_NM": "Yohimbine", "RAW_IRDNT_ETC_NM": ""},
+        {"RAW_IRDNT_NM": "실데나필", "RAW_IRDNT_ENG_NM": "Sildenafil", "RAW_IRDNT_ETC_NM": ""},
+    ]
+    status = "APPROVED" if approved else "PENDING"
+    id_map = {
+        agent.normalize_name(row["RAW_IRDNT_NM"]): {"canonical_id": f"ING-00000{i}", "review_status": status}
+        for i, row in enumerate(rows, start=1)
+    }
+    if pending_extra:  # 검수 대기 성분(요힘비닌·바데나필)이 대조표에 있는 경우
+        for i, (ko, en) in enumerate([("요힘비닌", "Yohimbinine"), ("바데나필", "Vardenafil")], start=10):
+            rows.append({"RAW_IRDNT_NM": ko, "RAW_IRDNT_ENG_NM": en, "RAW_IRDNT_ETC_NM": ""})
+            id_map[agent.normalize_name(ko)] = {"canonical_id": f"ING-0000{i}", "review_status": "PENDING"}
+    return EntityResolver(rows, [], id_map)
+
+
+def test_display_name_drops_the_legal_description():
+    assert display_name(EPHEDRINE) == "에페드린"
+    assert display_name("요힘빈") == "요힘빈"
+
+
+@pytest.mark.parametrize(
+    ("question", "expected"),
+    [
+        ("에페드란 직구해도 되나요?", ["에페드린"]),
+        ("에페드란을 사도 되나요", ["에페드린"]),  # 조사가 붙은 말
+        ("요힘비 직구", ["요힘빈"]),  # 세 글자 이름의 한 글자 오타
+        ("sildenafill 반입돼요?", ["실데나필"]),
+        ("에페 드란 직구해도 되나요?", ["에페드린"]),  # 이름 중간 띄어쓰기  # 영문 오타는 한글 대표 이름으로 보여 줍니다
+    ],
+)
+def test_typos_get_the_approved_name(question, expected):
+    assert suggest_ingredient_names(question, _resolver()) == expected
+
+
+@pytest.mark.parametrize(
+    "question",
+    ["오늘 날씨 어때요?", "비타민C 직구 가능?", "BLACKMARKET CUTS Pre Workout 반입되나요?", "에페드린 직구해도 되나요?"],
+)
+def test_unrelated_or_already_exact_questions_get_no_suggestion(question):
+    assert suggest_ingredient_names(question, _resolver()) == []
+
+
+def test_unapproved_ingredients_are_never_suggested():
+    assert suggest_ingredient_names("에페드란 직구해도 되나요?", _resolver(approved=False)) == []
+
+
+def test_limit_and_unique_names():
+    names = suggest_ingredient_names("에페드란 에페드란 직구", _resolver(), limit=1)
+    assert names == ["에페드린"]
+
+
+def test_suggest_for_question_uses_the_search_resolver(monkeypatch):
+    monkeypatch.setattr(agent, "_RESOLVER", _resolver())
+    assert suggest_for_question("에페드란 직구해도 되나요?") == ["에페드린"]
+
+
+def test_suggest_for_question_gives_nothing_when_source_files_are_missing(monkeypatch):
+    def missing():
+        raise FileNotFoundError("원천 파일 없음")
+
+    monkeypatch.setattr(agent, "_resolver", missing)
+    assert suggest_for_question("에페드란") == []
+
+
+@pytest.mark.parametrize("question", ["요힘비닌 직구해도 되나요?", "바데나필 든 제품 반입돼요?", "Yohimbinine 반입?", "vardenafil 직구"])
+def test_exact_name_of_a_pending_ingredient_is_not_a_typo(question):
+    # 검수 대기 성분의 정확한 이름이면 비슷한 승인 성분(요힘빈·실데나필)을 후보로 내지 않습니다.
+    assert suggest_ingredient_names(question, _resolver(pending_extra=True)) == []
+
+
+def test_exact_name_written_with_a_space_is_not_suggested_against():
+    rows = [{"RAW_IRDNT_NM": "라즈베리 케톤", "RAW_IRDNT_ENG_NM": "Raspberry ketone", "RAW_IRDNT_ETC_NM": ""}]
+    resolver = EntityResolver(rows, [], {"라즈베리케톤": {"canonical_id": "ING-000001", "review_status": "APPROVED"}})
+    assert suggest_ingredient_names("라즈베리 케톤 직구해도 되나요?", resolver) == []

@@ -145,3 +145,25 @@ def test_law_writer_is_connected_only_with_llm(monkeypatch, use_llm, status):
     result = screen.ask("지정 해제 기준이 뭐예요?", None, use_llm)
 
     assert result["verdict"].status == status, result["verdict"]
+
+
+def test_r1_hold_shows_name_candidates_without_confirming(monkeypatch):
+    from members.search import agent
+    from members.search.tools.resolve_entity import EntityResolver
+
+    typo = "에페드란 제품 직구해도 되나요?"
+    rows = [{"RAW_IRDNT_NM": "에페드린", "RAW_IRDNT_ENG_NM": "Ephedrine", "RAW_IRDNT_ETC_NM": ""}]
+    resolver = EntityResolver(rows, [], {"에페드린": {"canonical_id": "ING-000001", "review_status": "APPROVED"}})
+    monkeypatch.setattr(agent, "_resolver", lambda: resolver)
+    real = supervisor.default_nodes()
+    empty = {"entities": [], "match_tier": 0, "chunks": [], "paths": []}
+    monkeypatch.setattr(supervisor, "default_nodes", lambda: {**real, "search": lambda state: {"retrieval": empty}})
+    app = AppTest.from_file(APP, default_timeout=30).run()
+    app.text_input[0].set_value(typo)
+    next(b for b in app.button if b.label == "확인").click().run()
+
+    assert not app.exception
+    assert [w.value for w in app.warning] == ["보류 (확정하지 않음)"]
+    assert any("에페드린" in i.value and "다시 질문" in i.value for i in app.info)
+    assert any("목록에서 확인되지 않은 성분" in i.value and "반입할 수 있다는 뜻은 아닙니다" in i.value for i in app.info)
+    assert not app.error and not app.success
