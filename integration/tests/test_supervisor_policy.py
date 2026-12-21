@@ -46,7 +46,7 @@ def llm(action, mode="none", reason="이유"):
 
 @pytest.mark.parametrize(
     ("question_type", "expected"),
-    [("status", "graph"), ("basis", "hybrid"), ("law", "vector")],
+    [("status", "graph"), ("basis", "hybrid"), ("law", "hybrid")],
 )
 def test_first_search_rule_follows_question_type(question_type, expected):
     assert rule_choice("first_search", state(interpretation=interp(question_type))) == ("search", expected)
@@ -176,7 +176,7 @@ def test_decide_rejects_wrong_mode_for_action():
 @pytest.mark.parametrize("garbage", [{}, {"action": "search"}, {"action": "answer", "search_mode": "none", "reason": ""}, "text"])
 def test_decide_garbage_falls_back_to_rule(garbage):
     d = decide("first_search", state(interpretation=interp("law")), ask=lambda system, summary: garbage)
-    assert (d.action, d.search_mode, d.source) == ("search", "vector", "rule")
+    assert (d.action, d.search_mode, d.source) == ("search", "hybrid", "rule")
 
 
 def test_decide_llm_exception_falls_back_to_rule():
