@@ -47,7 +47,7 @@ SET r.title = '시행규칙 제44조의3 제' + toString(r.paragraph) + '항 제
 """
 
 # 관계 한글 캡션. HAS_VERSION과 BASED_ON은 위 MERGE에서 설정하고, 나머지는 여기서 설정한다.
-# CONTAINS는 현재 0건이며 승인된 뒤 적재되면 같은 캡션이 붙는다.
+# CONTAINS는 load_contains.py가 승인 연결만 올리며 같은 캡션을 붙인다.
 REL_LABEL_KO = {"BLOCKED_BY": "차단 근거", "RELEASED_BY": "해제 근거", "CONTAINS": "포함 성분"}
 
 

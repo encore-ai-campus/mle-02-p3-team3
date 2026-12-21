@@ -1,0 +1,35 @@
+{"id": "jh-st-01", "question": "요힘빈 들어간 차 지금 들여와도 되나요?", "question_type": "status", "source": "종혁 12/21 독립 문장(프롬프트를 보지 않고 작성)"}
+{"id": "jh-st-02", "question": "2025년 6월 기준으로 파피씨드는 차단 목록에 있었나요?", "question_type": "status", "source": "종혁 12/21 독립 문장(프롬프트를 보지 않고 작성)"}
+{"id": "jh-st-03", "question": "삼씨 오일 판매하려는데 막혀 있는 성분인가요?", "question_type": "status", "source": "종혁 12/21 독립 문장(프롬프트를 보지 않고 작성)"}
+{"id": "jh-st-04", "question": "석류피 추출물이 반입 금지 대상에 올라 있나요?", "question_type": "status", "source": "종혁 12/21 독립 문장(프롬프트를 보지 않고 작성)"}
+{"id": "jh-st-05", "question": "지난달에 풀린 성분이라고 들었는데 마황은 이제 괜찮은 건가요?", "question_type": "status", "source": "종혁 12/21 독립 문장(프롬프트를 보지 않고 작성)"}
+{"id": "jh-st-06", "question": "에보디아민 반입 가능 여부 알려주세요.", "question_type": "status", "source": "종혁 12/21 독립 문장(프롬프트를 보지 않고 작성)"}
+{"id": "jh-st-07", "question": "곤약 분말은 해외직구 식품으로 팔아도 되나요?", "question_type": "status", "source": "종혁 12/21 독립 문장(프롬프트를 보지 않고 작성)"}
+{"id": "jh-st-08", "question": "2024년 12월 31일에는 라즈베리 케톤이 차단 상태였나요?", "question_type": "status", "source": "종혁 12/21 독립 문장(프롬프트를 보지 않고 작성)"}
+{"id": "jh-st-09", "question": "시부트라민 함유 제품은 통관이 가능한가요?", "question_type": "status", "source": "종혁 12/21 독립 문장(프롬프트를 보지 않고 작성)"}
+{"id": "jh-st-10", "question": "실데나필은 오늘 기준으로 막힌 성분 맞죠?", "question_type": "status", "source": "종혁 12/21 독립 문장(프롬프트를 보지 않고 작성)"}
+{"id": "jh-ba-01", "question": "요힘빈이 왜 반입차단 성분이 됐는지 근거 법령까지 알려주세요.", "question_type": "basis", "source": "종혁 12/21 독립 문장(프롬프트를 보지 않고 작성)"}
+{"id": "jh-ba-02", "question": "에보디아민이 시행규칙 제44조의3 몇 호에 해당해서 막힌 건가요?", "question_type": "basis", "source": "종혁 12/21 독립 문장(프롬프트를 보지 않고 작성)"}
+{"id": "jh-ba-03", "question": "마황이 차단된 이유를 조문 출처와 함께 설명해 주세요.", "question_type": "basis", "source": "종혁 12/21 독립 문장(프롬프트를 보지 않고 작성)"}
+{"id": "jh-ba-04", "question": "석류피가 지정된 근거 공고가 뭔가요?", "question_type": "basis", "source": "종혁 12/21 독립 문장(프롬프트를 보지 않고 작성)"}
+{"id": "jh-ba-05", "question": "'Single Extract' 제품이 막힌 이유와 근거 조문이 궁금해요.", "question_type": "basis", "source": "종혁 12/21 독립 문장(프롬프트를 보지 않고 작성)"}
+{"id": "jh-ba-06", "question": "라즈베리 케톤이 언제부터 어떤 근거로 차단됐는지 경로까지 보여주세요.", "question_type": "basis", "source": "종혁 12/21 독립 문장(프롬프트를 보지 않고 작성)"}
+{"id": "jh-ba-07", "question": "파피씨드가 조건부로 분류된 법적 근거가 어디에 있나요?", "question_type": "basis", "source": "종혁 12/21 독립 문장(프롬프트를 보지 않고 작성)"}
+{"id": "jh-ba-08", "question": "곤약 성분이 목록에 오른 호는 어느 조항에서 나온 건가요?", "question_type": "basis", "source": "종혁 12/21 독립 문장(프롬프트를 보지 않고 작성)"}
+{"id": "jh-ba-09", "question": "프로바이오틱스 제품에 들어간 성분 중 차단된 게 있다면 그 근거 법도 같이 알려주세요.", "question_type": "basis", "source": "종혁 12/21 독립 문장(프롬프트를 보지 않고 작성)"}
+{"id": "jh-ba-10", "question": "삼씨가 막힌 이유가 시행규칙에 적혀 있는 건가요, 아니면 다른 법에서 온 건가요?", "question_type": "basis", "source": "종혁 12/21 독립 문장(프롬프트를 보지 않고 작성)"}
+{"id": "jh-la-01", "question": "반입차단 성분의 지정을 해제하는 기준은 어떻게 되나요?", "question_type": "law", "source": "종혁 12/21 독립 문장(프롬프트를 보지 않고 작성)"}
+{"id": "jh-la-02", "question": "시행규칙 제44조의3 제1항 제2호에는 뭐라고 쓰여 있나요?", "question_type": "law", "source": "종혁 12/21 독립 문장(프롬프트를 보지 않고 작성)"}
+{"id": "jh-la-03", "question": "해외직구 식품 반입 차단 제도는 어떤 법에 근거를 두고 있나요?", "question_type": "law", "source": "종혁 12/21 독립 문장(프롬프트를 보지 않고 작성)"}
+{"id": "jh-la-04", "question": "위해식품 판매 금지를 정한 제25조의3은 무엇을 규정하나요?", "question_type": "law", "source": "종혁 12/21 독립 문장(프롬프트를 보지 않고 작성)"}
+{"id": "jh-la-05", "question": "지정 공고가 나면 언제부터 효력이 생기나요?", "question_type": "law", "source": "종혁 12/21 독립 문장(프롬프트를 보지 않고 작성)"}
+{"id": "jh-la-06", "question": "고시로 정한 차단 성분 목록을 바꾸려면 법적으로 어떤 절차가 필요한가요?", "question_type": "law", "source": "종혁 12/21 독립 문장(프롬프트를 보지 않고 작성)"}
+{"id": "jh-la-07", "question": "조건부 지정 성분이라는 건 법에서 어떤 의미인가요?", "question_type": "law", "source": "종혁 12/21 독립 문장(프롬프트를 보지 않고 작성)"}
+{"id": "jh-la-08", "question": "식품 해외직구 대행업자가 지켜야 할 의무가 법에 어떻게 적혀 있나요?", "question_type": "law", "source": "종혁 12/21 독립 문장(프롬프트를 보지 않고 작성)"}
+{"id": "jh-la-09", "question": "지정되기 전에 등록된 제품은 법에서 어떻게 다루나요?", "question_type": "law", "source": "종혁 12/21 독립 문장(프롬프트를 보지 않고 작성)"}
+{"id": "jh-la-10", "question": "법령에서 말하는 '반입'의 정의가 무엇인가요?", "question_type": "law", "source": "종혁 12/21 독립 문장(프롬프트를 보지 않고 작성)"}
+{"id": "jh-un-01", "question": "이거 되나요?", "question_type": "unclear", "source": "종혁 12/21 독립 문장(프롬프트를 보지 않고 작성)"}
+{"id": "jh-un-02", "question": "오늘 점심 뭐 먹을까요?", "question_type": "unclear", "source": "종혁 12/21 독립 문장(프롬프트를 보지 않고 작성)"}
+{"id": "jh-un-03", "question": "그거 아까 말한 거 다시 알려줘요", "question_type": "unclear", "source": "종혁 12/21 독립 문장(프롬프트를 보지 않고 작성)"}
+{"id": "jh-un-04", "question": "asdf 반입", "question_type": "unclear", "source": "종혁 12/21 독립 문장(프롬프트를 보지 않고 작성)"}
+{"id": "jh-un-05", "question": "배송비가 얼마나 나올까요?", "question_type": "unclear", "source": "종혁 12/21 독립 문장(프롬프트를 보지 않고 작성)"}

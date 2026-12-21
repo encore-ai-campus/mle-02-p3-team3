@@ -1,0 +1,296 @@
+﻿no,spelling,candidate_canonical_id,name_ko,name_en,how,products,claude,codex,decision
+1,Yohimbine,ING-000213,요힘빈,Yohimbine,std,409,MATCH,MATCH,MATCH
+2,sildenafil,ING-000180,실데나필,Sildenafil,std,335,MATCH,MATCH,MATCH
+3,L-Citrulline,ING-000175,시트룰린,L-citrulline,std,286,MATCH,MATCH,MATCH
+4,Melatonin,ING-000119,멜라토닌,Melatonin,std,266,MATCH,MATCH,MATCH
+5,tadalafil,ING-000255,타다라필,Tadalafil,std,257,MATCH,MATCH,MATCH
+6,sennoside,ING-000167,센노사이드,Sennoside,std,249,MATCH,MATCH,MATCH
+7,icarine,ING-000222,이카린,Icarine,std,235,MATCH,MATCH,MATCH
+8,sibutramine,ING-000173,시부트라민,Sibutramine,std,165,MATCH,MATCH,MATCH
+9,Horny Goat Weed,ING-000222,이카린,Icarine,alias,127,HOLD,HOLD,HOLD
+10,Bacopa,ING-000132,바코파,Bacopa,std,123,MATCH,MATCH,MATCH
+11,Gymnema Sylvestre,ING-000062,당살초,Gymnema Sylvestre,std,107,MATCH,MATCH,MATCH
+12,Muira Puama,ING-000125,무이라 푸아마,Muira Puama,std,105,MATCH,MATCH,MATCH
+13,Synephrine,ING-000172,시네프린,Synephrine,std,101,MATCH,MATCH,MATCH
+14,Black Cohosh,ING-000153,블랙코호시,Black Cohosh,std,95,MATCH,MATCH,MATCH
+15,5-HTP,ING-000011,5-하이드록시트립토판,5-Hydroxytryptophan,alias,94,MATCH,MATCH,MATCH
+16,Theobromine,ING-000261,테오브로민,Theobromine,std,82,MATCH,MATCH,MATCH
+17,cascara sagrada,ING-000239,카스카로사이드,Cascaroside,alias,80,HOLD,HOLD,HOLD
+18,5-Hydroxytryptophan,ING-000011,5-하이드록시트립토판,5-Hydroxytryptophan,std,54,MATCH,MATCH,MATCH
+19,Buchu leaf,ING-000150,부추,Buchu leaf,std,54,MATCH,HOLD,HOLD
+20,Catuaba,ING-000240,카투아바,Catuaba,std,54,MATCH,MATCH,MATCH
+21,DHEA,ING-000091,디하이드로에피안드로스테론,Dehydroepiandrosterone,alias,46,MATCH,MATCH,MATCH
+22,phenolphthaleine,ING-000274,페놀프탈레인,Phenolphthaleine,std,46,MATCH,MATCH,MATCH
+23,Goldenseal Root,ING-000037,골든실 루트(뿌리),Goldenseal Root,std,43,MATCH,MATCH,MATCH
+24,Echinacea spp.,ING-000201,에키네시아속,Echinacea spp.,std,42,MATCH,MATCH,MATCH
+25,Magnolia,ING-000315,후박(껍질),Magnolia,std,40,HOLD,HOLD,HOLD
+26,Vinpocetine,ING-000157,빈포세틴,Vinpocetine,std,40,MATCH,MATCH,MATCH
+27,Epimedium,ING-000222,이카린,Icarine,alias,39,HOLD,HOLD,HOLD
+28,N-acetyl-cysteine,ING-000203,엔아세틸시스테인,N-acetyl-cysteine,std,39,MATCH,MATCH,MATCH
+29,Slippery Elm,ING-000057,느릅나무,Slippery Elm,std,38,MATCH,MATCH,MATCH
+30,CBD,ING-000063,대마(「마약류 관리에 관한 법률」제2조제4호에 해당되는 것),Cannabis sativa L,alias,36,MATCH,HOLD,HOLD
+31,Pygeum Africanum,ING-000301,피지움(껍질),Pygeum Africanum,std,36,MATCH,HOLD,HOLD
+32,CBN,ING-000063,대마(「마약류 관리에 관한 법률」제2조제4호에 해당되는 것),Cannabis sativa L,alias,34,MATCH,HOLD,HOLD
+33,L-dopa,ING-000204,엘-도파,L-dopa,std,34,MATCH,MATCH,MATCH
+34,Chanca Piedra,ING-000231,찬카 피에드라,Chanca Piedra,std,33,MATCH,MATCH,MATCH
+35,Lithium,ING-000102,리튬,Lithium,std,33,MATCH,MATCH,MATCH
+36,Andrographis,ING-000232,천심련,Andrographis,std,32,MATCH,MATCH,MATCH
+37,Citicoline,ING-000176,시티콜린,Citicoline,std,32,MATCH,MATCH,MATCH
+38,Shilajit,ING-000181,실라짓,Shilajit,std,32,MATCH,MATCH,MATCH
+39,Senna,ING-000167,센노사이드,Sennoside,alias,30,HOLD,HOLD,HOLD
+40,Agmatine Sulfate,ING-000183,아그마틴,Agmatine Sulfate,std,28,MATCH,MATCH,MATCH
+41,Cat's Claw,ING-000243,캣츠클로,Cat's Claw,std,28,MATCH,MATCH,MATCH
+42,Desulfonylchlorosildenafil,ING-000067,데설포닐클로로실데나필,Desulfonylchlorosildenafil,std,28,MATCH,MATCH,MATCH
+43,Para-aminobenzoic acid,ING-000272,파바,Para-aminobenzoic acid,std,28,MATCH,MATCH,MATCH
+44,Diclofenac,ING-000088,디클로페낙,Diclofenac,std,25,MATCH,MATCH,MATCH
+45,Diindolylmethane,ING-000084,디인돌리메탄,Diindolylmethane,std,25,MATCH,MATCH,MATCH
+46,Rhubarb,ING-000064,대황,Rhubarb,std,25,MATCH,MATCH,MATCH
+47,Charcoal,ING-000168,숯,Charcoal,std,24,MATCH,MATCH,MATCH
+48,PABA,ING-000272,파바,Para-aminobenzoic acid,alias,24,MATCH,MATCH,MATCH
+49,Dexamethasone,ING-000074,덱사메타손,Dexamethasone,std,23,MATCH,MATCH,MATCH
+50,White Willow,ING-000316,흰버드나무,White willow,std,23,MATCH,MATCH,MATCH
+51,DIM,ING-000084,디인돌리메탄,Diindolylmethane,alias,21,MATCH,MATCH,MATCH
+52,Pueraria mirifica,ING-000281,푸에라리아 미리피카,Pueraria mirifica,std,21,MATCH,MATCH,MATCH
+53,Cascaroside,ING-000239,카스카로사이드,Cascaroside,std,20,MATCH,MATCH,MATCH
+54,CBG,ING-000063,대마(「마약류 관리에 관한 법률」제2조제4호에 해당되는 것),Cannabis sativa L,alias,20,MATCH,HOLD,HOLD
+55,Phellodendron,ING-000313,황백,Phellodendron,std,20,MATCH,MATCH,MATCH
+56,Yohimbe,ING-000213,요힘빈,Yohimbine,alias,19,MATCH,HOLD,HOLD
+57,Kavain,ING-000237,"카바카바(뿌리, 잎, 줄기)",Kava kava,alias,18,HOLD,HOLD,HOLD
+58,N-desmethylsildenafil,ING-000024,N-데스메틸실데나필,N-desmethylsildenafil,std,18,MATCH,MATCH,MATCH
+59,Butea superba,ING-000151,부티수퍼바,Butea superba,std,17,MATCH,MATCH,MATCH
+60,Hemp,ING-000161,삼씨 * 식품의 기준 및 규격에 적합한 제품은 제외,Hemp,std,16,MATCH,MATCH,MATCH
+61,Deanol,ING-000083,디아놀,Deanol,std,15,MATCH,MATCH,MATCH
+62,Forsythia suspensa,ING-000205,연교(열매),Forsythia suspensa,std,15,MATCH,MATCH,MATCH
+63,Horse Chestnut,ING-000162,서양칠엽수,Horse Chestnut,std,15,MATCH,MATCH,MATCH
+64,N-acetyl-L-cysteine,ING-000203,엔아세틸시스테인,N-acetyl-cysteine,alias,15,MATCH,MATCH,MATCH
+65,THC,ING-000063,대마(「마약류 관리에 관한 법률」제2조제4호에 해당되는 것),Cannabis sativa L,alias,15,MATCH,HOLD,HOLD
+66,Fucoxanthin,ING-000282,푸코잔틴,Fucoxanthin,std,14,MATCH,MATCH,MATCH
+67,Velvet bean,ING-000204,엘-도파,L-dopa,alias,14,HOLD,HOLD,HOLD
+68,7-Hydroxymitragynine,ING-000013,7-히드록시미트라지닌,7-Hydroxymitragynine,std,13,MATCH,MATCH,MATCH
+69,7-Keto-DHEA,ING-000091,디하이드로에피안드로스테론,Dehydroepiandrosterone,alias,13,HOLD,HOLD,HOLD
+70,HHC,ING-000063,대마(「마약류 관리에 관한 법률」제2조제4호에 해당되는 것),Cannabis sativa L,alias,13,MATCH,HOLD,HOLD
+71,덱사메타손,ING-000074,덱사메타손,Dexamethasone,std,13,MATCH,MATCH,MATCH
+72,Citrulline Malate,ING-000175,시트룰린,L-citrulline,alias,12,MATCH,HOLD,HOLD
+73,DMAE,ING-000083,디아놀,Deanol,alias,12,MATCH,MATCH,MATCH
+74,Mesembrine,ING-000109,메셈브린,Mesembrine,std,12,MATCH,MATCH,MATCH
+75,Ostarine,ING-000209,오스타린,Ostarine,std,12,MATCH,MATCH,MATCH
+76,delta-8-THC,ING-000063,대마(「마약류 관리에 관한 법률」제2조제4호에 해당되는 것),Cannabis sativa L,alias,11,MATCH,HOLD,HOLD
+77,PEA,ING-000277,페닐에틸아민,Phenylethylamine,alias,11,HOLD,MATCH,HOLD
+78,Terminalia arjuna,ING-000257,테르미날리아 아르주나,Terminalia arjuna,std,11,MATCH,MATCH,MATCH
+79,디메틸치오실데나필,ING-000082,디메틸치오실데나필,Dimethylthiosildenafil,std,11,MATCH,MATCH,MATCH
+80,인도사목,ING-000224,인도사목,Indian Snake Root,std,11,MATCH,MATCH,MATCH
+81,GW 501516,ING-000236,카다린,Cardarine,alias,10,MATCH,MATCH,MATCH
+82,Mitragynine,ING-000130,미트라지닌,Mitragynine,std,10,MATCH,MATCH,MATCH
+83,Chloropretadalafil,ING-000250,클로로프레타다라필,Chloropretadalafil,std,9,MATCH,MATCH,MATCH
+84,Codeine,ING-000244,코데인,Codeine,std,9,MATCH,MATCH,MATCH
+85,Guggul(resin),ING-000124,몰약,Guggul(resin),std,8,MATCH,HOLD,HOLD
+86,Kava kava,ING-000237,"카바카바(뿌리, 잎, 줄기)",Kava kava,std,8,MATCH,MATCH,MATCH
+87,MK-677,ING-000055,누트라볼,Nutrabol,alias,8,MATCH,MATCH,MATCH
+88,Phenibut,ING-000275,페니부트,Phenibut,std,8,MATCH,MATCH,MATCH
+89,Testosterone 17-propionate,ING-000260,테스토스테론 및 그 유사물질,Testosterone,alias,8,MATCH,MATCH,MATCH
+90,CBDA,ING-000063,대마(「마약류 관리에 관한 법률」제2조제4호에 해당되는 것),Cannabis sativa L,alias,7,MATCH,MATCH,MATCH
+91,desmethylsibutramine,ING-000070,데스메틸시부트라민,Desmethylsibutramine,std,7,MATCH,MATCH,MATCH
+92,Dimethylaminoethanol,ING-000083,디아놀,Deanol,alias,7,MATCH,MATCH,MATCH
+93,Fluoxetine,ING-000295,플루옥세틴,Fluoxetine,std,7,MATCH,MATCH,MATCH
+94,germanium,ING-000033,게르마늄,Germanium,std,7,MATCH,MATCH,MATCH
+95,LGD-4033,ING-000098,리간드롤,Ligandrol,alias,7,MATCH,MATCH,MATCH
+96,Ligustrum Berry,ING-000099,리구스트룸 베리,Ligustrum Berry,std,7,MATCH,MATCH,MATCH
+97,MK 2866,ING-000209,오스타린,Ostarine,alias,7,MATCH,MATCH,MATCH
+98,Pinellia Tuber,ING-000133,반하,Pinellia Tuber,std,7,MATCH,MATCH,MATCH
+99,Rauwolfia,ING-000224,인도사목,Indian Snake Root,alias,7,MATCH,MATCH,MATCH
+100,디클로페낙,ING-000088,디클로페낙,Diclofenac,std,7,MATCH,MATCH,MATCH
+101,에페드린,ING-000202,에페드린,Ephedrine,std,7,MATCH,MATCH,MATCH
+102,플루옥세틴,ING-000295,플루옥세틴,Fluoxetine,std,7,MATCH,MATCH,MATCH
+103,Andarine,ING-000195,안다린,Andarine,std,6,MATCH,MATCH,MATCH
+104,Anemarrhennae asphodelides,ING-000229,지모,Anemarrhennae asphodelides,std,6,MATCH,MATCH,MATCH
+105,Boldione,ING-000147,볼디온,Boldione,std,6,MATCH,MATCH,MATCH
+106,Morphine,ING-000121,모르핀,Morphine,std,6,MATCH,MATCH,MATCH
+107,orlistat,ING-000207,오르리스타트,Orlistat,std,6,MATCH,MATCH,MATCH
+108,Rauwolscine,ING-000213,요힘빈,Yohimbine,alias,6,HOLD,HOLD,HOLD
+109,Seman Pruni,ING-000075,도인,Seman Pruni,std,6,MATCH,MATCH,MATCH
+110,Thebaine,ING-000258,테바인,Thebaine,std,6,MATCH,MATCH,MATCH
+111,Vervain,ING-000135,"버바인(지상부, 꽃)",Vervain,std,6,MATCH,MATCH,MATCH
+112,Acetaminophen,ING-000190,아세트아미노펜,Acetaminophen,std,5,MATCH,MATCH,MATCH
+113,Arjuna,ING-000257,테르미날리아 아르주나,Terminalia arjuna,alias,5,MATCH,MATCH,MATCH
+114,Buckthorn,ING-000136,버크톤(껍질),Buckthorn,std,5,MATCH,MATCH,MATCH
+115,Butterfly Pea,ING-000137,버터플라이 피,Butterfly Pea,std,5,MATCH,MATCH,MATCH
+116,Couch Grass,ING-000032,개밀,Couch Grass,std,5,MATCH,MATCH,MATCH
+117,demethyltadalafil,ING-000065,데메칠타다라필,Demethyltadalafil,std,5,MATCH,MATCH,MATCH
+118,didesmethylsibutramine,ING-000080,디데스메틸시부트라민,Didesmethylsibutramine,std,5,MATCH,MATCH,MATCH
+119,Furosemide,ING-000280,푸로세미드,Furosemide,std,5,MATCH,MATCH,MATCH
+120,Indian Snake Root,ING-000224,인도사목,Indian Snake Root,std,5,MATCH,MATCH,MATCH
+121,magnoflorine,ING-000313,황백,Phellodendron,alias,5,HOLD,HOLD,HOLD
+122,Phenylethylamine,ING-000277,페닐에틸아민,Phenylethylamine,std,5,MATCH,MATCH,MATCH
+123,Phyllanthus amarus,ING-000231,찬카 피에드라,Chanca Piedra,alias,5,MATCH,HOLD,HOLD
+124,RAD-140,ING-000259,테스토론,Testolone,alias,5,MATCH,MATCH,MATCH
+125,Rauwolfia vomitoria,ING-000224,인도사목,Indian Snake Root,alias,5,MATCH,MATCH,MATCH
+126,Red root bark,ING-000093,레드 루트,Red root bark,std,5,MATCH,HOLD,HOLD
+127,Testosterone,ING-000260,테스토스테론 및 그 유사물질,Testosterone,std,5,MATCH,MATCH,MATCH
+128,치오실데나필,ING-000233,치오실데나필,Thiosildenafil,std,5,MATCH,MATCH,MATCH
+129,하이드록시치오호모실데나필,ING-000305,하이드록시치오호모실데나필,Hydroxythiohomosildenafil,std,5,MATCH,MATCH,MATCH
+130,하이드록시호모실데나필,ING-000307,하이드록시호모실데나필,Hydroxyhomosildenafil,std,5,MATCH,MATCH,MATCH
+131,1-Androstenedione,ING-000002,1-안드로스테네디온,1-Androstenedione,std,4,MATCH,MATCH,MATCH
+132,Boldenone,ING-000146,볼데논,Boldenone,std,4,MATCH,MATCH,MATCH
+133,Cistanchis Herba,ING-000217,육종용,Cistanchis Herba,std,4,MATCH,MATCH,MATCH
+134,Dolomite,ING-000134,백운석,Dolomite,std,4,MATCH,MATCH,MATCH
+135,Guggulsterones,ING-000124,몰약,Guggul(resin),alias,4,HOLD,HOLD,HOLD
+136,Lobelia,ING-000096,로벨리아,Lobelia,std,4,MATCH,MATCH,MATCH
+137,Magnolia Officinalis,ING-000315,후박(껍질),Magnolia,alias,4,HOLD,MATCH,HOLD
+138,Methocarbamol,ING-000114,메토카르바몰,Methocarbamol,std,4,MATCH,MATCH,MATCH
+139,oxilofrine,ING-000110,메칠시네프린,methylsynephrine,alias,4,MATCH,HOLD,HOLD
+140,SR 9009,ING-000171,스테나볼릭,Stenabolic,alias,4,MATCH,MATCH,MATCH
+141,Tianeptine,ING-000270,티아넵틴,Tianeptine,std,4,MATCH,MATCH,MATCH
+142,vardenafil,ING-000131,바데나필,Vardenafil,std,4,MATCH,MATCH,MATCH
+143,YK-11,ING-000129,미오스틴,Myostine,alias,4,MATCH,MATCH,MATCH
+144,음양곽,ING-000222,이카린,Icarine,alias,4,HOLD,HOLD,HOLD
+145,Activated Charcoal,ING-000168,숯,Charcoal,alias,3,MATCH,MATCH,MATCH
+146,Anemarrhena asphodeloides,ING-000229,지모,Anemarrhennae asphodelides,alias,3,MATCH,MATCH,MATCH
+147,Benzylsibutramine,ING-000142,벤질시부트라민,Benzylsibutramine,std,3,MATCH,MATCH,MATCH
+148,Betel nut,ING-000156,빈랑자,Betel nut,std,3,MATCH,MATCH,MATCH
+149,Cardarine,ING-000236,카다린,Cardarine,std,3,MATCH,MATCH,MATCH
+150,CBGA,ING-000063,대마(「마약류 관리에 관한 법률」제2조제4호에 해당되는 것),Cannabis sativa L,alias,3,MATCH,HOLD,HOLD
+151,Club moss,ING-000165,석송,Club moss,std,3,MATCH,MATCH,MATCH
+152,Dehydroepiandrosterone,ING-000091,디하이드로에피안드로스테론,Dehydroepiandrosterone,std,3,MATCH,MATCH,MATCH
+153,Gravel Root,ING-000309,향등골나무,Gravel Root,std,3,MATCH,MATCH,MATCH
+154,Kratom,ING-000246,크라톰,Kratom,std,3,MATCH,MATCH,MATCH
+155,lidocaine,ING-000100,리도카인,Lidocaine,std,3,MATCH,MATCH,MATCH
+156,Maral Root,ING-000103,마랄 루트,Maral root,std,3,MATCH,MATCH,MATCH
+157,Methandrostenolone,ING-000111,메탄드로스테놀론,Methandrostenolone,std,3,MATCH,MATCH,MATCH
+158,Mitragyna Speciosa,ING-000246,크라톰,Kratom,alias,3,MATCH,MATCH,MATCH
+159,Noopept,ING-000056,누펩트,Noopept,std,3,MATCH,MATCH,MATCH
+160,Poppy,ING-000273,파피씨드 * 식품의 기준 및 규격에 적합한 제품은 제외,Poppy,std,3,MATCH,MATCH,MATCH
+161,Psilocyn,ING-000159,사일로신,Psilocyn,std,3,MATCH,MATCH,MATCH
+162,Rhaponticum Carthamoides,ING-000103,마랄 루트,Maral root,alias,3,MATCH,HOLD,HOLD
+163,S4,ING-000195,안다린,Andarine,alias,3,HOLD,HOLD,HOLD
+164,stanozolol,ING-000170,스타노졸롤,Stanozolol,std,3,MATCH,MATCH,MATCH
+165,Tejocote root,ING-000263,테호코테,Tejocote root,std,3,MATCH,HOLD,HOLD
+166,Testosterone decanoate,ING-000260,테스토스테론 및 그 유사물질,Testosterone,alias,3,MATCH,MATCH,MATCH
+167,THC(delta-9-THC),ING-000063,대마(「마약류 관리에 관한 법률」제2조제4호에 해당되는 것),Cannabis sativa L,alias,3,MATCH,HOLD,HOLD
+168,THCA,ING-000063,대마(「마약류 관리에 관한 법률」제2조제4호에 해당되는 것),Cannabis sativa L,alias,3,MATCH,HOLD,HOLD
+169,Theophylline,ING-000262,테오필린,Theophylline,std,3,MATCH,MATCH,MATCH
+170,β-PEA,ING-000277,페닐에틸아민,Phenylethylamine,alias,3,MATCH,MATCH,MATCH
+171,구연산실데나필,ING-000039,구연산실데나필,Sildenafil citrate,std,3,MATCH,MATCH,MATCH
+172,노르카르보데나필,ING-000071,데스메틸카보데나필,Desmethylcarbodenafil,alias,3,MATCH,MATCH,MATCH
+173,노르타다라필,ING-000065,데메칠타다라필,Demethyltadalafil,alias,3,MATCH,MATCH,MATCH
+174,다폭세틴,ING-000061,다폭세틴,Dapoxetine,std,3,MATCH,MATCH,MATCH
+175,테오필린,ING-000262,테오필린,Theophylline,std,3,MATCH,MATCH,MATCH
+176,"Androst-3,5-diene-7,17-dione",ING-000005,"3,17-케토-에티오콜레트리엔, 아로마타제 억제제","3,17-keto-etiocholetriene",alias,2,MATCH,MATCH,MATCH
+177,Cascabela thevetia,ING-000048,노랑협죽도,Cascabela thevetia,std,2,MATCH,MATCH,MATCH
+178,Cha de Bugre,ING-000230,차드부그레,Cha De bugre,std,2,MATCH,MATCH,MATCH
+179,dapoxetine,ING-000061,다폭세틴,Dapoxetine,std,2,MATCH,MATCH,MATCH
+180,Diphenhydramine,ING-000089,디펜하이드라민,Diphenhydramine,std,2,MATCH,MATCH,MATCH
+181,DMAA,ING-000001,"1,3-디메틸아밀아민, 1,3-디메틸부틸아민, 1,5-디메틸헥실아민(옥토드린)","1,3-Dimethylamylamine, 1,3-Dimethylbutylamine, 1,5-Dimethylhexylamine(Octodrine)",alias,2,MATCH,MATCH,MATCH
+182,Ephedrine,ING-000202,에페드린,Ephedrine,std,2,MATCH,MATCH,MATCH
+183,Epiandrosterone,ING-000091,디하이드로에피안드로스테론,Dehydroepiandrosterone,alias,2,HOLD,MATCH,HOLD
+184,Epimedium sagittatum,ING-000222,이카린,Icarine,alias,2,HOLD,HOLD,HOLD
+185,Galantamine,ING-000031,갈란타민,Galantamine,std,2,MATCH,MATCH,MATCH
+186,Hoodia Cactus powder,ING-000314,후디아,Hoodia Cactus powder,std,2,MATCH,MATCH,MATCH
+187,hydroxythiohomosildenafil,ING-000305,하이드록시치오호모실데나필,Hydroxythiohomosildenafil,std,2,MATCH,MATCH,MATCH
+188,Ligandrol,ING-000098,리간드롤,Ligandrol,std,2,MATCH,MATCH,MATCH
+189,lovastatin,ING-000095,로바스타틴,Lovastatin,std,2,MATCH,MATCH,MATCH
+190,Piroxicam,ING-000300,피록시캄,Piroxicam,std,2,MATCH,MATCH,MATCH
+191,Radix morindae officinalis,ING-000271,파극천,Radix morindae officinalis,std,2,MATCH,MATCH,MATCH
+192,Rauwolfia serpentina,ING-000224,인도사목,Indian Snake Root,alias,2,MATCH,MATCH,MATCH
+193,Silver,ING-000218,은,Silver,std,2,MATCH,MATCH,MATCH
+194,아미노타다라필,ING-000185,아미노타다라필,Amino tadalafil,std,2,MATCH,MATCH,MATCH
+195,아세트아미노펜,ING-000190,아세트아미노펜,Acetaminophen,std,2,MATCH,MATCH,MATCH
+196,카보데나필,ING-000238,카보데나필,Carbodenafil,std,2,MATCH,MATCH,MATCH
+197,클로로프레타다라필,ING-000250,클로로프레타다라필,Chloropretadalafil,std,2,MATCH,MATCH,MATCH
+198,피록시캄,ING-000300,피록시캄,Piroxicam,std,2,MATCH,MATCH,MATCH
+199,17-one,ING-000091,디하이드로에피안드로스테론,Dehydroepiandrosterone,alias,1,HOLD,HOLD,HOLD
+200,19-Norandrostenedione,ING-000004,19-노르안드로스테네디온,19-Norandrostenedione,std,1,MATCH,MATCH,MATCH
+201,2-Phenethylamine,ING-000277,페닐에틸아민,Phenylethylamine,alias,1,MATCH,MATCH,MATCH
+202,3Beta-hydroxy-5alpha-androstan-17-one,ING-000091,디하이드로에피안드로스테론,Dehydroepiandrosterone,alias,1,HOLD,HOLD,HOLD
+203,3b-hydroxy-androst-1-ene-17-one,ING-000091,디하이드로에피안드로스테론,Dehydroepiandrosterone,alias,1,HOLD,HOLD,HOLD
+204,3b-hydroxy-androst-4-ene-17-one,ING-000091,디하이드로에피안드로스테론,Dehydroepiandrosterone,alias,1,HOLD,HOLD,HOLD
+205,3b-Hydroxy-androst-5-ene-17-one,ING-000091,디하이드로에피안드로스테론,Dehydroepiandrosterone,alias,1,MATCH,HOLD,HOLD
+206,4-Acetoxy-DET,ING-000010,4-아세톡시 디이티,4-Acetoxy-DET,std,1,MATCH,MATCH,MATCH
+207,4-Acetoxy-DMT,ING-000009,4-아세톡시 디엠티,4-Acetoxy-DMT,std,1,MATCH,MATCH,MATCH
+208,4-아미노안티피린,ING-000008,4-아미노안티피린,4-Aminoantipyrine,std,1,MATCH,MATCH,MATCH
+209,ACP-105,ING-000014,ACP-105,ACP-105,std,1,MATCH,MATCH,MATCH
+210,Aminophylline,ING-000186,아미노필린,Aminophylline,std,1,MATCH,MATCH,MATCH
+211,Azelastine,ING-000194,아젤라스틴,Azelastine,std,1,MATCH,MATCH,MATCH
+212,Belladonna,ING-000145,벨라돈나,Belladonna,std,1,MATCH,MATCH,MATCH
+213,Bergenin,ING-000139,베르기닌,Bergenin,std,1,MATCH,MATCH,MATCH
+214,Betamethasone,ING-000141,베타메타손,Betamethasone,std,1,MATCH,MATCH,MATCH
+215,Bisacodyl,ING-000154,비사코딜,Bisacodyl,std,1,MATCH,MATCH,MATCH
+216,Bisprenortadalafil,ING-000155,비스프레노르타다라필,Bisprenortadalafil,std,1,MATCH,MATCH,MATCH
+217,Black Catechu,ING-000188,아선약,Catechu,alias,1,MATCH,MATCH,MATCH
+218,Bupropion,ING-000152,부프로피온,Bupropion,std,1,MATCH,MATCH,MATCH
+219,Caesalpinia,ING-000179,실거리나무속,Caesalpinia,std,1,MATCH,MATCH,MATCH
+220,Candle bush,ING-000167,센노사이드,Sennoside,alias,1,HOLD,HOLD,HOLD
+221,Catechu,ING-000188,아선약,Catechu,std,1,MATCH,MATCH,MATCH
+222,Colt's foot,ING-000038,관동,Colt's foot,std,1,MATCH,MATCH,MATCH
+223,Cyanotis Vaga,ING-000174,시아노티스 베가,Cyanotis Vaga,std,1,MATCH,MATCH,MATCH
+224,desisobutylbenzylsibutramine,ING-000142,벤질시부트라민,Benzylsibutramine,alias,1,HOLD,MATCH,HOLD
+225,Desoxy-D2PM,ING-000072,데스옥시-디2피엠,Desoxy-D2PM,std,1,MATCH,MATCH,MATCH
+226,Dexamethasone 21-acetate,ING-000074,덱사메타손,Dexamethasone,alias,1,MATCH,HOLD,HOLD
+227,DMBA,ING-000001,"1,3-디메틸아밀아민, 1,3-디메틸부틸아민, 1,5-디메틸헥실아민(옥토드린)","1,3-Dimethylamylamine, 1,3-Dimethylbutylamine, 1,5-Dimethylhexylamine(Octodrine)",alias,1,MATCH,MATCH,MATCH
+228,Ebony,ING-000199,에보니,Ebony,std,1,MATCH,MATCH,MATCH
+229,Epimedium brevicornum,ING-000222,이카린,Icarine,alias,1,HOLD,HOLD,HOLD
+230,flibanserin,ING-000299,플리벤서린,Flibanserin,std,1,MATCH,MATCH,MATCH
+231,Forsythia Fructus,ING-000205,연교(열매),Forsythia suspensa,alias,1,MATCH,MATCH,MATCH
+232,glibenclamide,ING-000041,글리벤클라미드,Glibenclamide,std,1,MATCH,MATCH,MATCH
+233,Griffonia,ING-000011,5-하이드록시트립토판,5-Hydroxytryptophan,alias,1,HOLD,HOLD,HOLD
+234,GW-1516,ING-000236,카다린,Cardarine,alias,1,MATCH,MATCH,MATCH
+235,Hydrastine,ING-000037,골든실 루트(뿌리),Goldenseal Root,alias,1,HOLD,HOLD,HOLD
+236,Hydrochlorothiazide,ING-000303,하이드로클로로티아자이드,Hydrochlorothiazide,std,1,MATCH,MATCH,MATCH
+237,Icaritin,ING-000221,이카리틴,Icaritin,std,1,MATCH,MATCH,MATCH
+238,Indomethacin,ING-000223,인도메타신,Indomethacin,std,1,MATCH,MATCH,MATCH
+239,lesser periwinkle,ING-000157,빈포세틴,Vinpocetine,alias,1,HOLD,HOLD,HOLD
+240,Leuzea carthamoides,ING-000103,마랄 루트,Maral root,alias,1,MATCH,HOLD,HOLD
+241,Ligustrum Fruit,ING-000099,리구스트룸 베리,Ligustrum Berry,alias,1,MATCH,MATCH,MATCH
+242,Mamushi,ING-000160,살모사,Mamushi,std,1,MATCH,MATCH,MATCH
+243,Mefenamic acid,ING-000118,메페남산,Mefenamic acid,std,1,MATCH,MATCH,MATCH
+244,Meloxicam,ING-000120,멜록시캄,Meloxicam,std,1,MATCH,MATCH,MATCH
+245,Methamphetamine,ING-000115,메트암페타민,Methamphetamine,std,1,MATCH,MATCH,MATCH
+246,Methylsynephrine,ING-000110,메칠시네프린,methylsynephrine,std,1,MATCH,MATCH,MATCH
+247,Montanoa Tomentosa,ING-000123,몬타노아,Montanoa,alias,1,MATCH,MATCH,MATCH
+248,Morinda Root,ING-000271,파극천,Radix morindae officinalis,alias,1,MATCH,MATCH,MATCH
+249,Mucuna Pruriens seed,ING-000204,엘-도파,L-dopa,alias,1,HOLD,HOLD,HOLD
+250,Nandrolone,ING-000044,난드롤론,Nandrolone,std,1,MATCH,MATCH,MATCH
+251,Nandrolone(M1),ING-000045,난드롤론 대사체1,Nandrolone(M1),std,1,MATCH,MATCH,MATCH
+252,N-desmethylsibutramine,ING-000070,데스메틸시부트라민,Desmethylsibutramine,alias,1,MATCH,MATCH,MATCH
+253,Nortadalafil,ING-000065,데메칠타다라필,Demethyltadalafil,alias,1,MATCH,MATCH,MATCH
+254,N-Phenyl Propoxyphenyl Carbodenafil,ING-000026,N-페닐프로폭시페닐 카보데나필,N-phenylpropoxyphenylcarbodenafil,std,1,MATCH,MATCH,MATCH
+255,N-에틸타다라필,ING-000025,N-에틸타다라필,N-ethyltadalafil,std,1,MATCH,MATCH,MATCH
+256,Omeprazole,ING-000208,오메프라졸,Omeprazole,std,1,MATCH,MATCH,MATCH
+257,O-propyl vardenafil,ING-000027,O-프로필 바데나필,O-propyl vardenafil,std,1,MATCH,MATCH,MATCH
+258,Phenylbutazone,ING-000276,페닐부타존,Phenylbutazone,std,1,MATCH,MATCH,MATCH
+259,Prednisolone 21-acetate,ING-000284,프레드니솔론,Prednisolone,alias,1,MATCH,HOLD,HOLD
+260,Prednisone,ING-000283,프레드니손,Prednisone,std,1,MATCH,MATCH,MATCH
+261,Promethazine,ING-000285,프로메타진,Promethazine,std,1,MATCH,MATCH,MATCH
+262,Rhamnus frangula,ING-000136,버크톤(껍질),Buckthorn,alias,1,MATCH,HOLD,HOLD
+263,Rhizoma Anemarrhenae,ING-000229,지모,Anemarrhennae asphodelides,alias,1,MATCH,MATCH,MATCH
+264,Stenabolic,ING-000171,스테나볼릭,Stenabolic,std,1,MATCH,MATCH,MATCH
+265,Testolone,ING-000259,테스토론,Testolone,std,1,MATCH,MATCH,MATCH
+266,Testosterone Phenylpropionate,ING-000260,테스토스테론 및 그 유사물질,Testosterone,alias,1,MATCH,HOLD,HOLD
+267,Trenbolone,ING-000266,트렌볼론,Trenbolone,std,1,MATCH,MATCH,MATCH
+268,Veratrum,ING-000138,베라트룸,Veratrum,std,1,MATCH,MATCH,MATCH
+269,Verbena,ING-000135,"버바인(지상부, 꽃)",Vervain,alias,1,MATCH,HOLD,HOLD
+270,글리피짓,ING-000043,글리피짓,Glipizide,std,1,MATCH,MATCH,MATCH
+271,다이피론,ING-000060,다이피론,Dipyrone,std,1,MATCH,MATCH,MATCH
+272,데스메틸시부트라민,ING-000070,데스메틸시부트라민,Desmethylsibutramine,std,1,MATCH,MATCH,MATCH
+273,데스메틸카보데나필,ING-000071,데스메틸카보데나필,Desmethylcarbodenafil,std,1,MATCH,MATCH,MATCH
+274,디니트로페놀,ING-000079,디니트로페놀,Dinitrophenol,std,1,MATCH,MATCH,MATCH
+275,로카세린,ING-000097,로카세린,Lorcaserin,std,1,MATCH,MATCH,MATCH
+276,리도카인,ING-000100,리도카인,Lidocaine,std,1,MATCH,MATCH,MATCH
+277,멜록시캄,ING-000120,멜록시캄,Meloxicam,std,1,MATCH,MATCH,MATCH
+278,"베타메타손 17,21-디프로피오네이트",ING-000141,베타메타손,Betamethasone,alias,1,MATCH,HOLD,HOLD
+279,벤질시부트라민,ING-000142,벤질시부트라민,Benzylsibutramine,std,1,MATCH,MATCH,MATCH
+280,벤프로페린,ING-000144,벤프로페린,Benproperine,std,1,MATCH,MATCH,MATCH
+281,살모사,ING-000160,살모사,Mamushi,std,1,MATCH,MATCH,MATCH
+282,설포아일데나필,ING-000166,설포아일데나필,Sulfoaildenafil,std,1,MATCH,MATCH,MATCH
+283,시트룰린,ING-000175,시트룰린,L-citrulline,std,1,MATCH,MATCH,MATCH
+284,아염소산나트륨,ING-000193,아염소산나트륨,Sodium chlorite,std,1,MATCH,MATCH,MATCH
+285,암페타민,ING-000197,암페타민,Amphetamine,std,1,MATCH,MATCH,MATCH
+286,요힘빈,ING-000213,요힘빈,Yohimbine,std,1,MATCH,MATCH,MATCH
+287,인도메타신,ING-000223,인도메타신,Indomethacin,std,1,MATCH,MATCH,MATCH
+288,타펜타돌,ING-000256,타펜타돌,Tapentadol,std,1,MATCH,MATCH,MATCH
+289,토피라메이트,ING-000264,토피라메이트,Topiramate,std,1,MATCH,MATCH,MATCH
+290,트라마돌,ING-000265,트라마돌,Tramadol,std,1,MATCH,MATCH,MATCH
+291,파라세타몰,ING-000190,아세트아미노펜,Acetaminophen,alias,1,MATCH,MATCH,MATCH
+292,푸로세미드,ING-000280,푸로세미드,Furosemide,std,1,MATCH,MATCH,MATCH
+293,프로폭시치오실데나필,ING-000286,프로폭시치오실데나필,Propoxythiosildenafil,std,1,MATCH,MATCH,MATCH
+294,호모실데나필,ING-000310,호모실데나필,Homosildenafil,std,1,MATCH,MATCH,MATCH
+295,호모타다라필,ING-000311,호모타다라필,Homotadalafil,std,1,MATCH,MATCH,MATCH
