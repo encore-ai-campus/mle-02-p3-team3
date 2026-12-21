@@ -58,8 +58,21 @@ def label(node_id: str, names: dict[str, str]) -> str:
 
 
 def ask(question: str, as_of: date | None, use_llm: bool) -> dict:
-    """그래프를 한 번 실행합니다. LLM 해석을 끄면 단어 규칙만 씁니다."""
-    graph = build_graph() if use_llm else build_graph(default_nodes())
+    """그래프를 한 번 실행합니다. LLM을 끄면 단어 규칙만 쓰고 법령 질문은 분류하지 않습니다."""
+    if use_llm:
+        # 지연 import: LLM을 끈 실행은 Writer를 읽지 않습니다.
+        from members.reasoning.agent import interpret_node
+        from members.reasoning.tools.write_law import llm_law_writer_node
+
+        graph = build_graph(
+            {
+                **default_nodes(),
+                "interpret": interpret_node,
+                "law_writer": llm_law_writer_node,
+            }
+        )
+    else:
+        graph = build_graph(default_nodes())
     return graph.invoke(initial_state(question, as_of, read_question=not use_llm))
 
 
@@ -133,7 +146,7 @@ def show(state: dict) -> None:
 
 def main() -> None:
     st.title("반입차단 성분 근거 추적")
-    use_llm = st.sidebar.toggle("LLM 질문 해석 사용", value=False)
+    use_llm = st.sidebar.toggle("LLM 사용 (질문 해석·법령 설명)", value=False)
 
     for example in EXAMPLES:
         if st.button(example):
