@@ -113,11 +113,11 @@ def test_bad_explanation_twice_holds_r5(monkeypatch, supervise):
     assert final["verdict"].status == "HOLD" and final["verdict"].hold_reasons == [ReasonCode.R5]
 
 
-def test_supervisor_records_vector_first_for_law_question(monkeypatch):
+def test_supervisor_records_hybrid_first_for_law_question(monkeypatch):
     write, _ = _writer([GOOD])
     final, _ = _run(monkeypatch, write=write, supervise=True)
     first = final["decisions"][0]
-    assert (first.point, first.action, first.search_mode) == ("first_search", "search", "vector")
+    assert (first.point, first.action, first.search_mode) == ("first_search", "search", "hybrid")
 
 
 def test_no_chunks_falls_back_once_then_holds_without_writing(monkeypatch):
@@ -126,7 +126,7 @@ def test_no_chunks_falls_back_once_then_holds_without_writing(monkeypatch):
     assert visited == [] and calls == []
     assert final["verdict"].status == "HOLD" and final["verdict"].message == NO_BASIS_MESSAGE
     assert [(d.point, d.action, d.search_mode) for d in final["decisions"]][:2] == [
-        ("first_search", "search", "vector"),
+        ("first_search", "search", "hybrid"),
         ("gate1", "fallback", "hybrid"),
     ]
 
