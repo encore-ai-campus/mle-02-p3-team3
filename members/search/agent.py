@@ -31,6 +31,8 @@ _SNAPSHOT_DATE = date(2026, 12, 13)
 _RESOLVER: EntityResolver | None = None
 _DRIVER: Any = None
 _LOG = logging.getLogger(__name__)
+_APPROVAL_MARK = "검수 승인 성분"
+_ID_MARK = re.compile(r"\(ING-\d{6}\)")
 
 _MENTION_BOUNDARY = r"""[\s,.;:!?()\[\]{}<>"'“”‘’|/\\]"""
 _NAME_SEPARATORS = r"[\s\-‐‑‒–—―−·ㆍ]*"
@@ -180,6 +182,20 @@ def _as_date(value: Any) -> date | None:
     return None
 
 
+def _source_text(value: Any) -> str:
+    """원천 값에서 승인 표기와 `(ING-…)` 모양 문자열을 지웁니다.
+
+    Gate 2와 추론이 제품 근거 글에서 승인 연결을 읽으므로, 그 표기는 검색만 붙일 수 있어야 합니다.
+    지운 자리에 표기가 다시 만들어질 수 있어 남지 않을 때까지 반복합니다.
+    """
+    text = str(value)
+    while True:
+        cleaned = _ID_MARK.sub("", text.replace(_APPROVAL_MARK, ""))
+        if cleaned == text:
+            return text
+        text = cleaned
+
+
 def _evidence(candidate: dict[str, Any], resolver: EntityResolver) -> Evidence | None:
     """Return evidence from the resolver's source row, without asserting a graph node."""
     entity_id = candidate["id"]
@@ -207,9 +223,9 @@ def _evidence(candidate: dict[str, Any], resolver: EntityResolver) -> Evidence |
         return None
     # CONTAINS links are unreviewed, so product evidence must not imply its
     # source ingredient string as a verified product-to-ingredient relation.
-    facts = [row["name"]]
+    facts = [_source_text(row["name"])]
     if row.get("registered_at"):
-        facts.append(f"목록 등록일 {row['registered_at']}")
+        facts.append(f"목록 등록일 {_source_text(row['registered_at'])}")
     return Evidence(
         evidence_id=entity_id,
         source="block_product",
@@ -377,7 +393,7 @@ def search_node(state) -> dict[str, RetrievalResult]:
                 evidence = _evidence({"kind": "성분", "id": ingredient_id}, resolver)
                 entities.append(ingredient_id)
                 nodes[ingredient_id] = evidence
-                names.append(f"{resolver.ingredients[ingredient_id]['name']}({ingredient_id})")
+                names.append(f"{_source_text(resolver.ingredients[ingredient_id]['name'])}({ingredient_id})")
             product_node = nodes[entity_id]
             nodes[entity_id] = product_node.model_copy(
                 update={"text": f"{product_node.text}; 검수 승인 성분: {', '.join(names)}"}
