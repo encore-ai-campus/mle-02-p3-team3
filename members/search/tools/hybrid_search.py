@@ -3,7 +3,7 @@
     (ArticleVersion)-[:EVIDENCED_BY]->(Chunk {embedding})  <- 벡터 인덱스 chunk_embedding
 
 질문 벡터는 부르는 쪽이 넘기며 여기서는 API를 부르지 않습니다. 결과는 `law_search.search_law_chunks`와 같은
-모양의 Evidence입니다. 아직 검색 노드에 연결하지 않았습니다(Aura에 인덱스를 만든 뒤 붙입니다).
+모양의 Evidence입니다. 검색 노드는 법령 질문의 `vector`·`hybrid` 검색에서 이 순위를 씁니다.
 """
 
 from __future__ import annotations
