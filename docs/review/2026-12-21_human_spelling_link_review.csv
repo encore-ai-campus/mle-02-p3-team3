@@ -1,0 +1,598 @@
+﻿match_tier,product_id,product_ingredient_text,candidate_canonical_id,product_source_ingredients,review_status,reviewer,decision
+2,MFDS-PRD-20175613,cascara sagrada,ING-000239,cascara sagrada,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20175614,cascara sagrada,ING-000239,cascara sagrada,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20175620,cascara sagrada,ING-000239,cascara sagrada,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20175621,cascara sagrada,ING-000239,cascara sagrada,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20175655,Horny goat weed,ING-000222,Horny goat weed,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20175659,cascara sagrada,ING-000239,cascara sagrada,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20175707,horny goat weed,ING-000222,"Yohimbine, horny goat weed, dhea",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20175708,cascara sagrada,ING-000239,cascara sagrada,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20175740,Rhaponticum Carthamoides,ING-000103,Rhaponticum Carthamoides,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20175771,cascara sagrada,ING-000239,cascara sagrada,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20175776,Horny Goat Weed,ING-000222,"Horny Goat Weed, PABA, Pygeum Africanum (bark), Catuaba, Muira Puama(leaf), Bacopa Monnieri",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20175818,horny goat weed,ING-000222,horny goat weed,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20175819,Horny goat weed,ING-000222,"Horny goat weed, Muira puma",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20175858,oxilofrine,ING-000110,"Yohimbine, Synephrine, 테오필린, oxilofrine, β-methylphenylethylamine",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20175861,Horny goat weed,ING-000222,"Horny goat weed, Tongkat ali",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20175869,Horny goat weed,ING-000222,"Horny goat weed, Tongkat ali, Muira puma",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20175875,cascara sagrada,ING-000239,cascara sagrada,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20175885,horny goat weed,ING-000222,"Yohimbine, horny goat weed",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20175890,Horny goat weed,ING-000222,Horny goat weed,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20175892,7-Keto DHEA,ING-000091,7-Keto DHEA,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20175903,cascara sagrada,ING-000239,cascara sagrada,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20175908,cascara sagrada,ING-000239,cascara sagrada,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20175937,cascara sagrada,ING-000239,"Synephrine, cascara sagrada, sennoside",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20175970,horny goat weed,ING-000222,horny goat weed,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20175971,Horny goat weed,ING-000222,Horny goat weed,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20176013,cascara sagrada,ING-000239,cascara sagrada,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20176030,horny goat weed,ING-000222,"Yohimbine, horny goat weed",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20176032,cascara sagrada,ING-000239,cascara sagrada,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20176047,PEA,ING-000277,PEA,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20176050,음양곽,ING-000222,"Yohimbine, 음양곽",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20176108,cascara sagrada,ING-000239,cascara sagrada,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20176124,Citrulline malate,ING-000175,"Citrulline malate, Creatine monohydrate,Rhodiola Extract",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20176139,Buchu Leaf,ING-000150,Buchu Leaf,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20176159,Buchu Leaf,ING-000150,"melatonin, Buchu Leaf",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20176189,cascara sagrada,ING-000239,"sennoside, cascara sagrada",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20176207,Red Root bark,ING-000093,"Buckthorn Extract bark, Red Root bark",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20176210,cascara sagrada,ING-000239,cascara sagrada,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20176248,cascara sagrada,ING-000239,cascara sagrada,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20176261,Horny Goat Weed,ING-000222,Horny Goat Weed,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20176262,Horny goat weed,ING-000222,Horny goat weed,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20176290,Horny Goat Weed,ING-000222,"Horny Goat Weed, Muira puma, Ashwaganda",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20176349,cascara sagrada,ING-000239,cascara sagrada,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20176351,cascara sagrada,ING-000239,cascara sagrada,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20176464,cascara sagrada,ING-000239,cascara sagrada,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20176522,음양곽,ING-000222,음양곽,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20176542,cascara sagrada,ING-000239,"sennoside, cascara sagrada",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20176543,cascara sagrada,ING-000239,cascara sagrada,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20176592,magnoflorine,ING-000313,magnoflorine,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20176608,cascara sagrada,ING-000239,cascara sagrada,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20176682,cascara sagrada,ING-000239,cascara sagrada,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20176687,magnoflorine,ING-000313,magnoflorine,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20176745,Buchu leaf,ING-000150,"sennoside, cascara sagrada, White wiIIow bark extract, Buchu leaf, Couch grass",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20176745,cascara sagrada,ING-000239,"sennoside, cascara sagrada, White wiIIow bark extract, Buchu leaf, Couch grass",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20176822,PEA,ING-000277,"BMPEA, PEA",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20176848,Epimedium,ING-000222,"Muira puma, Epimedium",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20176886,cascara sagrada,ING-000239,cascara sagrada,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20176912,cascara sagrada,ING-000239,cascara sagrada,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20176923,음양곽,ING-000222,음양곽,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20176931,horny goat weed,ING-000222,"horny goat weed, black cohosh",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20176932,Horny goat weed,ING-000222,Horny goat weed,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20176957,PEA,ING-000277,PEA,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20176958,pea,ING-000277,"Yohimbine, pea",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20177018,음양곽,ING-000222,음양곽,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20177023,cascara sagrada,ING-000239,cascara sagrada,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20187029,horny goat weed,ING-000222,"horny goat weed, muira puama",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20187031,oxilofrine,ING-000110,oxilofrine,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20187032,kavain,ING-000237,kavain,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20187034,horny goat weed,ING-000222,horny goat weed,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20187036,horny goat weed,ING-000222,"horny goat weed, muira puama",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20187038,buchu leaf,ING-000150,"Yohimbine, buchu leaf, magnolia, white willow bark",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20187038,magnolia,ING-000315,"Yohimbine, buchu leaf, magnolia, white willow bark",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20187041,horny goat weed,ING-000222,"horny goat weed, muira puama",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20187042,horny goat weed,ING-000222,horny goat weed,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20187044,horny goat weed,ING-000222,"Yohimbine, horny goat weed",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20187045,horny goat weed,ING-000222,horny goat weed,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20187047,horny goat weed,ING-000222,horny goat weed,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20187048,cascara sagrada,ING-000239,"cascara sagrada, sennoside",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20187081,horny goat weed,ING-000222,horny goat weed,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20187082,cascara sagrada,ING-000239,"cascara sagrada, gymnema sylvestre",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20187086,horny goat weed,ING-000222,"horny goat weed, muira puama",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20187091,horny goat weed,ING-000222,horny goat weed,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20187107,buchu leaf,ING-000150,buchu leaf,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20187154,horny goat weed,ING-000222,horny goat weed,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20187162,buchu leaf,ING-000150,buchu leaf,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20187227,7-keto-dhea,ING-000091,7-keto-dhea,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20187232,Oxilofrine,ING-000110,"Yohimbine, Ephedrine, Oxilofrine",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20187354,7-keto-DHEA,ING-000091,7-keto-DHEA,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20187356,7-keto-DHEA,ING-000091,7-keto-DHEA,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20187404,7-keto-dhea,ING-000091,7-keto-dhea,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20187405,7-keto-dhea,ING-000091,7-keto-dhea,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20187411,cascara sagrada,ING-000239,cascara sagrada,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20197499,cascara sagrada,ING-000239,cascara sagrada,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20197516,Horny Goat Weed,ING-000222,Horny Goat Weed,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20197517,Horny Goat Weed,ING-000222,Horny Goat Weed,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20197567,Pygeum Africanum,ING-000301,Pygeum Africanum,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20197582,7-keto-DHEA,ING-000091,"Yohimbine, 7-keto-DHEA",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20197587,Oxilofrine,ING-000110,"Yohimbine, Synephrine, 암페타민, Oxilofrine",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20197595,Kavain,ING-000237,Kavain,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20197596,Kavain,ING-000237,Kavain,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20197597,Kavain,ING-000237,Kavain,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20197608,cascara sagrada,ING-000239,cascara sagrada,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20197609,Magnoflorine,ING-000313,"icarine, Magnoflorine",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20197625,7-keto-DHEA,ING-000091,7-keto-DHEA,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20197631,Kavain,ING-000237,Kavain,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20197633,Kavain,ING-000237,Kavain,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20197650,Horny Goat Weed,ING-000222,"sildenafil, Horny Goat Weed",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20197678,Kavain,ING-000237,Kavain,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20197679,Kavain,ING-000237,Kavain,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20197680,Kavain,ING-000237,Kavain,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20197681,Kavain,ING-000237,Kavain,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20197682,Kavain,ING-000237,Kavain,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20197683,Kavain,ING-000237,Kavain,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20197710,Cascara Sagrada,ING-000239,"Cascara Sagrada, Slippery Elm",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20197726,cascara sagrada,ING-000239,cascara sagrada,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20197727,cascara sagrada,ING-000239,cascara sagrada,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20197759,PEA,ING-000277,"PEA, DMAA",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20197785,7-Keto-DHEA,ING-000091,7-Keto-DHEA,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20197786,7-Keto-DHEA,ING-000091,7-Keto-DHEA,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20197787,7-Keto-DHEA,ING-000091,7-Keto-DHEA,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20197788,7-Keto-DHEA,ING-000091,7-Keto-DHEA,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20207863,cascara sagrada,ING-000239,cascara sagrada,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20207881,cascara sagrada,ING-000239,"sennoside, cascara sagrada",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20207890,cascara sagrada,ING-000239,cascara sagrada,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20207903,Kavain,ING-000237,Kavain,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20207908,cascara sagrada,ING-000239,"sennoside, cascara sagrada",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20207911,cascara sagrada,ING-000239,cascara sagrada,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20207912,cascara sagrada,ING-000239,cascara sagrada,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20207958,Magnoflorine,ING-000313,"icarine, Yohimbine, Magnoflorine",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20208013,PEA,ING-000277,PEA,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20208059,Tejocote root,ING-000263,"Tejocote root, Cascabela thevetia",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20208068,S4,ING-000195,S4,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20208075,S4,ING-000195,"MK 2866, S4",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20208079,S4,ING-000195,S4,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20208092,cascara sagrada,ING-000239,"sennoside, cascara sagrada",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20208098,magnoflorine,ING-000313,"icarine, magnoflorine, Echinacoside",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20208125,cascara sagrada,ING-000239,cascara sagrada,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20208127,Magnolia,ING-000315,"melatonin, Magnolia",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20208158,PEA,ING-000277,"PEA, Fucoxanthin",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20208206,"베타메타손 17,21-디프로피오네이트",ING-000141,"베타메타손 17,21-디프로피오네이트",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20218274,PEA,ING-000277,"PEA, Yohimbine, Synephrine",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20218291,Horny Goat Weed,ING-000222,Horny Goat Weed,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20218315,CBD,ING-000063,CBD,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20218354,Buchu leaf,ING-000150,Buchu leaf,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20218355,Buchu leaf,ING-000150,Buchu leaf,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20218357,Buchu leaf,ING-000150,Buchu leaf,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20218358,Buchu leaf,ING-000150,Buchu leaf,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20218395,PEA,ING-000277,"PEA, White Willow bark",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20218450,cascara sagrada,ING-000239,cascara sagrada,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20218455,Kavain,ING-000237,Kavain,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20218457,cascara sagrada,ING-000239,cascara sagrada,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20218480,cascara sagrada,ING-000239,"sennoside, cascara sagrada",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20218516,Cascara Sagrada,ING-000239,Cascara Sagrada,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20218536,cascara sagrada,ING-000239,cascara sagrada,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20218545,Rauwolscine,ING-000213,Rauwolscine,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20218555,Horny Goat Weed,ING-000222,"Horny Goat Weed, Mucuna Pruriens, DHEA",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20218556,Horny Goat Weed,ING-000222,"Horny Goat Weed, Mucuna Pruriens, Muira Puama",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20218577,CBD,ING-000063,CBD,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20218585,Horny Goat Weed,ING-000222,Horny Goat Weed,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20218588,desisobutylbenzylsibutramine,ING-000142,"sibutramine, desisobutylbenzylsibutramine",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20218609,cascara sagrada,ING-000239,"sennoside, cascara sagrada",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20218629,Pygeum Africanum,ING-000301,Pygeum Africanum,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20218672,cascara sagrada,ING-000239,cascara sagrada,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20218693,cascara sagrada,ING-000239,"sennoside, cascara sagrada",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20218694,cascara sagrada,ING-000239,"sennoside, cascara sagrada",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20218719,cascara sagrada,ING-000239,cascara sagrada,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20218729,Tejocote root,ING-000263,Tejocote root,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20218747,Buchu Leaf,ING-000150,Buchu Leaf,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20218755,Buchu Leaf,ING-000150,Buchu Leaf,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20218757,Buchu Leaf,ING-000150,Buchu Leaf,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20218761,cascara sagrada,ING-000239,"cascara sagrada, sennoside",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20218779,cascara sagrada,ING-000239,"cascara sagrada, Slippery Elm",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20218828,Buchu Leaf,ING-000150,Buchu Leaf,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20218830,Kavain,ING-000237,Kavain,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20218833,cascara sagrada,ING-000239,"cascara sagrada, NAC(N-acetyl-L-cysteine)",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20218849,Kavain,ING-000237,Kavain,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20228882,Pygeum Africanum,ING-000301,Pygeum Africanum,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20228919,Buchu Leaf,ING-000150,"Pygeum Africanum, Buchu Leaf, Goldenseal root, Cat's Claw",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20228919,Pygeum Africanum,ING-000301,"Pygeum Africanum, Buchu Leaf, Goldenseal root, Cat's Claw",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20228923,Pygeum Africanum,ING-000301,"Pygeum Africanum, Goldenseal root",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20228924,Buchu Leaf,ING-000150,"Pygeum Africanum, Buchu Leaf, Goldenseal root, Cat's Claw",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20228924,Pygeum Africanum,ING-000301,"Pygeum Africanum, Buchu Leaf, Goldenseal root, Cat's Claw",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20228929,Pygeum Africanum,ING-000301,Pygeum Africanum,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20228930,Pygeum Africanum,ING-000301,Pygeum Africanum,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20228931,Buchu Leaf,ING-000150,"Pygeum Africanum, Buchu Leaf, Cat's Claw",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20228931,Pygeum Africanum,ING-000301,"Pygeum Africanum, Buchu Leaf, Cat's Claw",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20228932,Pygeum Africanum,ING-000301,Pygeum Africanum,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20228933,Pygeum Africanum,ING-000301,Pygeum Africanum,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20228937,Pygeum Africanum,ING-000301,"Pygeum Africanum, Buchu, Cat's Claw",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20228938,Pygeum Africanum,ING-000301,Pygeum Africanum,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20228962,Horny Goat Weed,ING-000222,"Horny Goat Weed, Mucuna pruriens, Diindolylmethane(DIM)",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20228964,Horny Goat Weed,ING-000222,"Testosterone 17-propionate, Horny Goat Weed",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20228968,Horny Goat Weed,ING-000222,Horny Goat Weed,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20228969,Horny Goat Weed,ING-000222,Horny Goat Weed,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20228970,Horny Goat Weed,ING-000222,"Horny Goat Weed, Muira Puama",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20228984,Horny Goat Weed,ING-000222,"Horny Goat Weed, Muira Puama",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20228990,Horny Goat Weed,ING-000222,Horny Goat Weed,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20229003,Horny Goat Weed,ING-000222,Horny Goat Weed,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20229004,Horny Goat Weed,ING-000222,Horny Goat Weed,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20229016,Horny Goat Weed,ING-000222,Horny Goat Weed,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20229036,Magnolia,ING-000315,"5-HTP(5-Hydroxytrytophan), Magnolia, Bacopa, Mucuna pruriens",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20229052,Phyllanthus amarus,ING-000231,"Andrographis, Phyllanthus amarus",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20229055,Horny Goat Weed,ING-000222,Horny Goat Weed,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20229059,Horny Goat Weed,ING-000222,Horny Goat Weed,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20229060,Horny Goat Weed,ING-000222,"Yohimbine, Horny Goat Weed",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20229062,Horny Goat Weed,ING-000222,"Horny Goat Weed, Muira Puama",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20229063,Horny Goat Weed,ING-000222,"Yohimbine, Horny Goat Weed",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20229064,Horny Goat Weed,ING-000222,Horny Goat Weed,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20229067,Horny Goat Weed,ING-000222,"Horny Goat Weed, Muira Puama",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20229072,Horny Goat Weed,ING-000222,"Horny Goat Weed, Muira Puama",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20229073,Horny Goat Weed,ING-000222,"Horny Goat Weed, L-Citrulline",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20229078,Kavain,ING-000237,Kavain,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20229079,Kavain,ING-000237,Kavain,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20229082,Horny Goat Weed,ING-000222,"Horny Goat Weed, Catuaba",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20229085,Horny Goat Weed,ING-000222,Horny Goat Weed,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20229086,Horny Goat Weed,ING-000222,Horny Goat Weed,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20229087,Horny Goat Weed,ING-000222,Horny Goat Weed,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20229090,Horny Goat Weed,ING-000222,Horny Goat Weed,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20229093,Horny Goat Weed,ING-000222,Horny Goat Weed,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20229094,Horny Goat Weed,ING-000222,Horny Goat Weed,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20229097,Horny Goat Weed,ING-000222,Horny Goat Weed,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20229099,Horny Goat Weed,ING-000222,Horny Goat Weed,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20229105,Horny Goat Weed,ING-000222,Horny Goat Weed,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20229106,Horny Goat Weed,ING-000222,"Horny Goat Weed, Diindolylmethane(DIM)",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20229124,Horny Goat Weed,ING-000222,"Horny Goat Weed, L-Citrulline",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20229134,Horny Goat Weed,ING-000222,"Horny Goat Weed, Muira Puama",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20229135,Cascara Sagrada,ING-000239,"Sennoside, Cascara Sagrada",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20230117,Horny Goat Weed,ING-000222,"Yohimbine, Horny Goat Weed",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20230118,Horny Goat Weed,ING-000222,"Horny Goat Weed, Muira Puama, Mucuna Pruriens",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20230129,Horny Goat Weed,ING-000222,"Horny Goat Weed, Muira Puama",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20230130,Horny Goat Weed,ING-000222,"Horny Goat Weed, Muira Puama",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20230132,Horny Goat Weed,ING-000222,Horny Goat Weed,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20230152,Horny Goat Weed,ING-000222,Horny Goat Weed,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20230153,Horny Goat Weed,ING-000222,Horny Goat Weed,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20230154,Horny Goat Weed,ING-000222,"sildenafil, desulfonylchlorosildenafil, Horny Goat Weed",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20230155,Horny Goat Weed,ING-000222,"Horny Goat Weed, Muira Puama",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20230156,Horny Goat Weed,ING-000222,Horny Goat Weed,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20230157,Horny Goat Weed,ING-000222,"Horny Goat Weed, DHEA(Dehydroepiandrosterone)",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20230161,Horny Goat Weed,ING-000222,Horny Goat Weed,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20230162,cascara sagrada,ING-000239,cascara sagrada,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20230163,cascara sagrada,ING-000239,cascara sagrada,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20230164,cascara sagrada,ING-000239,cascara sagrada,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20230220,Phyllanthus amarus,ING-000231,"Andrographis, Phyllanthus amarus",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20230410,Horny Goat Weed,ING-000222,"Horny Goat Weed, Muira Puama, Mucuna Pruriens",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20230432,cascara sagrada,ING-000239,"sennoside, cascara sagrada, Slippery Elm, Rhubarb",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20230460,Magnolia Officinalis,ING-000315,"Phellodendron amurense, Magnolia Officinalis",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20230617,Epimedium,ING-000222,"L-Citrulline, Black cohosh, Epimedium",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20230619,Epimedium,ING-000222,"L-Citrulline, Black cohosh, Epimedium",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20230620,Epimedium,ING-000222,"L-Citrulline, Black cohosh, Epimedium",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20230621,Epimedium,ING-000222,"L-Citrulline, Black cohosh, Epimedium",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20230622,Epimedium,ING-000222,"L-Citrulline, Epimedium",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20230623,Horny goat weed,ING-000222,"Muira puama, Horny goat weed",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20230631,Horny goat weed,ING-000222,"Muira puama, Horny goat weed",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20230632,Epimedium,ING-000222,"L-Citrulline, Black cohosh, Epimedium",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20230636,Epimedium,ING-000222,"L-Citrulline, Epimedium",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20230637,Epimedium,ING-000222,"L-Citrulline, Black cohosh, Epimedium",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20230638,Epimedium,ING-000222,"L-Citrulline, Black cohosh, Epimedium",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20230640,Epimedium,ING-000222,"L-Citrulline, Black cohosh, Epimedium",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20230646,Senna,ING-000167,Senna,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20230647,Buchu Leaf,ING-000150,"Senna, Cascara Sagrada, Buchu Leaf, Slippery Elm",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20230647,Senna,ING-000167,"Senna, Cascara Sagrada, Buchu Leaf, Slippery Elm",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20230647,Cascara Sagrada,ING-000239,"Senna, Cascara Sagrada, Buchu Leaf, Slippery Elm",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20230649,Cascara Sagrada,ING-000239,"Rhubarb, Cascara Sagrada, Goldenseal root",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20230651,Senna,ING-000167,"Echinacea, Senna",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20230654,Yohimbe,ING-000213,"PEA(Phenylethylamine), Yohimbe",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20230673,3b-Hydroxy-androst-5-ene-17-one,ING-000091,"1-Androstenedione, 3b-Hydroxy-androst-5-ene-17-one, Androst-3,5-diene-7,17-dione",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20230674,3b-hydroxy-androst-4-ene-17-one,ING-000091,3b-hydroxy-androst-4-ene-17-one,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20230675,3b-hydroxy-androst-1-ene-17-one,ING-000091,"1-Androstenedione, Boldione, 3b-hydroxy-androst-1-ene-17-one",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20230682,Epiandrosterone,ING-000091,"Epiandrosterone, Rhaponticum Carthamoides",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20230682,Rhaponticum Carthamoides,ING-000103,"Epiandrosterone, Rhaponticum Carthamoides",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20230688,Epiandrosterone,ING-000091,"Testosterone Phenylpropionate, Boldenone, Boldione, 4-Androstene-3b-ol, 17-one, Epiandrosterone",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20230688,Testosterone Phenylpropionate,ING-000260,"Testosterone Phenylpropionate, Boldenone, Boldione, 4-Androstene-3b-ol, 17-one, Epiandrosterone",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20230690,3Beta-hydroxy-5alpha-androstan-17-one,ING-000091,"Testosterone 17-propionate, 3Beta-hydroxy-5alpha-androstan-17-one",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20230736,Buchu leaf,ING-000150,"Mucuna Pruriens, Rhubarb, Senna, Cascara Sagrada, Buchu leaf, White Willow",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20230736,Senna,ING-000167,"Mucuna Pruriens, Rhubarb, Senna, Cascara Sagrada, Buchu leaf, White Willow",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20230736,Cascara Sagrada,ING-000239,"Mucuna Pruriens, Rhubarb, Senna, Cascara Sagrada, Buchu leaf, White Willow",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20230737,Senna,ING-000167,"Senna, Cascara Sagrada",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20230737,Cascara Sagrada,ING-000239,"Senna, Cascara Sagrada",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20230738,Epimedium,ING-000222,Epimedium,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20230744,Leuzea carthamoides,ING-000103,"Muira Puama, Sildenafil, Desulfonylchlorosildenafil, Leuzea carthamoides",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20230745,Horny Goat Weed,ING-000222,"Sildenafil, Horny Goat Weed",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20230746,Horny Goat Weed,ING-000222,"Sildenafil, Tadalafil, Horny Goat Weed",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20230750,Epimedium brevicornum,ING-000222,"Chloropretadalafil, Demethyltadalafil, Bisprenortadalafil, Epimedium brevicornum",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20230761,Horny Goat Weed,ING-000222,"Sildenafil, Tadalafil, Horny Goat Weed",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20230763,Horny Goat Weed,ING-000222,"Mucuna Pruriens, Tadalafil, Horny Goat Weed",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20230764,epimedium,ING-000222,"Sildenafil, epimedium, Butea superba",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20230766,Horny Goat Weed,ING-000222,"Sildenafil, Epimedium sagittatum, Horny Goat Weed, Catuaba",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20230814,Epimedium,ING-000222,"Sildenafil, Epimedium",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20230815,Epimedium,ING-000222,"Sildenafil, Epimedium",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20230817,Horny Goat Weed,ING-000222,"Sildenafil, Horny Goat Weed",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20230913,Horny Goat Weed,ING-000222,"Muira Puama, Horny Goat Weed",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20231016,Magnolia,ING-000315,"Diclofenac, Dexamethasone, Magnolia",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20231040,Prednisolone 21-acetate,ING-000284,"Prednisolone 21-acetate, Agmatine Sulfate",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20231217,Horny Goat Weed,ING-000222,"Horny Goat Weed, DIM",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20231219,Velvet Bean,ING-000204,"Muira Puama, Velvet Bean, L-Citrulline, Epimedium, Catuaba",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20231219,Epimedium,ING-000222,"Muira Puama, Velvet Bean, L-Citrulline, Epimedium, Catuaba",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20231220,Velvet Bean,ING-000204,"Velvet Bean, Horny Goat Weed",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20231220,Horny Goat Weed,ING-000222,"Velvet Bean, Horny Goat Weed",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20231221,Pygeum Africanum,ING-000301,"Pygeum Africanum, DHEA, DIM",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20231223,Cascara Sagrada,ING-000239,"Cascara Sagrada, Gymnema Sylvestre",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20231228,Pygeum Africanum,ING-000301,"Pygeum Africanum, Gymnema Sylvestre",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20231229,Senna,ING-000167,Senna,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20231230,Buchu Leaf,ING-000150,"White Willow Bark, Gymnema Sylvestre, Buchu Leaf",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20231231,Senna,ING-000167,"Senna, Cat's Claw",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20231233,Horny Goat Weed,ING-000222,Horny Goat Weed,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20231234,Horny Goat Weed,ING-000222,"Horny Goat Weed, DIM, Shilajit",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20231237,Buchu Leaf,ING-000150,Buchu Leaf,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20231240,Horny Goat Weed,ING-000222,Horny Goat Weed,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20231241,Horny Goat Weed,ING-000222,Horny Goat Weed,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20231244,Epimedium sagittatum,ING-000222,Epimedium sagittatum,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20231248,Horny Goat Weed,ING-000222,"Muira Puama, Horny Goat Weed",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20231250,Horny Goat Weed,ING-000222,Horny Goat Weed,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20231251,Horny Goat Weed,ING-000222,Horny Goat Weed,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20231252,Epimedium,ING-000222,"Muira Puama, L-Citrulline, Epimedium",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20231256,Yohimbe,ING-000213,"Yohimbe, Epimedium",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20231256,Epimedium,ING-000222,"Yohimbe, Epimedium",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20231259,Horny Goat Weed,ING-000222,Horny Goat Weed,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20231273,Rauwolscine,ING-000213,"Theobromine, Synephrine, Rauwolscine",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20231274,Yohimbe,ING-000213,"Mucuna Pruriens, Yohimbe",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20231275,Senna,ING-000167,Senna,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20231279,Cascara Sagrada,ING-000239,"Activated Charcoal, Cascara Sagrada",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20231283,Horny Goat Weed,ING-000222,"Horny Goat Weed, Diindolylmethane(DIM)",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20231285,Magnolia,ING-000315,"Phellodendron, Magnolia",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20231287,Pygeum Africanum,ING-000301,Pygeum Africanum,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20231288,Pygeum Africanum,ING-000301,Pygeum Africanum,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20231289,Magnolia,ING-000315,"5-HTP(5-Hydroxytrytophan), Melatonin, Magnolia",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20231290,Magnolia,ING-000315,"Phellodendron, Magnolia",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20231292,Magnolia,ING-000315,"Rhubarb, Magnolia",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20231293,Horny Goat Weed,ING-000222,Horny Goat Weed,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20231298,Magnolia,ING-000315,"Magnolia, Vervain",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20231300,Horny Goat Weed,ING-000222,"Black cohosh, Horny Goat Weed",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20231302,Epimedium,ING-000222,Epimedium,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20231310,Horny Goat Weed,ING-000222,"Demethyltadalafil, Horny Goat Weed, Catuaba",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20231311,Horny Goat Weed,ING-000222,Horny Goat Weed,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20231316,Horny Goat Weed,ING-000222,"Mucuna Pruriens, Muira Puama, DHEA, Horny Goat Weed",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20231318,Horny Goat Weed,ING-000222,Horny Goat Weed,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20231319,Yohimbe,ING-000213,"PEA(Phenylethylamine), Yohimbe",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20231320,Yohimbe,ING-000213,"PEA(Phenylethylamine), Yohimbe",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20240050,Yohimbe,ING-000213,"Phenylethylamine, Yohimbe",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20240101,CBD,ING-000063,CBD,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20240190,Magnolia,ING-000315,"5-HTP, Magnolia, Bacopa",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20240362,CBD,ING-000063,"CBD, CBG, CBN, delta-8 THC",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20240568,Citrulline Malate,ING-000175,Citrulline Malate,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20240670,CBD,ING-000063,"CBD, CBG, CBN, THC",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20240754,CBN,ING-000063,"CBN, HHC",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20240837,Horny Goat Weed,ING-000222,Horny Goat Weed,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20240980,CBD,ING-000063,"CBD, CBN, HHC, HHC-O",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20241360,CBD,ING-000063,CBD,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20241531,Magnolia,ING-000315,"Phellodendron, Magnolia, Icarine",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20241661,CBD,ING-000063,"CBD, CBN, HHC",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20241782,CBD,ING-000063,"CBD, CBN, HHC",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20242192,Yohimbe,ING-000213,"Theobromine, N-acetyl-L-cysteine, L-Citrulline, Yohimbe",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20242240,Horny goat weed,ING-000222,Horny goat weed,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20242470,CBN,ING-000063,"CBN, HHC",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20242514,CBD,ING-000063,"CBD, CBG, CBN, HHC",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20242524,CBN,ING-000063,"CBN, HHC",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20242647,Griffonia,ING-000011,"Griffonia, DMAE",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20242724,Guggulsterones,ING-000124,Guggulsterones,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20242915,CBD,ING-000063,"CBD, CBN, THC",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20243503,CBD,ING-000063,"CBD, CBG, CBN, HHC",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20243623,CBN,ING-000063,"CBN, HHC",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20243797,Velvet bean,ING-000204,"Velvet bean, Phyllanthus amarus, Arjuna",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20243797,Phyllanthus amarus,ING-000231,"Velvet bean, Phyllanthus amarus, Arjuna",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20243856,Epimedium,ING-000222,"Sildenafil, Epimedium, Butea Superba",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20244051,Horny Goat Weed,ING-000222,Horny Goat Weed,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20244850,CBN,ING-000063,"CBN, HHC",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20245100,CBD,ING-000063,"CBD, CBG, CBN, delta-8 THC",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20245357,Senna,ING-000167,"Senna, Cascara Sagrada",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20245357,Cascara Sagrada,ING-000239,"Senna, Cascara Sagrada",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20245441,CBD,ING-000063,"CBD, Hemp",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20245656,CBD,ING-000063,"CBD, CBG, CBN, THC, Hemp",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20245842,Velvet bean,ING-000204,"Velvet bean, Citicoline, Bacopa",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20246145,CBD,ING-000063,"CBD, CBN, CBG",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20246300,Pygeum Africanum,ING-000301,Pygeum Africanum,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20246869,CBD,ING-000063,"CBD, CBG, CBN, THC, Hemp",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20247138,Velvet bean,ING-000204,"Velvet bean, Agmatine Sulfate",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20247391,Magnolia,ING-000315,Magnolia,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20247411,Magnolia,ING-000315,"5-Hydroxytryptophan, Magnolia, Poppy",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20247462,CBD,ING-000063,"CBD, CBN, Hemp, Melatonin",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20247529,Velvet bean,ING-000204,"Velvet bean, Citicoline, Bacopa",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20247963,CBD,ING-000063,"CBD, CBN, HHC",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20248047,Magnolia officinalis,ING-000315,"Phellodendron amurense, Magnolia officinalis",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20248279,Magnolia,ING-000315,"Magnolia,Icarine",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20248704,CBD,ING-000063,"CBD, CBG, CBN, Hemp",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20248916,Epimedium,ING-000222,Epimedium,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20249143,CBD,ING-000063,"CBD, CBN, HHC",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20249204,CBD,ING-000063,"CBD, CBN, Hemp",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20249223,Yohimbe,ING-000213,"PEA(Phenylethylamine), Yohimbe",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20249229,Magnolia,ING-000315,"Theobromine, Magnolia, Guggulsterone, Hoodia Cactus, Cha de Bugre",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20249296,Horny Goat Weed,ING-000222,Horny Goat Weed,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20249298,Epimedium,ING-000222,"Mucuna Pruriens, Muira Puama, Epimedium, Catuaba",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20249299,Buchu Leaf,ING-000150,"Gymnema Sylvestre, Buchu Leaf",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20249300,Horny Goat Weed,ING-000222,Horny Goat Weed,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20249301,Guggulsterones,ING-000124,"Guggulsterones, Yohimbe",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20249301,Yohimbe,ING-000213,"Guggulsterones, Yohimbe",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20249302,Rauwolscine,ING-000213,Rauwolscine,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20249303,Yohimbe,ING-000213,"PEA, Yohimbe",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20249303,PEA,ING-000277,"PEA, Yohimbe",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20249306,Epimedium,ING-000222,"Mucuna Pruriens, Muira Puama, Epimedium, Catuaba",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20249307,Epimedium,ING-000222,Epimedium,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20249308,Epimedium,ING-000222,Epimedium,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20249520,Magnolia,ING-000315,Magnolia,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20249523,Magnolia,ING-000315,"Forsythia Fructus, Rhizoma Anemarrhenae, Magnolia",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20249525,Magnolia,ING-000315,"Forsythia suspensa, Anemarrhena asphodeloides, Magnolia",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20249526,Verbena,ING-000135,Verbena,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20249532,Magnolia,ING-000315,Magnolia,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20249608,Yohimbe,ING-000213,"PEA(Phenylethylamine), Yohimbe",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20249610,Buchu Leaf,ING-000150,"Gymnema Sylvestre, Buchu Leaf",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20249642,CBD,ING-000063,"CBD, CBG",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20249709,Epimedium,ING-000222,"Sildenafil, Epimedium",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20249712,Velvet Bean,ING-000204,"Velvet Bean, Epimedium",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20249712,Epimedium,ING-000222,"Velvet Bean, Epimedium",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20249714,Horny Goat Weed,ING-000222,"Tadalafil, Horny Goat Weed",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20249715,Horny Goat Weed,ING-000222,Horny Goat Weed,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20249735,Epimedium,ING-000222,"Cistanche, Epimedium",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20249740,Tejocote root,ING-000263,"Tejocote root, Cascabela thevetia",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20249812,Senna,ING-000167,Senna,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20249829,Pygeum Africanum,ING-000301,Pygeum Africanum,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20249830,Magnolia,ING-000315,"Phellodendron, Magnolia",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20249838,Senna,ING-000167,"Senna, Cascara Sagrada, Goldenseal Root, Cat's Claw",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20249838,Cascara Sagrada,ING-000239,"Senna, Cascara Sagrada, Goldenseal Root, Cat's Claw",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20249841,Magnolia Officinalis,ING-000315,"Black Cohosh, Magnolia Officinalis",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20249883,CBD,ING-000063,"CBD, CBG, CBN, delta-8 THC",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20249912,Cascara Sagrada,ING-000239,"Cascara Sagrada, Slippery Elm, Goldenseal Root, Buckthorn, Couch Grass",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20249914,Cascara Sagrada,ING-000239,Cascara Sagrada,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20249916,Senna,ING-000167,"Senna, Slippery Elm",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20249925,Buchu leaf,ING-000150,"Pygeum Africanum, Cat's Claw, Buchu leaf, Gravel Root",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20249925,Pygeum Africanum,ING-000301,"Pygeum Africanum, Cat's Claw, Buchu leaf, Gravel Root",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20249929,Epimedium,ING-000222,Epimedium,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20249931,Buchu leaf,ING-000150,"Pygeum Africanum, Cat's Claw, Buchu leaf, Goldenseal Root",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20249931,Pygeum Africanum,ING-000301,"Pygeum Africanum, Cat's Claw, Buchu leaf, Goldenseal Root",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20249932,Guggulsterones,ING-000124,"Theobromine, Guggulsterones",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20249946,Cascara Sagrada,ING-000239,"Activated Charcoal, Cascara Sagrada",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20249950,Yohimbe,ING-000213,"2-Phenethylamine, PEA, Yohimbe",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20249963,Epimedium,ING-000222,"Epimedium, DIM",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20249968,Epimedium,ING-000222,Epimedium,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20249971,Horny Goat Weed,ING-000222,Horny Goat Weed,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20249972,Epimedium,ING-000222,Epimedium,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20249973,Horny Goat Weed,ING-000222,Horny Goat Weed,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20249976,Horny Goat Weed,ING-000222,"Pygeum Africanum, DHEA, Horny Goat Weed, DIM",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20249976,Pygeum Africanum,ING-000301,"Pygeum Africanum, DHEA, Horny Goat Weed, DIM",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20249977,7-keto DHEA,ING-000091,"Mucuna Pruriens, 7-keto DHEA",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20249999,Horny Goat Weed,ING-000222,Horny Goat Weed,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20250100,Buchu leaf,ING-000150,"L-Citrulline, Buchu leaf",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20250118,Yohimbe,ING-000213,"Phenylethylamine (Phenylethylamine HCI), Yohimbe",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20250138,Pygeum Africanum,ING-000301,Pygeum Africanum,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20250149,lesser periwinkle,ING-000157,"lesser periwinkle, Rauwolfia, Arjuna",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20250268,Epimedium,ING-000222,"L-citrulline, Epimedium",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20250289,Citrulline Malate,ING-000175,"Velvet bean, Citrulline Malate",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20250289,Velvet bean,ING-000204,"Velvet bean, Citrulline Malate",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20250332,Buchu leaf,ING-000150,Buchu leaf,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20250536,Senna,ING-000167,"Senna, Cascara sagrada, Goldenseal Root",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20250536,Cascara sagrada,ING-000239,"Senna, Cascara sagrada, Goldenseal Root",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20250686,Epimedium,ING-000222,Epimedium,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20250801,Buchu leaf,ING-000150,Buchu leaf,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20250972,Pygeum africanum,ING-000301,"Pygeum africanum, Goldenseal root, Chanca Piedra, Bovine gelatin",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20251013,Yohimbe,ING-000213,"Phenylethylamine, Yohimbe",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20251116,delta-8-THC,ING-000063,delta-8-THC,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20251268,Citrulline Malate,ING-000175,"Velvet bean, Citrulline Malate",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20251268,Velvet bean,ING-000204,"Velvet bean, Citrulline Malate",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20251355,Cascara sagrada,ING-000239,Cascara sagrada,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20251387,Cascara Sagrada,ING-000239,"Echinacea, Cascara Sagrada",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20251452,Buchu leaf,ING-000150,"Buchu leaf, Chanca Piedra",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20251478,Yohimbe,ING-000213,"Yohimbe, Horny goat weed",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20251478,Horny goat weed,ING-000222,"Yohimbe, Horny goat weed",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20251633,Citrulline Malate,ING-000175,Citrulline Malate,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20251667,Rhamnus frangula,ING-000136,"Senna, Cascara sagrada, Rhamnus frangula, Slippery Elm",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20251667,Senna,ING-000167,"Senna, Cascara sagrada, Rhamnus frangula, Slippery Elm",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20251667,Cascara sagrada,ING-000239,"Senna, Cascara sagrada, Rhamnus frangula, Slippery Elm",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20251856,Buchu leaf,ING-000150,"Buchu leaf, Gelatin(bovine)",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20251887,Buchu leaf,ING-000150,Buchu leaf,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20251941,Buchu leaf,ING-000150,Buchu leaf,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20251971,Rhaponticum carthamoides,ING-000103,Rhaponticum carthamoides,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20251977,Buchu leaf,ING-000150,"Buchu leaf, Bovine Gelatin",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20252029,delta-8-THC,ING-000063,delta-8-THC,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20252217,delta-8-THC,ING-000063,delta-8-THC,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20252299,CBD,ING-000063,"CBD, THC(delta-9-THC), Hemp",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20252453,Citrulline Malate,ING-000175,Citrulline Malate,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20252538,Horny goat weed,ING-000222,"Muira Puama, Horny goat weed",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20252622,Buchu leaf,ING-000150,"Pygeum africanum, Goldenseal root, Buchu leaf, Cat's claw",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20252622,Pygeum africanum,ING-000301,"Pygeum africanum, Goldenseal root, Buchu leaf, Cat's claw",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20252721,Pygeum Africanum,ING-000301,Pygeum Africanum,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20252845,Citrulline Malate,ING-000175,"Velvet bean, Citrulline Malate",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20252845,Velvet bean,ING-000204,"Velvet bean, Citrulline Malate",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20252956,Yohimbe,ING-000213,"Synephrine, Yohimbe",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20253110,Rauwolscine,ING-000213,"5-Hydroxytryptophan, Rauwolscine, Fucoxanthin",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20253453,Epimedium,ING-000222,"Black Cohosh, L-citrulline, Epimedium",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20253476,Buchu leaf,ING-000150,Buchu leaf,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20253516,Phyllanthus amarus,ING-000231,"Andrographis, Phyllanthus amarus",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20253885,Citrulline Malate,ING-000175,"Velvet bean, Citrulline Malate",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20253885,Velvet bean,ING-000204,"Velvet bean, Citrulline Malate",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20253987,Epimedium,ING-000222,"Black Cohosh, L-citrulline, Epimedium",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20254221,Yohimbe,ING-000213,"Yohimbe, Horny goat weed",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20254221,Horny goat weed,ING-000222,"Yohimbe, Horny goat weed",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20254226,CBD,ING-000063,"CBD, THC(delta-9-THC), Hemp",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20254386,CBD,ING-000063,"CBD, THC(delta-9-THC), Hemp",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20254594,Citrulline Malate,ING-000175,Citrulline Malate,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20254851,delta-8-THC,ING-000063,delta-8-THC,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20254895,Buchu leaf,ING-000150,"Buchu leaf, Gelatin(Bovine)",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20255264,Epimedium,ING-000222,"Epimedium, Butea superba",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20255375,Mucuna Pruriens seed,ING-000204,"Mucuna Pruriens seed, DHEA, Horny goat weed",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20255375,Horny goat weed,ING-000222,"Mucuna Pruriens seed, DHEA, Horny goat weed",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20255379,Horny goat weed,ING-000222,"L-citrulline, DIM, Horny goat weed",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20255775,Magnolia officinalis,ING-000315,"L-dopa, Theobromine, Magnolia officinalis, Synephrine, Bacopa",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20255921,Buchu leaf,ING-000150,Buchu leaf,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20256005,Senna,ING-000167,Senna,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20256279,Senna,ING-000167,"Rheum palmatum, Senna",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20256471,Yohimbe,ING-000213,"L-citrulline, Yohimbe, Horny goat weed, Agmatine Sulfate",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20256471,Horny goat weed,ING-000222,"L-citrulline, Yohimbe, Horny goat weed, Agmatine Sulfate",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20256504,Guggulsterones,ING-000124,Guggulsterones,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20256625,Cascara sagrada,ING-000239,Cascara sagrada,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20256692,Buchu leaf,ING-000150,"Orthosiphon stamineus(Java Tea Leaf), Buchu leaf, Chanca Piedra",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20256927,Citrulline Malate,ING-000175,"Velvet bean, Citrulline Malate",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20256927,Velvet bean,ING-000204,"Velvet bean, Citrulline Malate",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20256943,Yohimbe,ING-000213,"Phenylethylamine(Phenylethylamine HCI), Yohimbe",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20256979,Senna,ING-000167,"Rhubarb, Senna, Cascara Sagrada, Buckthorn",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20256979,Cascara Sagrada,ING-000239,"Rhubarb, Senna, Cascara Sagrada, Buckthorn",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20256987,delta-8-THC,ING-000063,delta-8-THC,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20257101,Buchu leaf,ING-000150,"Buchu leaf, Bovine Gelatin",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20257335,delta-8-THC,ING-000063,delta-8-THC,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20257391,Buchu Leaf,ING-000150,"Buchu Leaf, Gelatin(Bovine)",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20257508,delta-8-THC,ING-000063,delta-8-THC,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20257680,Buchu leaf,ING-000150,"Sennoside(Senna), Cascaroside(Cascara sagrada), Buchu leaf, Couch Grass, White willow",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20258303,Senna,ING-000167,"Senna, Cascara sagrada",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20258303,Cascara sagrada,ING-000239,"Senna, Cascara sagrada",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20258571,Rauwolscine,ING-000213,"Mucuna pruriens, 5-HTP, Theobromine, Rauwolscine, Bacopa Monnieri",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20258644,Candle bush,ING-000167,Candle bush,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20258704,Buchu leaf,ING-000150,Buchu leaf,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20258854,Buchu leaf,ING-000150,"Buchu leaf, Bovine gelatin",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20259035,Buchu leaf,ING-000150,Buchu leaf,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20259186,delta-8-THC,ING-000063,delta-8-THC,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20259370,Horny goat weed,ING-000222,Horny goat weed,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20259778,Citrulline Malate,ING-000175,"Velvet bean, Citrulline Malate",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20259778,Velvet bean,ING-000204,"Velvet bean, Citrulline Malate",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20259935,Citrulline Malate,ING-000175,"Velvet bean, Citrulline Malate",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20259935,Velvet bean,ING-000204,"Velvet bean, Citrulline Malate",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20260035,Buchu Leaf,ING-000150,"Theobromine, Buchu Leaf, Gymnema sylvestre, White Willow",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20260050,Magnolia,ING-000315,Magnolia,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20260074,Magnolia,ING-000315,"Rhubarb, Charcoal, Magnolia",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20260090,Pygeum Africanum,ING-000301,"Muira Puama, Pygeum Africanum, Goldenseal Root, Gravel Root, White willow",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20260091,Buchu leaf,ING-000150,"Pygeum Africanum, Goldenseal Root, Buchu leaf, Cat's Claw",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20260091,Pygeum Africanum,ING-000301,"Pygeum Africanum, Goldenseal Root, Buchu leaf, Cat's Claw",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20260092,Magnolia,ING-000315,"5-Hydroxytryptophan, Magnolia, Bacopa",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20260093,Magnolia,ING-000315,"L-dopa, 5-Hydroxytryptophan, Magnolia, Bacopa",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20260111,Magnolia,ING-000315,"Charcoal, Magnolia",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20260120,Magnolia,ING-000315,"Pinellia Tuber, Magnolia",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20260122,Magnolia,ING-000315,Magnolia,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20260128,Pygeum Africanum,ING-000301,Pygeum Africanum,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20260129,Buchu leaf,ING-000150,"Pygeum Africanum, Goldenseal Root, Buchu leaf, Cat's Claw",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20260129,Pygeum Africanum,ING-000301,"Pygeum Africanum, Goldenseal Root, Buchu leaf, Cat's Claw",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20260134,Magnolia,ING-000315,"Magnolia, Bacopa",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20260139,Magnolia,ING-000315,"Forsythia suspensa, Phellodendron, Anemarrhennae asphodelides, Charcoal, Magnolia",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20260146,Guggul(resin),ING-000124,"Guggul(resin),Shilajit",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20260149,Guggul(resin),ING-000124,"Guggul(resin), Gymnema Sylvestre",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20260150,Pygeum Africanum,ING-000301,Pygeum Africanum,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20260163,Guggul(resin),ING-000124,Guggul(resin),APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20260183,Red root bark,ING-000093,"Vervain, Echinacea spp., Fucoxanthin, Red root bark",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20260213,Phyllanthus amarus,ING-000231,"Andrographis, Phyllanthus amarus",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20260229,Magnolia,ING-000315,"5-Hydroxytryptophan, Magnolia, Phellodendron",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20260237,Magnolia,ING-000315,"Magnolia, Melatonin",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20260242,Pygeum Africanum,ING-000301,Pygeum Africanum,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20260445,Guggul(resin),ING-000124,"5-Hydroxytryptophan, Guggul(resin), Magnolia, Yohimbine, Deanol, Hoodia Cactus powder",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20260445,Magnolia,ING-000315,"5-Hydroxytryptophan, Guggul(resin), Magnolia, Yohimbine, Deanol, Hoodia Cactus powder",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20260458,Magnolia,ING-000315,Magnolia,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20260950,CBN,ING-000063,"CBN, CBG, THC",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20261201,Magnolia,ING-000315,"Bacopa, Magnolia",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20261368,Guggul(resin),ING-000124,"Guggul(resin), Sennoside, Gymnema Sylvestre, Slippery Elm",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20261422,Buchu leaf,ING-000150,Buchu leaf,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20261597,Magnolia,ING-000315,Magnolia,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20261978,Buchu leaf,ING-000150,"Sennoside, Buchu leaf",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20261995,CBN,ING-000063,"CBN, CBG, THC",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20262516,CBN,ING-000063,"CBN, THC",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20262618,Guggul(resin),ING-000124,"Terminalia arjuna, Guggul(resin)",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20262833,Buchu leaf,ING-000150,"Gravel Root, Buchu leaf",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20263012,Pygeum Africanum,ING-000301,Pygeum Africanum,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20263234,Red root bark,ING-000093,Red root bark,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20264098,CBD,ING-000063,"Mitragynine, CBN, CBD, CBG, THC, Δ8-THC, HHC, Melatonin",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20264563,CBN,ING-000063,"CBN, CBG, THC",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20264779,Red root bark,ING-000093,"Echinacea spp., Slippery Elm, Red root bark",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20265159,Pygeum Africanum,ING-000301,Pygeum Africanum,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20265222,Magnolia,ING-000315,Magnolia,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20265568,Guggul(resin),ING-000124,Guggul(resin),APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20265627,Pygeum Africanum,ING-000301,Pygeum Africanum,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20265828,CBD,ING-000063,"CBN, CBD, CBG, THC",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20265990,Magnolia,ING-000315,Magnolia,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20266213,Red root bark,ING-000093,Red root bark,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20266264,Buchu Leaf,ING-000150,"Buchu Leaf, Gelatine(bovine)",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20266718,Guggul(resin),ING-000124,Guggul(resin),APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20266909,Magnolia,ING-000315,"Magnolia, Icarine",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20267477,Magnolia,ING-000315,Magnolia,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20267644,Magnolia,ING-000315,"Melatonin, Magnolia",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20267693,CBD,ING-000063,CBD,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20268150,Buchu leaf,ING-000150,"Goldenseal Root, Buchu leaf",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+2,MFDS-PRD-20268572,CBD,ING-000063,"CBN, CBD, THC",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20268661,Buchu Leaf,ING-000150,"Buchu Leaf, Gelatine(bovine)",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20269072,Buchu leaf,ING-000150,"Buchu leaf, Chanca Piedra",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20269202,Magnolia,ING-000315,Magnolia,APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
+1,MFDS-PRD-20269751,Pygeum Africanum,ING-000301,"L-citrulline, Pygeum Africanum",APPROVED,"주승우(사람, AI 보류 표기 재검토)",MATCH
