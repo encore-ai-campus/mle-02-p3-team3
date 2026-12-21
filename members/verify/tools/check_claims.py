@@ -1,6 +1,6 @@
 """주장↔근거 대조(Gate 2): answer와 claims의 일치, 인용 ID, claim 문장과 검색 결과의 일치를 검사합니다.
 
-status·rule 문장은 해석하지 않습니다. 검색 결과와 기준일로 shared/answer.py의 문장 틀을 채워 정답 문장을 만들고,
+status·rule·link 문장은 해석하지 않습니다. 검색 결과와 기준일로 shared/answer.py의 문장 틀을 채워 정답 문장을 만들고,
 claim.text가 그 문장과 같은지 봅니다. 틀이 없는 유형은 통과시키지 않습니다.
 쓴 문장이 모두 맞아도 기준일에 지정 중인 성분의 status 문장이 빠지면 통과시키지 않습니다.
 판정(통과·재검색·보류)은 하지 않고 주장별 결과만 돌려줍니다. 판정은 decide_hold가 맡습니다.
@@ -14,6 +14,7 @@ from shared.answer import (
     STATUS_PHRASES,
     claim_sentence,
     is_allowed_other_text,
+    product_link_sentence,
     rule_sentence,
     same_sentence,
     status_sentence,
@@ -23,6 +24,8 @@ from shared.contracts.schemas import Claim, ClaimCheck, Draft, Evidence, Retriev
 from .timeline import blocking_paths, ingredient_statuses, is_active
 
 MARK_PATTERN = re.compile(r"\[(c\d+)\]")
+# 검색 노드가 승인 연결이 있는 제품 근거의 text 끝에 붙이는 표기입니다(members/search/agent.py).
+APPROVED_LINKS_LABEL = "; 검수 승인 성분: "
 
 
 @dataclass
@@ -76,7 +79,37 @@ def _check_rule(
     return ["문장이 틀과 다름: 기대 " + " 또는 ".join(f"'{sentence}'" for sentence in expected)]
 
 
-TEMPLATE_CHECKS = {"status": _check_status, "rule": _check_rule}
+def approved_ingredients(product: Evidence) -> list[str]:
+    """제품 근거에 검색이 적은 검수 승인 연결 성분 ID를 적힌 순서대로, 중복 없이 돌려줍니다(표기가 없으면 빈 목록).
+
+    State 계약에 검수 칸이 없어 검색 노드가 붙인 `APPROVED_LINKS_LABEL` 표기를 읽습니다. Gate 2의 link 대조와
+    추론의 link 주장 만들기가 같은 함수를 쓰도록 공개합니다(표기가 바뀌어도 한 곳만 고치면 됩니다).
+    """
+    if APPROVED_LINKS_LABEL not in product.text:
+        return []
+    _, _, listed = product.text.rpartition(APPROVED_LINKS_LABEL)
+    return list(dict.fromkeys(re.findall(r"\((ING-\d{6})\)", listed)))
+
+
+def _check_link(
+    claim: Claim, cited_ids: set[str], retrieval: RetrievalResult, as_of: date, since: date | None
+) -> list[str]:
+    pairs = sorted(
+        (node.evidence_id, ingredient)
+        for node in retrieval.nodes
+        if node.source == "block_product" and node.evidence_id in cited_ids
+        for ingredient in set(approved_ingredients(node)) & cited_ids
+    )
+    if not pairs:
+        return ["연결 주장에 검수 승인 연결의 제품·성분 근거가 함께 없음"]
+
+    expected = [product_link_sentence(p, i) for p, i in pairs]
+    if any(same_sentence(claim.text, sentence) for sentence in expected):
+        return []
+    return ["문장이 틀과 다름: 기대 " + " 또는 ".join(f"'{sentence}'" for sentence in expected)]
+
+
+TEMPLATE_CHECKS = {"status": _check_status, "rule": _check_rule, "link": _check_link}
 
 
 def _check_kind(

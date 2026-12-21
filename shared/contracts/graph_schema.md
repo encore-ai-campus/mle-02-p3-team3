@@ -122,7 +122,7 @@ flowchart LR
 
 | 관계 | 방향 | 속성 | 만드는 규칙 |
 |---|---|---|---|
-| `CONTAINS` | Product → Ingredient | `match_tier`(1~4), `reviewed`, `source_record_id` | 검출성분 문자열을 분해·매칭. `source_record_id`는 등록 행을 가리킴 |
+| `CONTAINS` | Product → Ingredient | `match_tier`(1~4), `reviewed`, `source_record_id`, `created_run` | 검출성분 문자열을 분해·매칭. `source_record_id`는 등록 행을 가리킴 |
 | `ALIAS_OF` | Alias → Ingredient | | 정규화 표기 일치 |
 | `BLOCKED_BY` | Ingredient → Rule | `designation_id`, `designated_at`, `revoked_at`, `notice_no`, `notice_doc_id`, `legal_rule_id` | 지정 사건 하나당 하나. `notice_doc_id`는 그 공고 원문 Chunk의 `doc_id`. `legal_rule_id`는 법령상의 호가 데이터의 호와 다를 때만 채운다(없으면 null). 출처가 다르면 **두 값을 모두 보존**한다 |
 | `RELEASED_BY` | Ingredient → Rule | `designation_id` | 해제사유의 "제2항제N호". 같은 `designation_id`의 BLOCKED_BY와 짝 |

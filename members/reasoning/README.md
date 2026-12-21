@@ -51,6 +51,19 @@ LLM이 하는 일은 **질문 속 이름과 시점을 옮기는 것까지**입�
 - 실제 호출을 확인하려면 `.env`에 `OPENAI_API_KEY`가 필요합니다(`uv run python -m shared.llm`, 사용법은 `shared/llm.py` 참고). 질문 원문이 OpenAI로 전달되니 실제 사용자 입력에는 쓰기 전에 확인하세요.
 - Windows에서 `PermissionError`가 나면 `--basetemp`와 `-p no:cacheprovider`를 붙입니다.
 
+## 측정 기록
+
+질문 유형(`question_type`) 분류 정확도입니다. 도구는 `eval/check_question_type.py`입니다. 기준일은 2026-12-21입니다.
+
+| 문장 세트 | 쓴 사람 | 표본·호출 | 정확도 | 비고 |
+|---|---|---|---|---|
+| 독립 문장(`eval/question_type_independent.jsonl`, #124) | 유종혁 | 35문장 x 3회, 호출 105회 | 99.0% (104/105) | 지시문을 고치지 않은 상태의 **독립 측정** |
+
+- 유형별 정답: status 30/30, basis 29/30, law 30/30, unclear 15/15. 판정 질문(status·basis)을 law로 본 횟수는 0입니다.
+- 틀린 것은 `jh-ba-09` 하나로, basis 기대인데 3회 중 1회 status로 나온 흔들림입니다. 이 문장은 측정 출력에 노출돼 더 이상 독립 문장이 아닙니다.
+- 표본이 35개라 유형별 수치는 오차가 큽니다. 라벨은 문장을 쓴 사람의 판단입니다.
+- 승우가 쓴 72문장(`eval/interpretation_set.jsonl`)은 지시문을 맞춘 개발용이라 최종 성능으로 쓰지 않습니다.
+
 ## 더 읽을 것
 
 - 흐름과 노드 연결: [`integration/README.md`](../../integration/README.md)
