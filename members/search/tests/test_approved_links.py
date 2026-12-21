@@ -3,8 +3,10 @@ from datetime import date
 import pytest
 
 from members.search import agent
+from members.search.tools import resolve_entity as module
 from members.search.tools.resolve_entity import EntityResolver, _read_approved_links
 from members.verify.agent import verify_node
+from shared.graph.load_contains import LINKS
 
 AS_OF = date(2026, 12, 15)
 SINGLE = "Pomegranate bark(pomegranate(fruit peel)extract)"
@@ -137,3 +139,41 @@ def test_only_approved_match_rows_are_read(tmp_path):
     )
 
     assert _read_approved_links(source) == {"P1": [("ING-1", "a")]}
+
+
+def _links_file(path, product_id):
+    path.write_text(
+        "product_id,candidate_canonical_id,product_source_ingredients,review_status,decision\n"
+        f"{product_id},ING-1,a,APPROVED,MATCH\n",
+        encoding="utf-8",
+    )
+    return path
+
+
+@pytest.mark.parametrize("value", [None, "0", "true"])
+def test_bulk_links_stay_off_unless_the_switch_is_one(monkeypatch, value):
+    if value is None:
+        monkeypatch.delenv(module.BULK_LINKS_ENV, raising=False)
+    else:
+        monkeypatch.setenv(module.BULK_LINKS_ENV, value)
+
+    assert module._default_links_paths() == (module.APPROVED_LINKS_PATH,)
+
+
+def test_switch_reads_the_same_files_as_the_contains_loader(monkeypatch):
+    monkeypatch.setenv(module.BULK_LINKS_ENV, "1")
+
+    assert set(module._default_links_paths()) == set(LINKS)
+
+
+def test_links_from_several_files_are_merged(tmp_path):
+    files = [_links_file(tmp_path / "a.csv", "P1"), _links_file(tmp_path / "b.csv", "P2")]
+
+    assert module._merge_approved_links(files) == {"P1": [("ING-1", "a")], "P2": [("ING-1", "a")]}
+
+
+def test_the_same_link_in_two_files_is_rejected(tmp_path):
+    files = [_links_file(tmp_path / "a.csv", "P1"), _links_file(tmp_path / "b.csv", "P1")]
+
+    with pytest.raises(ValueError, match="Duplicate approved link"):
+        module._merge_approved_links(files)
