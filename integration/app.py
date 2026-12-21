@@ -18,6 +18,7 @@ if ROOT not in sys.path:
 import streamlit as st
 
 from integration.supervisor import build_graph, default_nodes, initial_state
+from members.search.tools.suggest_names import suggest_for_question
 
 EXAMPLES = (
     "에보디아민 제품 직구해도 되나요?",
@@ -96,6 +97,9 @@ def show(state: dict) -> None:
     reasons = [str(r) for r in _get(verdict, "hold_reasons") or []]
     if reasons:
         st.caption(f"보류 사유: {', '.join(reasons)}")
+    if status == "HOLD" and "R1" in reasons and (names_hint := suggest_for_question(state.get("question") or "")):
+        # 안내만 합니다. 후보를 확정하거나 판정에 쓰지 않고, 다시 질문하면 새 질문으로 처음부터 확인합니다.
+        st.info("혹시 이 중 하나인가요? 정확한 이름으로 다시 질문해 주세요: " + ", ".join(names_hint))
     if state.get("as_of"):
         st.caption(f"기준일: {state['as_of']}")
     for warning in _get(verdict, "warnings") or []:
