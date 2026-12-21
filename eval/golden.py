@@ -32,6 +32,8 @@ class GoldenItem(BaseModel):
     qtype: str | None = None  # 예: single, variant, multihop, temporal, hold, refuse
     as_of: date | None = None  # 시점 문항의 기준일
     expected_reasons: list[ReasonCode] = Field(default_factory=list)  # 보류 문항에서 인정하는 대표 사유
+    source: str | None = None  # 정답의 근거 원천(조문 ID, 지정 이력 ID 등). 검수자가 정답을 다시 확인하는 데 씁니다.
+    holdout: bool = False  # 시험용 표시. 12/22 측정 전까지 지시문·프롬프트를 고칠 때 열어 보지 않는 문항입니다.
 
     @model_validator(mode="after")
     def _reasons_only_for_hold(self):

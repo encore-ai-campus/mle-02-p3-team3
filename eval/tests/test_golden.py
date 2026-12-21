@@ -74,3 +74,31 @@ def test_answered_is_a_valid_expected_status(tmp_path):
 def test_retry_is_still_not_a_valid_expected_status(tmp_path):
     with pytest.raises(GoldenSetError):
         load_golden(_write(tmp_path, _row(expected_status="RETRY")))
+
+
+def test_source_and_holdout_are_optional_columns(tmp_path):
+    plain, marked = load_golden(_write(tmp_path, _row(), _row(source="ING-000246@2024-08-23", holdout=True)))
+
+    assert plain.source is None and plain.holdout is False
+    assert marked.source == "ING-000246@2024-08-23" and marked.holdout is True
+
+
+NEW_SETS = Path(__file__).resolve().parents[1] / "sets"
+
+
+def test_verify_new_questions_load_with_the_agreed_mix():
+    items = load_golden(NEW_SETS / "verify_new20.jsonl")
+
+    assert len(items) == 20
+    kinds = {k: sum(1 for i in items if i.qtype in group) for k, group in
+             {"근거": {"basis"}, "시점": {"temporal", "period"}, "안전": {"refuse"}}.items()}
+    assert kinds == {"근거": 10, "시점": 6, "안전": 4}
+    assert 6 <= sum(i.holdout for i in items) <= 8  # 약 20/60 = 인당 7개 안팎
+    assert all(i.source for i in items)
+
+
+def test_verify_new_questions_do_not_repeat_the_existing_golden_questions():
+    old = {i.question for i in load_golden(DEFAULT_PATH)}
+    new = [i.question for i in load_golden(NEW_SETS / "verify_new20.jsonl")]
+
+    assert not old & set(new) and len(set(new)) == len(new)
