@@ -167,3 +167,84 @@ def test_r1_hold_shows_name_candidates_without_confirming(monkeypatch):
     assert any("에페드린" in i.value and "다시 질문" in i.value for i in app.info)
     assert any("목록에서 확인되지 않은 성분" in i.value and "반입할 수 있다는 뜻은 아닙니다" in i.value for i in app.info)
     assert not app.error and not app.success
+
+
+def _show_script():
+    """화면의 show()에 State를 직접 넣어 그리는 스크립트입니다(AppTest.from_function용, 그래프를 돌리지 않습니다)."""
+    from datetime import date as _date
+
+    from integration.app import show
+    from shared.contracts.schemas import (
+        Decision,
+        Draft,
+        Evidence,
+        RetrievalResult,
+        Verdict,
+    )
+
+    chunk = Evidence(
+        evidence_id="DOC-MOLEG-aaaaaaaaaaaa-001",
+        source="law_article",
+        text="지정을 해제해야 한다.",
+        url="https://www.law.go.kr/example",
+        effective_date=_date(2026, 9, 30),
+        node_id="LAW-IMPORT_RULE-제44조의3-ALL-20260930",
+    )
+    show(
+        {
+            "question": "해제 기준이 뭐예요?",
+            "as_of": _date(2026, 12, 21),
+            "verdict": Verdict(status="ANSWERED"),
+            "draft": Draft(answer="답변 문장", claims=[], evidence_path=[chunk], as_of_used=_date(2026, 12, 21)),
+            "retrieval": RetrievalResult(
+                entities=[], match_tier=None, chunks=[chunk], paths=[], search_mode="hybrid", fallback_used=True
+            ),
+            "decisions": [
+                Decision(point="first_search", action="search", search_mode="hybrid", reason="법·제도 질문", source="llm"),
+                Decision(point="gate1", action="fallback", search_mode="vector", reason="근거 부족", source="rule"),
+            ],
+        }
+    )
+
+
+def test_screen_shows_search_method_decisions_and_cited_source_links():
+    app = AppTest.from_function(_show_script, default_timeout=30).run()
+
+    assert not app.exception
+    assert any(c.value == "검색 방식: 결합 · 재검색(fallback) 사용" for c in app.caption)
+    [table] = app.table
+    assert table.value.to_dict("records") == [
+        {"지점": "① 첫 검색", "행동": "검색", "방식": "결합", "이유": "법·제도 질문", "결정": "LLM"},
+        {"지점": "② Gate 1 불통과", "행동": "재검색", "방식": "벡터", "이유": "근거 부족", "결정": "규칙표"},
+    ]
+    assert [s.value for s in app.subheader] == ["인용 근거", "근거 경로"]
+    assert any(
+        "[제44조의3 (DOC-MOLEG-aaaaaaaaaaaa-001)](https://www.law.go.kr/example) · 시행일 2026-09-30" in m.value
+        for m in app.markdown
+    )
+
+
+def _show_hold_script():
+    from datetime import date as _date
+
+    from integration.app import show
+    from shared.contracts.schemas import RetrievalResult, Verdict
+
+    show(
+        {
+            "question": "x",
+            "as_of": _date(2026, 12, 21),
+            "verdict": Verdict(status="HOLD", hold_reasons=["R2"], message="근거 없음"),
+            "retrieval": RetrievalResult(entities=[], match_tier=None, chunks=[], paths=[]),
+        }
+    )
+
+
+def test_screen_says_when_there_are_no_decisions_and_no_cited_sources_for_a_hold():
+    app = AppTest.from_function(_show_hold_script, default_timeout=30).run()
+
+    assert not app.exception
+    assert any(c.value == "검색 방식: 기록 없음" for c in app.caption)
+    assert any(c.value == "결정 기록이 없습니다." for c in app.caption)
+    assert not app.table
+    assert "인용 근거" not in [s.value for s in app.subheader]
