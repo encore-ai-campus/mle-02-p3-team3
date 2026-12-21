@@ -17,6 +17,7 @@ if ROOT not in sys.path:
 
 import streamlit as st
 
+from integration.display import cited_sources, decision_rows, search_label
 from integration.supervisor import build_graph, default_nodes, initial_state
 from members.search.tools.suggest_names import suggest_for_question
 
@@ -83,6 +84,30 @@ def _get(obj: Any, name: str, default: Any = None) -> Any:
     return getattr(obj, name, default)
 
 
+def show_search_and_decisions(retrieval: Any, decisions: Any) -> None:
+    """검색 방식 한 줄과 Supervisor 결정 표입니다. 결정 기록이 없으면 없다고 알립니다."""
+    if (method := search_label(retrieval)) is not None:
+        st.caption(f"검색 방식: {method}")
+    with st.expander("Supervisor 결정"):
+        if rows := decision_rows(decisions):
+            st.table(rows)
+        else:
+            st.caption("결정 기록이 없습니다.")
+
+
+def show_cited_sources(draft: Any) -> None:
+    """답변이 인용한 법령 조문의 출처를 누를 수 있는 링크로 보입니다. 답변 문장은 바꾸지 않습니다."""
+    if not (sources := cited_sources(draft)):
+        return
+    st.subheader("인용 근거")
+    for source in sources:
+        date_text = f" · 시행일 {source['effective_date']}" if source["effective_date"] else ""
+        if source["url"]:
+            st.markdown(f"- [{source['label']}]({source['url']}){date_text}")
+        else:
+            st.markdown(f"- {source['label']} (원문 URL 없음){date_text}")
+
+
 def show(state: dict) -> None:
     verdict = state.get("verdict")
     status = _get(verdict, "status")
@@ -116,6 +141,10 @@ def show(state: dict) -> None:
         for node in nodes
         if _get(node, "source") == "block_ingredient"
     }
+
+    show_search_and_decisions(retrieval, state.get("decisions"))
+    if answered:
+        show_cited_sources(state.get("draft"))
 
     st.subheader("근거 경로")
     paths = _get(retrieval, "paths") or []
