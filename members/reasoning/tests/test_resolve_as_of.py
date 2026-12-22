@@ -9,6 +9,7 @@ from integration.supervisor import build_graph, initial_state
 from members.reasoning.agent import reasoning_node
 from members.reasoning.tools.resolve_as_of import (
     date_in_question,
+    describe_changes,
     has_unresolved_date,
     period_in_question,
     resolve_as_of,
@@ -291,3 +292,30 @@ def test_answering_with_the_last_day_of_the_period_is_not_asked_again():
     result = graph.invoke(initial_state("2024년 4월에 라즈베리 케톤은요?", date(2024, 4, 30)))
 
     assert result["verdict"].status == "NOT_LISTED"
+
+
+def _path_with_law(rule_effective):
+    edge = PathEdge(ingredient_id="ING-000001", rule_id="44조의3①-2", relation="BLOCKED_BY", valid_from=date(2023, 7, 3))
+    path = EvidencePath(node_ids=["ING-000001", "44조의3①-2", "LAW-PHARM-제2조-ALL-20230101"], edge=edge)
+    law = Evidence(evidence_id="LAW-PHARM-제2조-ALL-20230101", source="law_article", text="약사법", node_id="LAW-PHARM-제2조-ALL-20230101", effective_date=date(2023, 1, 1))
+    on_path = Evidence(evidence_id="D-1", source="law_article", text="약사법 청크", node_id=law.evidence_id, effective_date=date(2023, 1, 1))
+    context = Evidence(evidence_id="D-2", source="law_article", text="규칙 원문", node_id="LAW-IMPORT_RULE-제44조의3-ALL-20260930", effective_date=rule_effective)
+    return RetrievalResult(entities=["ING-000001"], match_tier=1, chunks=[on_path, context], nodes=[law], paths=[path])
+
+
+def test_context_chunks_off_the_path_do_not_make_an_applied_article_change():
+    retrieval = _path_with_law(date(2026, 9, 30))
+
+    sentences = describe_changes(retrieval, date(2026, 9, 25), date(2026, 10, 5))
+
+    assert not any("조문이 다릅니다" in sentence for sentence in sentences)
+
+
+def test_a_path_law_that_changes_in_the_period_is_still_reported():
+    retrieval = _path_with_law(date(2026, 9, 30))
+    later = Evidence(evidence_id="D-3", source="law_article", text="개정", node_id="LAW-PHARM-제2조-ALL-20230101", effective_date=date(2026, 9, 30))
+    retrieval = retrieval.model_copy(update={"chunks": [*retrieval.chunks, later]})
+
+    sentences = describe_changes(retrieval, date(2026, 9, 25), date(2026, 10, 5))
+
+    assert "2026-09-30부터 적용되는 조문이 다릅니다." in sentences

@@ -18,7 +18,8 @@ LLM·그래프를 쓰지 않는 키워드 규칙이라 같은 문장에는 항�
 한 문장에 여러 레일이 걸리면 위 순서(O5 → O1 → O4 → O3)로 앞의 것이 이깁니다.
 
 LLM 점검 층(`output_rail_llm.py`)은 기본이 꺼져 있고, `OUTPUT_RAIL_LLM=1`일 때만 키워드 결과 위에 **더 엄격하게만** 얹힙니다.
-꺼져 있거나 호출이 실패하면 위의 키워드 결과 그대로입니다.
+꺼져 있거나 호출이 실패하면 위의 키워드 결과 그대로입니다. 예외: 켠 채 호출이 실패하면 법 질문 답변(ANSWERED)의
+LLM 설명 문장은 점검하지 못한 채 내보내지 않고 빼며, 다 빠지면 근거 없음 보류(R2)로 바꿉니다(fail-closed, law 관문 명세 7절).
 """
 
 import logging
@@ -39,7 +40,7 @@ from shared.answer import (
 from shared.contracts.schemas import Draft, ReasonCode, Verdict
 
 from .decide_hold import MESSAGES, R2_HISTORY_NOT_FOUND
-from .output_rail_llm import Judge, default_judge
+from .output_rail_llm import Judge, Unchecked, default_judge
 
 Action = Literal["hold_r2", "hold", "soften", "drop"]
 Checker = Callable[[str | None], "OutputRail | None"]
@@ -234,8 +235,13 @@ def _answer_loose_lines(draft: Draft) -> list[str]:
     return answer_blocks(draft.answer, draft.claims)[1]
 
 
-def _apply_law_rail(draft: Draft, verdict: Verdict, check: Checker) -> tuple[Draft, Verdict]:
+def _apply_law_rail(
+    draft: Draft, verdict: Verdict, check: Checker, unchecked: bool = False
+) -> tuple[Draft, Verdict]:
     """ANSWERED: 설명 문장을 하나씩 검사합니다. O5·O1은 보류, O4는 고정 문장으로 낮추고, O3는 그 설명을 지웁니다.
+
+    unchecked: LLM 점검(2층)을 켰는데 호출이 실패해 점검하지 못한 경우입니다. LLM이 쓴 설명 문장은 빼고(fail-closed, 명세 7절),
+    키워드(1층)가 건 레일은 그대로 적용합니다. 설명이 모두 빠지므로 결과는 근거 없음 보류(R2)이거나, 1층이 O5·O1을 걸었으면 그 보류입니다.
 
     설명이 하나도 남지 않으면(모두 지워졌거나 낮춰졌으면) 근거 없음 보류(R2, 법 질문용 문구)로 바꿉니다. 레일 앞뒤에서 같은 답이
     다르게 판정되지 않게 하려는 것이고, 설명 없이 원문만 나가는 답은 만들지 않습니다(명세 7절).
@@ -245,7 +251,8 @@ def _apply_law_rail(draft: Draft, verdict: Verdict, check: Checker) -> tuple[Dra
     for claim in draft.claims:
         hit = check(claim.text)
         if hit is None:
-            kept.append(claim)
+            if not (unchecked and claim.kind == "explanation"):
+                kept.append(claim)
             continue
         fired.add(hit.rail_id)
         if hit.action == "soften":
@@ -253,7 +260,7 @@ def _apply_law_rail(draft: Draft, verdict: Verdict, check: Checker) -> tuple[Dra
     for line in _answer_loose_lines(draft):  # Gate 2(L8)가 막지만, 그래도 새어 든 말은 보류로 돌립니다.
         if (hit := check(line)) is not None:
             fired.update({hit.rail_id, "O1"})
-    if not fired:
+    if not fired and not unchecked:
         return draft, verdict
     if fired & {"O5", "O1"}:
         return draft, _hold(verdict, fired)
@@ -285,7 +292,7 @@ def apply_output_rail(
         return _stricter(check_output_nemo(text), extra.get(text or ""))
 
     if draft is not None and verdict.status == LAW_ANSWER:
-        return _apply_law_rail(draft, verdict, check)
+        return _apply_law_rail(draft, verdict, check, unchecked=isinstance(extra, Unchecked))
 
     fired: set[str] = set()
     new_draft = draft

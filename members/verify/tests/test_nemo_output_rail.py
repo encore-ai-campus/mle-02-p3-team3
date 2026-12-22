@@ -111,9 +111,11 @@ def test_a_failed_llm_answer_adds_nothing_and_is_recorded(fake_llm, answer):
     log: list[str] = []
     token = output_rail_llm.status_log.set(log)
     try:
-        assert output_rail_llm.nemo_judge(SENTENCES) == {}
+        result = output_rail_llm.nemo_judge(SENTENCES)
     finally:
         output_rail_llm.status_log.reset(token)
+    assert result == {}
+    assert isinstance(result, output_rail_llm.Unchecked)  # 법 질문 설명 문장은 이 표시를 보고 뺌(fail-closed)
     assert log == ["engine:nemo", "failed"]
 
 
@@ -186,7 +188,8 @@ def test_a_failed_output_llm_call_is_recognised_by_class_not_by_name(monkeypatch
     log: list[str] = []
     token = output_rail_llm.status_log.set(log)
     try:
-        assert output_rail_llm.nemo_judge(SENTENCES) == {}
+        result = output_rail_llm.nemo_judge(SENTENCES)
     finally:
         output_rail_llm.status_log.reset(token)
+    assert isinstance(result, output_rail_llm.Unchecked)
     assert log == ["engine:nemo", "failed"]
