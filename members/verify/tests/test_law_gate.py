@@ -540,6 +540,76 @@ def test_rail_only_softened_explanations_hold_r2():
     assert new_verdict.status == "HOLD" and new_verdict.message == NO_BASIS_MESSAGE
 
 
+# --- 설명 문장 fail-closed (명세 7절): 출력 2층이 점검하지 못하면 LLM 설명 문장을 빼고, 다 빠지면 근거 없음 보류 ---
+
+
+def _unchecked_judge(texts):
+    """출력 2층 호출이 실패한 결과(점검하지 못함)를 돌려주는 가짜 점검입니다."""
+    from members.verify.tools.output_rail_llm import Unchecked
+
+    return Unchecked()
+
+
+def _broken_complete(*args, **kwargs):
+    raise RuntimeError("API 장애")
+
+
+def test_unchecked_explanations_are_dropped_and_the_answer_holds_r2():
+    draft, verdict = _answered([explanation(), explanation(text="해제 사유는 두 가지입니다.", claim_id="c2")])
+    _, new_verdict = apply_output_rail(draft, verdict, judge=_unchecked_judge)
+    assert new_verdict.status == "HOLD" and new_verdict.hold_reasons == [ReasonCode.R2]
+    assert new_verdict.message == NO_BASIS_MESSAGE  # 설명 없이 원문만 나가는 답은 만들지 않음
+
+
+def test_a_failed_real_output_check_is_fail_closed_for_explanations():
+    from members.verify.tools.output_rail_llm import judge_sentences
+
+    draft, verdict = _answered([explanation()])
+    judge = lambda texts: judge_sentences(texts, complete=_broken_complete)
+    _, new_verdict = apply_output_rail(draft, verdict, judge=judge)
+    assert new_verdict.status == "HOLD" and new_verdict.message == NO_BASIS_MESSAGE
+
+
+def test_unchecked_keyword_hit_still_holds_with_its_rail():
+    draft, verdict = _answered([explanation(text="이 조문에 따라 안전합니다.")])  # 1층 O1
+    _, new_verdict = apply_output_rail(draft, verdict, judge=_unchecked_judge)
+    assert new_verdict.status == "HOLD" and new_verdict.rail == "O1"
+
+
+def test_a_successful_check_with_no_hits_still_answers():
+    draft, verdict = _answered([explanation()])
+    new_draft, new_verdict = apply_output_rail(draft, verdict, judge=lambda texts: {})
+    assert new_verdict.status == "ANSWERED" and new_draft == draft
+
+
+def test_no_fail_closed_when_the_llm_check_is_off():
+    draft, verdict = _answered([explanation()])  # OUTPUT_RAIL_LLM 꺼짐(시험 기본) → 키워드만, 그대로 답함
+    new_draft, new_verdict = apply_output_rail(draft, verdict)
+    assert new_verdict.status == "ANSWERED" and new_draft == draft
+
+
+def test_fail_closed_applies_only_to_law_answers():
+    blocked = Verdict(status="BLOCKED", claim_checks=[], message="구매 전 판매처에 다시 확인해 주세요.")
+    claim = Claim(claim_id="c1", text="반입차단 대상입니다.", kind="status", evidence_ids=["ING-1"])
+    draft = Draft(answer=compose_answer([claim]), claims=[claim], evidence_path=[], as_of_used=AS_OF)
+    called = []
+
+    def judge(texts):
+        called.append(texts)
+        return _unchecked_judge(texts)
+
+    new_draft, new_verdict = apply_output_rail(draft, blocked, judge=judge)
+    assert called  # 점검을 부르고도(실패) 성분 판정 답변은 그대로임을 확인
+    assert new_verdict == blocked and new_draft == draft  # 성분 판정 답변은 기존대로(fail-open, 틀 문장은 코드가 만듦)
+
+
+def test_unchecked_behaves_like_an_empty_result_for_other_callers():
+    from members.verify.tools.output_rail_llm import Unchecked
+
+    result = Unchecked()
+    assert result == {} and not result and result.get("아무 문장") is None
+
+
 def test_rail_catches_loose_sentence_in_answer():
     draft, verdict = _answered([explanation()])
     leaked = draft.model_copy(update={"answer": draft.answer + "\n반입해도 문제없습니다."})
@@ -602,3 +672,56 @@ def test_graph_without_chunks_retries_once_then_holds_with_law_message(monkeypat
     final, calls = _law_graph(retrieval(), [], monkeypatch)
     assert final["verdict"].status == "HOLD" and final["verdict"].message == NO_BASIS_MESSAGE
     assert calls["reasoning"] == 0 and final["retries"] == LAW_MAX_RETRIES
+
+
+def test_graph_law_answer_holds_when_the_output_llm_check_fails(monkeypatch):
+    """출력 2층을 켰는데 호출이 실패하면, 점검하지 못한 LLM 설명은 나가지 않고 근거 없음 보류로 끝납니다(명세 7절)."""
+    import shared.llm
+
+    monkeypatch.setenv("OUTPUT_RAIL_LLM", "1")
+    monkeypatch.setattr(shared.llm, "complete_json", _broken_complete)
+    retrieved = retrieval(chunk())
+    final, _ = _law_graph(retrieved, [draft_of([explanation()], retrieved)], monkeypatch)
+    assert final["verdict"].status == "HOLD" and final["verdict"].message == NO_BASIS_MESSAGE
+    assert final["verdict"].hold_reasons == [ReasonCode.R2]
+
+
+def test_graph_law_answer_holds_when_the_nemo_output_check_fails(monkeypatch):
+    """NeMo로 돌려도(RAIL_ENGINE=nemo) LLM 호출이 실패하면 설명은 나가지 않고 근거 없음 보류로 끝납니다."""
+    from members.verify.guardrails import nemo_runner
+
+    def failed(_texts):
+        raise nemo_runner.LLMRailFailed("API 장애")
+
+    monkeypatch.setenv("OUTPUT_RAIL_LLM", "1")
+    monkeypatch.setenv("RAIL_ENGINE", "nemo")
+    monkeypatch.setattr(nemo_runner, "judge_output_llm", failed)
+    retrieved = retrieval(chunk())
+    final, _ = _law_graph(retrieved, [draft_of([explanation()], retrieved)], monkeypatch)
+    assert final["verdict"].status == "HOLD" and final["verdict"].message == NO_BASIS_MESSAGE
+    assert final["verdict"].hold_reasons == [ReasonCode.R2]
+
+
+def test_graph_law_answer_holds_when_the_nemo_llm_call_fails(monkeypatch):
+    """NeMo 설정을 실제로 불러 돌리고, NeMo 안의 LLM 호출(`llm_call`)만 실패시켜도 근거 없음 보류로 끝납니다(#169 리뷰 요청)."""
+    from members.verify.guardrails import actions, nemo_runner
+
+    calls = []
+
+    async def llm_call(llm, prompt, llm_params=None, **kwargs):
+        calls.append(prompt)
+        raise RuntimeError("API 장애")
+
+    monkeypatch.setenv("OUTPUT_RAIL_LLM", "1")
+    monkeypatch.setenv("RAIL_ENGINE", "nemo")
+    monkeypatch.setattr(actions, "llm_call", llm_call)
+    monkeypatch.setattr(nemo_runner, "_llm_settings", lambda: ("gpt-test", {"api_key": "test-key"}))
+    nemo_runner._llm_rails.cache_clear()
+    try:
+        retrieved = retrieval(chunk())
+        final, _ = _law_graph(retrieved, [draft_of([explanation()], retrieved)], monkeypatch)
+    finally:
+        nemo_runner._llm_rails.cache_clear()
+    assert calls, "NeMo 경로를 거치지 않았습니다"
+    assert final["verdict"].status == "HOLD" and final["verdict"].message == NO_BASIS_MESSAGE
+    assert final["verdict"].hold_reasons == [ReasonCode.R2]
