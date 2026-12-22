@@ -49,7 +49,7 @@ def test_one_failing_question_does_not_stop_the_table(tmp_path):
         raise RuntimeError("boom")
 
     out = tmp_path / "routes.md"
-    assert main(["--out", str(out)], run=run) == 0
+    assert main(["--out", str(out)], run=run) == 1
     assert "실행 실패: RuntimeError" in out.read_text(encoding="utf-8")
 
 

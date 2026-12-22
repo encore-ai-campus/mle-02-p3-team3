@@ -123,7 +123,7 @@ def _matched(result: dict) -> bool:
 
 def format_table(results: list[dict]) -> str:
     """칸마다 `기대`만 적고, 어긋난 칸은 `기대 → **실제**`로 적습니다."""
-    lines = [HEADER]
+    lines = ["칸에 값이 하나면 실제가 기대와 같고, 다르면 `기대 → **실제**`입니다. 경로 유형이 허용하는 노드 순서는 `eval/trajectory.py`가 정합니다.", "", HEADER]
     for r in results:
         cells = []
         for column in COLUMNS:
@@ -156,14 +156,16 @@ def main(argv: list[str] | None = None, run: Run | None = None) -> int:
         from members.reasoning.tools.write_law import llm_law_writer_node
 
         run = make_run("graph", supervise=True, law_writer=llm_law_writer_node)
-    table = format_table(evaluate(cases, run))
+    results = evaluate(cases, run)
+    table = format_table(results)
     sys.stdout.reconfigure(encoding="utf-8")
     print(table)
     out = args.out or Path("eval/reports") / f"routes_{datetime.now():%Y%m%d_%H%M%S}.md"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(table + "\n", encoding="utf-8")
     print(f"리포트: {out}")
-    return 0
+    # 실행하지 못한 문항이 있으면 측정이 끝난 것이 아닙니다.
+    return 1 if any(r["error"] for r in results) else 0
 
 
 if __name__ == "__main__":
