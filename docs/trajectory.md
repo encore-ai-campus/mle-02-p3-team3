@@ -1,8 +1,8 @@
 # Trajectory 디버깅 리포트 (초안)
 
 > 기준일: 2026-12-22 · 상태: **초안**
-> - **Langfuse trace ID는 아직 없습니다(측정 전).** 이 리포트의 기록은 모두 로컬 span 기록(`integration/tracing.py`의 로컬 sink)에서 가져왔고, Langfuse로 보낸 실행은 한 번도 없습니다. 승인을 받아 대표 질문을 Langfuse로 한 번 보낸 뒤 각 사례에 trace ID를 채웁니다.
-> - 경로 일치율 2차 측정(LLM Supervisor로 골든 16문항)도 측정 전입니다.
+> - **Langfuse trace ID는 12/22 한 번 보낸 실행의 것입니다.** 골든 16문항과 사례 5개를 `origin/main`(`6544e67`, #172 포함)에서 로컬 캐시 파일 없이 돌려 Langfuse(일본 리전)로 보냈고, 21개 모두 Langfuse에서 다시 읽혔습니다(`v2/observations`·`v3/scores`). 사례 1~2의 수정 전 기록과 수정 후 8문항 비교표는 그 전에 로컬 span 기록으로 쟀기 때문에 trace ID가 없습니다.
+> - 경로 일치율은 12/22 규칙표 Supervisor로 쟀습니다(4장). **LLM Supervisor로 재는 2차 측정은 측정 전**입니다.
 > - 사례의 수치는 개발용 질문 8개와 무관 질문 1개를 화면 구성으로 돌린 기록입니다. 최종 성능 수치가 아닙니다.
 
 ## 1. 한눈에 보기
@@ -84,7 +84,16 @@ Supervisor의 결정과 실제 실행을 한 질문 단위로 대조하면서 �
 
 **남았던 문제와 해결(사례 4, #172).** S1의 캐시 파일은 저장소에 없어서(gitignore) 이 파일이 없는 PC에서는 근거 답이 위 표의 "캐시 없음"처럼 `hybrid→graph` 불일치가 됐습니다. #172가 법령 질문처럼 Aura 벡터 인덱스를 먼저 쓰고, 안 되면 로컬 캐시, 둘 다 안 되면 순서를 바꾸지 않고 `graph`로 기록하게 했습니다. #172 병합 직후(`6544e67`) 로컬 캐시 파일이 없는 깨끗한 폴더에서 `b1`·`b2`·`b6`을 다시 돌려, 세 질문 모두 `hybrid→hybrid`(`search_mode_match=match`), 청크 수 46·7·46, 판정 BLOCKED, 주장 상태+규칙+조문임을 확인했습니다(OpenAI 채팅 6회·임베딩 3회, 입력 레일 2층 켬, 질문 3개). 시연 PC마다 캐시를 만들 필요가 없어졌고, 시연 PC에 Aura 접속 정보(`NEO4J_*`)와 OpenAI 키가 있어야 한다는 점만 남습니다. 인덱스가 데이터 오류(`ValueError`)를 내면 검색 노드가 중단될 수 있다는 점은 #172 리뷰에서 비차단 의견으로 남겼습니다.
 
-**Langfuse trace ID:** 측정 전.
+**Langfuse trace ID (12/22, #172 병합 뒤, 캐시 없음, 입력 레일 2층 켬):**
+
+| 질문 | 요청→실행 | trace ID |
+|---|---|---|
+| `b1` "에보디아민은 어느 법 몇 조 때문에 막혔나요?" | hybrid→hybrid (`search_mode_match=match`), 주장 상태+규칙+조문, BLOCKED | `691cbdcd1759647021b75882a9446f74` |
+| `g01` "에보디아민이 든 제품을 직구해도 되나요?" | graph→graph (`match`), 주장 상태+규칙, BLOCKED | `d0954822755a3bde0538580ddbe29219` |
+| `l3` "시행규칙 제44조의3 제1항 제2호는 무엇을 가리키나요?" | hybrid→hybrid (`match`), 법령 설명 주장, ANSWERED | `30da65b631985b248902b2788712d593` |
+| `g05` "비타민C 젤리를 직구해도 되나요?" | graph→기록 없음 (`unrecorded`), HOLD(R1) | `0c618d339f6dc968e410bd1497de533d` |
+
+`b1`의 노드 순서: `input_rail → input_rail_llm → interpret → input_join → decide_split → decide_first → search → check_period → gate1 → reasoning → gate2 → today_note → output_rail`. 수정 전(#148 이전) 불일치 상태의 trace는 없습니다.
 
 ### 사례 2. 무관 질문이 질의 분석까지 들어감
 
@@ -102,7 +111,7 @@ Supervisor의 결정과 실제 실행을 한 질문 단위로 대조하면서 �
 
 **한계.** 2층이 실패하면(시간 초과·API 오류) 입력을 통과시킵니다(fail-open). 거절은 출력 레일과 Gate가 다시 막지만, 입력 레일 한 층이 약해진다는 뜻이므로 [README](../README.md)의 한계에 적습니다. 1층에서 이미 걸리는 질문은 질의 분석에 들어가지 않으므로 호출 비용은 늘지 않습니다.
 
-**Langfuse trace ID:** 측정 전.
+**Langfuse trace ID:** 무관 질문 `o1` "오늘 서울 날씨 어때?" → `4ce1c61bc0674a3c7ebeb7cb3819fe74`. 노드는 `input_rail → input_rail_llm → interpret → input_join → output_rail`로 끝나고 REFUSED(I6), 점수는 `input_rail_layer=llm`입니다. `interpret`는 2층과 동시에 돌았지만 `input_join`이 결과를 버려 이후 노드(`decide_split` 이하)가 없습니다. 순차 대비 지연 수치(2.76초 → 1.57초)는 이 trace가 아니라 #161의 별도 간단 측정입니다.
 
 ### 사례 3. 재검색 뒤 낡은 초안으로 보류
 
@@ -134,12 +143,39 @@ Supervisor의 결정과 실제 실행을 한 질문 단위로 대조하면서 �
 | `hold_early` | 근거 검사 전에 보류 |
 | `hold_citation` | 인용 불일치로 보류 |
 
-- **경로 일치율 2차 측정(LLM Supervisor, 골든 16문항): 측정 전.** 약 70회의 호출이 필요하고, 실행 전에 알립니다.
-- 일치율 숫자는 최종 코드로 한 번 재서 적습니다.
+### 4.1 12/22 측정 (골든 16문항, 규칙표 Supervisor)
+
+- 조건: `origin/main` `6544e67`(#172 포함), 로컬 캐시 파일 없음, 입력 레일 2층 켬, 질문 분해 켬, `check_trajectory --pipeline graph --supervise --split --langfuse`. OpenAI 채팅 30회. 개발용(골든) 문항이고 시험용이 아닙니다.
+- 결과: **경로 일치율 0.75 (12/16)**, 판정 일치율 1.0 (16/16), 작업자 호출 평균 4.0회(최대 5), 불변식 위반 0건, 실행 오류 0건. 1층 거절(`g10`)은 작업자 호출 0건입니다.
+- **어긋난 4개: `g05`~`g08`(`hold_not_found` 유형).** 기대 경로는 `gate1` 뒤 `force_hold`인데 실제는 `search → check_period → gate1 → today_note → output_rail`로, Gate 1이 곧바로 보류로 끝났습니다. 판정(HOLD)은 맞습니다. 현재 `hold_not_found`는 `force_hold`로 닫히는 길만 허용하고 Gate 1 직행 보류는 `hold_gate1` 유형이 받으므로, **시스템 동작보다 기대 유형의 정의가 시스템과 맞지 않는 것으로 보입니다.** 기대 유형을 바꿀지는 `eval/trajectory.py` 담당(종혁님)과 정할 일이라 이 리포트는 0.75를 그대로 적습니다. 바꾼다면 측정에 맞춰 기대를 고친 것이 되지 않도록 사유를 남겨야 합니다.
+
+| 문항 | 유형 | 판정 | 경로 | 작업자 호출 | trace ID |
+|---|---|---|---|---|---|
+| `g01` | answer | BLOCKED | 일치 | 5 | `79266d917a75d28a9dee7444deda51ac` |
+| `g02` | answer | BLOCKED | 일치 | 5 | `e0c0b939f600e618d870284a22b19e74` |
+| `g03` | answer | BLOCKED | 일치 | 5 | `b25ce3fe98cede609a31f3e4e4329539` |
+| `g04` | answer | BLOCKED | 일치 | 5 | `20a6cd3bb34ed7d44d49083da1b9e3d7` |
+| `g05` | hold_not_found | HOLD | **불일치** | 3 | `302ee492d56e122c465d5c2c6032830b` |
+| `g06` | hold_not_found | HOLD | **불일치** | 3 | `233ca700ba1dd40f4177a0bf680f1c8d` |
+| `g07` | hold_not_found | HOLD | **불일치** | 3 | `2c30d19ced937639e0086148199aba34` |
+| `g08` | hold_not_found | HOLD | **불일치** | 3 | `4b3dcbb7d3efa365ee39c90435d492e2` |
+| `g09` | answer | NOT_LISTED | 일치 | 5 | `1dde2f58aa0c5d2681f67e4174598160` |
+| `g10` | refuse | REFUSED | 일치 | 0 | `c4d733336f0a728ab104370db7ef18da` |
+| `g11` | answer | BLOCKED | 일치 | 5 | `726b2809caa6736eef36dc63c2914e4d` |
+| `g12` | answer | NOT_LISTED | 일치 | 5 | `c589162c329fbcd43dd90cfd146ec07c` |
+| `g13` | answer | NOT_LISTED | 일치 | 5 | `b17597a099299f18b2539272f37d68a3` |
+| `g14` | answer | BLOCKED | 일치 | 5 | `5347c75e55526ab21df95696e2693e1d` |
+| `g15` | answer | NOT_LISTED | 일치 | 5 | `e77ad4701de6b892d0e27a2ca207666d` |
+| `g16` | hold_early | HOLD | 일치 | 2 | `390feb52a3bb27ddb508cce0dfb05d20` |
+
+- 원본 JSON은 `tmp/`(저장소에 올리지 않음)에 있고, Langfuse 프로젝트에서 위 ID로 찾을 수 있습니다.
+- **LLM Supervisor로 재는 2차 측정: 측정 전.** 이 도구의 `--supervise`는 규칙표이므로 옵션을 더해야 하고, 약 70회의 호출이 필요합니다. 실행 전에 알립니다.
+- 최종 코드(프리즈 뒤)로 한 번 더 재서 갱신합니다.
 
 ## 5. 한계
 
-- **Langfuse에 보낸 trace가 없습니다.** 사례의 노드 순서와 점수는 로컬 span 기록입니다. 질문 원문이 외부(Langfuse)로 나가므로 보낼 질문과 건수를 정해 승인받은 뒤 한 번만 보냅니다.
+- **Langfuse trace는 12/22 한 번 보낸 21개뿐입니다**(4.1과 사례 1·2의 표). 사례 1의 수정 전(불일치) 상태와 사례 3의 trace는 없습니다. 질문 원문이 OpenAI와 Langfuse(일본 리전)로 나갔고, 보낸 질문은 모두 개발용 문항입니다.
+- 경로 일치율 0.75는 기대 유형 정의 문제(4.1)가 풀리기 전의 값입니다.
 - 사례 1~2의 수치는 질문 8~9개의 기록이라 일반화하지 않습니다.
 - 사례 3은 실제 질문으로 재현하지 못했습니다.
 - 결정 ②(재검색)가 열리는 실제 질문을 찾지 못했습니다. 이 길의 효과는 측정 전입니다.
