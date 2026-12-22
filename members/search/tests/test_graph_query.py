@@ -7,7 +7,8 @@ from members.search.tools.graph_query import _PATHS, fetch_path_rows
 from members.search.tools.multi_hop import multi_hop_paths
 from members.search.tools.resolve_entity import EntityResolver
 from members.verify.tools.decide_hold import decide_gate1
-from shared.contracts.schemas import Evidence, RetrievalResult
+from shared.contracts.schemas import Decision, Evidence, RetrievalResult
+from shared.llm import LLMUnavailable
 
 RULE = "44조의3①-2"
 
@@ -212,3 +213,93 @@ def test_query_reads_only_the_chunk_fields_it_returns():
 def test_only_item_seven_without_a_cited_law_uses_the_rule_article():
     assert "LAW-IMPORT_RULE-제44조의3-ALL" in _PATHS
     assert "WHERE r.rule_id = '44조의3①-7' AND size(cited) = 0" in _PATHS
+
+
+# --- 성분·제품 질문의 vector·hybrid: 경로의 청크를 질문과 가까운 순으로 늘어놓는다 -----------------------------------------
+
+
+def _hybrid_search(monkeypatch, requested, ranked_ids=("002", "001"), *, embed_error=None, vectors_error=None):
+    """에보디아민 한 건(청크 2개)을 찾고 requested를 요청한 검색 노드 결과를 돌려줍니다. 임베딩과 순위는 가짜입니다."""
+    version = _version(date(2025, 1, 1))
+    version_id = version["version"]["version_id"]
+    driver = FakeDriver([_with_chunks(_record([version]), version_id)])
+    monkeypatch.setattr(agent, "_graph_driver", lambda: driver)
+    calls = []
+
+    def load_vectors(*args):
+        if vectors_error:
+            raise vectors_error
+        return {f"DOC-MOLEG-{version_id}-{n}": [0.0] for n in ("001", "002", "003")}
+
+    def embed(texts):
+        if embed_error:
+            raise embed_error
+        return [[0.0]]
+
+    def ranking(question, path, **kwargs):
+        calls.append(kwargs["mode"])
+        ids = [f"DOC-MOLEG-{version_id}-{n}" for n in ranked_ids]
+        return [Evidence(evidence_id=i, source="law_article", text="x") for i in ids]
+
+    monkeypatch.setattr(agent, "load_vectors", load_vectors)
+    monkeypatch.setattr(agent, "embed_texts", embed)
+    monkeypatch.setattr(agent, "search_law_chunks", ranking)
+    state = {"question": "에보디아민", "as_of": date(2026, 12, 18)}
+    if requested:
+        state["decisions"] = [Decision(point="first_search", action="search", search_mode=requested)]
+    return agent.search_node(state)["retrieval"], calls, version_id
+
+
+@pytest.mark.parametrize("requested", ["vector", "hybrid"])
+def test_path_chunks_are_ordered_by_the_ranking_and_the_mode_is_recorded(resolver, monkeypatch, requested):
+    retrieval, calls, version_id = _hybrid_search(monkeypatch, requested)
+
+    assert [c.evidence_id for c in retrieval.chunks] == [f"DOC-MOLEG-{version_id}-002", f"DOC-MOLEG-{version_id}-001"]
+    assert (retrieval.search_mode, calls) == (requested, [requested])
+
+
+def test_ranking_adds_no_evidence_and_leaves_paths_and_the_verdict_alone(resolver, monkeypatch):
+    plain, _, _ = _hybrid_search(monkeypatch, None)
+    ranked, _, _ = _hybrid_search(monkeypatch, "hybrid", ranked_ids=("003", "002", "001"))
+
+    assert {c.evidence_id for c in ranked.chunks} == {c.evidence_id for c in plain.chunks}  # 003은 경로에 없어 붙지 않는다
+    assert ranked.paths == plain.paths and ranked.nodes == plain.nodes
+    assert decide_gate1(ranked, date(2026, 12, 18)) == decide_gate1(plain, date(2026, 12, 18))
+
+
+def test_chunks_missing_from_the_ranking_keep_their_order_at_the_end(resolver, monkeypatch):
+    retrieval, _, version_id = _hybrid_search(monkeypatch, "hybrid", ranked_ids=("002",))
+
+    assert [c.evidence_id for c in retrieval.chunks] == [f"DOC-MOLEG-{version_id}-002", f"DOC-MOLEG-{version_id}-001"]
+
+
+@pytest.mark.parametrize("requested", [None, "graph"])
+def test_without_a_vector_request_the_order_and_mode_stay_the_graphs(resolver, monkeypatch, requested):
+    retrieval, calls, version_id = _hybrid_search(monkeypatch, requested)
+
+    assert [c.evidence_id for c in retrieval.chunks] == [f"DOC-MOLEG-{version_id}-001", f"DOC-MOLEG-{version_id}-002"]
+    assert (retrieval.search_mode, calls) == ("graph", [])
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [{"embed_error": LLMUnavailable("키 없음")}, {"vectors_error": FileNotFoundError("캐시 없음")}],
+)
+def test_when_the_ranking_cannot_run_the_order_stays_and_graph_is_recorded(resolver, monkeypatch, failure):
+    retrieval, _, version_id = _hybrid_search(monkeypatch, "hybrid", **failure)
+
+    assert [c.evidence_id for c in retrieval.chunks] == [f"DOC-MOLEG-{version_id}-001", f"DOC-MOLEG-{version_id}-002"]
+    assert retrieval.search_mode == "graph"
+
+
+def test_a_vector_request_with_no_chunks_on_the_path_is_recorded_as_graph(resolver, monkeypatch):
+    driver = FakeDriver([_record([_version(date(2025, 1, 1))])])
+    monkeypatch.setattr(agent, "_graph_driver", lambda: driver)
+    monkeypatch.setattr(agent, "embed_texts", lambda texts: pytest.fail("청크가 없는데 임베딩을 불렀다"))
+    state = {
+        "question": "에보디아민",
+        "as_of": date(2026, 12, 18),
+        "decisions": [Decision(point="first_search", action="search", search_mode="hybrid")],
+    }
+
+    assert agent.search_node(state)["retrieval"].search_mode == "graph"

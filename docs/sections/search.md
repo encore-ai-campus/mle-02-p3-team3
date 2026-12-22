@@ -51,7 +51,7 @@
 - 검색 PR #31, #32, #63은 main에 병합됐다. #63에서 확정 성분의 지정 경로 Neo4j 읽기 어댑터와 검색 노드 연결이 반영됐다.
 - PR #64는 병합됐다. 검토 노트북은 `members/search/notebooks/`에 있다.
 - #72(질문 유형), #75(질문 해석의 성분명 사용, 접두어 보류), #77(조문 청크 분할·적재 코드)은 12/19에 병합됐다. #80(청크 조회, 화면, 청크 항·호 적재, `search_mode` 기록)과 #81(Supervisor 정책 복구)은 12/20에 병합됐다. #78(`ANSWERED` 표시, 초안)은 열려 있다.
-- 검색 방식은 그래프와, `law` 질문용 청크 검색(기본 글자 겹침, 요청 시 `vector`·`hybrid`)이 구현돼 있다. 글자 겹침은 `search_mode` 계약 값이 없어 방식을 적지 않는다. 성분·제품 질문에서 검색 노드는 요청받은 방식(`decisions`)이 `vector`·`hybrid`여도 실제로 쓴 방식인 `graph`를 기록한다(`members/search/tests/test_search_node.py`의 `test_retrieval_records_the_method_actually_used`). 화면은 Supervisor를 항상 켠다(`build_graph(supervise=True)`, 12/21: LLM 사용을 켜면 LLM이 고르고 끄면 규칙표). 성분·제품 질문에 벡터·결합 조회가 생기기 전에는 fallback이 같은 그래프 검색을 한 번 더 돌린다(결과는 같고 Aura 읽기가 한 번 늘 뿐이다). 요청 방식을 읽어 쓰는 것은 `law` 질문뿐이다.
+- 검색 방식은 그래프와, `law` 질문용 청크 검색(기본 글자 겹침, 요청 시 `vector`·`hybrid`)이 구현돼 있다. 글자 겹침은 `search_mode` 계약 값이 없어 방식을 적지 않는다. 성분·제품 질문에서 검색 노드는 `vector`·`hybrid`를 요청받으면 경로에 이어진 조문 청크를 질문과 가까운 순으로 다시 늘어놓고(`_rank_path_chunks`, 로컬 임베딩 캐시 사용) 요청한 방식을 기록한다. 새 근거는 더하지 않고 순서만 바꾸므로 판정은 같다. 경로에 청크가 없거나 임베딩을 쓸 수 없으면 순서를 그대로 두고 `graph`를 기록한다(`members/search/tests/test_graph_query.py`). 경로 밖 조문 청크를 `chunks`에 섞는 Graph+Vector 결합은 하지 않는다: `law_article` 전부를 시행 중인 근거로 세는 곳(기간 질문의 기준 변경 판정 `describe_changes`, `assemble_path`의 같은 ID 충돌 검사)이 달라지고, 별도 칸은 `shared/` 계약 변경(3인 리뷰)이라 후속 과제로 남긴다. 화면은 Supervisor를 항상 켠다(`build_graph(supervise=True)`, 12/21: LLM 사용을 켜면 LLM이 고르고 끄면 규칙표). 경로에 청크가 없는 성분·제품 질문에서 fallback은 같은 그래프 검색을 한 번 더 돌린다(결과는 같고 Aura 읽기가 한 번 늘 뿐이다).
 
 ## 그래프 경로 조회 동작
 
