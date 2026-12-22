@@ -156,8 +156,23 @@ class Verdict(BaseModel):
 class Decision(BaseModel):
     """Supervisor가 결정 지점마다 고른 행동의 기록입니다. 화면·추적·trajectory 평가가 읽습니다."""
 
-    point: Literal["first_search", "gate1", "gate2"]  # 결정 지점 ① 첫 검색 ② Gate 1 불통과 ③ Gate 2 불통과
-    action: Literal["search", "fallback", "rewrite", "hold"]
+    # 결정 지점 ① 첫 검색 ② Gate 1 불통과 ③ Gate 2 불통과 ④ 질문 분해(질문 해석 뒤, 첫 검색 앞)
+    point: Literal["first_search", "gate1", "gate2", "split"]
+    # split·keep은 ④에서만 씁니다(split: 독립 하위 질문으로 나눔, keep: 나누지 않고 원문 한 개로 진행).
+    # search·fallback·rewrite·hold는 ①②③에서만 씁니다. 읽는 쪽은 모르는 행동을 재검색으로 읽지 않습니다.
+    action: Literal["search", "fallback", "rewrite", "hold", "split", "keep"]
     search_mode: SearchMode | None = None  # search·fallback일 때만
     reason: str = ""  # 고른 이유 한 줄
     source: Literal["llm", "rule"] = "rule"  # LLM이 골랐는지, LLM 실패·목록 밖 값이라 규칙표가 대신했는지
+
+
+class PartResult(BaseModel):
+    """질문을 나눴을 때 하위 질문 하나의 최종 결과입니다. 하위 질문마다 자기 판정(verdict)을 갖고, 판정을 합치지 않습니다."""
+
+    question: str
+    as_of: date | None = None
+    interpretation: Interpretation | None = None
+    decisions: list[Decision] = Field(default_factory=list)
+    retrieval: RetrievalResult | None = None
+    draft: Draft | None = None
+    verdict: Verdict | None = None
