@@ -206,6 +206,32 @@ def situation(point: Point, state: Mapping[str, Any], allowed: list[Choice]) -> 
     }
 
 
+def search_modes(state: Any) -> tuple[str, str | None] | None:
+    """(요청한 검색 방식, 실제로 쓴 검색 방식). 검색 결정이나 검색 결과가 없으면 None입니다.
+
+    요청은 마지막 search·fallback 결정의 search_mode, 실제는 `retrieval.search_mode`입니다(검색 노드가 실제로 쓴 방식만 적습니다).
+    실제가 None이면 계약 밖의 방식(law 질문의 글자 겹침 검색)으로 찾았거나 방식을 적지 않은 것입니다.
+    State(dict)와 PartResult(하위 질문 결과)를 같은 방식으로 읽습니다.
+    """
+    retrieval = _get(state, "retrieval")
+    if retrieval is None:
+        return None
+    for decision in reversed(_get(state, "decisions") or []):
+        if _get(decision, "action") in ("search", "fallback"):
+            requested = _get(decision, "search_mode")
+            return (requested, _get(retrieval, "search_mode")) if requested else None
+    return None
+
+
+def search_mode_mismatch(state: Any) -> tuple[str, str | None] | None:
+    """Supervisor가 고른 검색 방식이 실제 검색에 반영되지 않았으면 (요청, 실제)를, 같거나 기록이 없으면 None을 돌려줍니다.
+
+    결정과 실행 사이를 코드로 확인하는 검사입니다. 동작을 막지 않고 기록(추적 점수·trajectory 리포트)에만 씁니다.
+    """
+    modes = search_modes(state)
+    return modes if modes is not None and modes[0] != modes[1] else None
+
+
 def llm_ask(system: str, summary: dict, *, client: Any = None) -> dict:
     """실제 LLM 호출(shared/llm.py). 키가 없거나 실패하면 LLMUnavailable이 나며, decide가 규칙표로 대신합니다."""
     import json
