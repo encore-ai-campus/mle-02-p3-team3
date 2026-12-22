@@ -17,7 +17,6 @@ if ROOT not in sys.path:
 
 import streamlit as st
 
-from integration.decomposed import run_decomposed
 from integration.display import cited_sources, decision_rows, search_label
 from integration.supervisor import build_graph, default_nodes, initial_state
 from integration.supervisor_policy import llm_ask
@@ -66,6 +65,7 @@ def ask(question: str, as_of: date | None, use_llm: bool) -> dict:
 
     LLM을 켜면 Supervisor도 LLM이 고르고(실패하면 규칙표), 끄면 규칙표만 씁니다. 끈 실행은 단어 규칙만 쓰고
     법령 질문은 분류하지 않으며, LLM 호출이 나가지 않습니다(`NEO4J_URI`가 있으면 Neo4j는 조회합니다).
+    LLM을 켜면 질문 해석 뒤에 Supervisor가 질문을 나눌지 정하고(결정 ④), 나누면 결과의 `parts`에 하위 질문별 결과가 담깁니다.
     """
     if use_llm:
         # 지연 import: LLM을 끈 실행은 Writer를 읽지 않습니다.
@@ -80,6 +80,7 @@ def ask(question: str, as_of: date | None, use_llm: bool) -> dict:
             },
             supervise=True,
             ask=llm_ask,
+            split=True,  # 질문 해석 뒤에 Supervisor가 질문을 독립 하위 질문으로 나눌지 정합니다(LLM을 켠 실행만)
         )
     else:
         graph = build_graph(default_nodes(), supervise=True)
@@ -116,22 +117,44 @@ def show_cited_sources(draft: Any) -> None:
             st.markdown(f"- {source['label']} (원문 URL 없음){date_text}")
 
 
+def show_parts(state: dict) -> None:
+    """Supervisor가 나눈 질문을 하위 질문마다 따로 보입니다. 합친 판정은 없고, 결정 표에는 나눈 결정을 먼저 보입니다."""
+    parts = state["parts"]
+    st.info(f"서로 독립적인 질문 {len(parts)}개로 나누어 각각 확인했습니다. 판정을 합치지 않고 따로 보여 드립니다.")
+    with st.expander("Supervisor 결정 (질문 분해)"):
+        st.table(decision_rows(state.get("decisions")))
+    for number, part in enumerate(parts, start=1):
+        st.header(f"{number}. {_get(part, 'question')}")
+        show({name: _get(part, name) for name in ("question", "as_of", "interpretation", "decisions", "retrieval", "draft", "verdict")})
+
+
 def show(state: dict) -> None:
     verdict = state.get("verdict")
     status = _get(verdict, "status")
     answered = status in ("BLOCKED", "NOT_LISTED", "ANSWERED")
     reasons = [str(r) for r in _get(verdict, "hold_reasons") or []]
     multiple_ingredients = False
+    same_name = None
     if status == "HOLD" and "R1" in reasons:
-        from members.search.agent import has_multiple_ingredient_mentions
+        from members.search.agent import (
+            has_multiple_ingredient_mentions,
+            same_name_product_hint,
+        )
 
         interpretation = state.get("interpretation")
         included = _get(interpretation, "included", []) or []
         multiple_ingredients = has_multiple_ingredient_mentions(state.get("question") or "", included)
+        if not multiple_ingredients:
+            same_name = same_name_product_hint(state.get("question") or "")
     # 확정하지 않은 판정에서는 초안 문장을 보여 주지 않습니다.
     text = _get(state.get("draft"), "answer") if answered else _get(verdict, "message")
     if multiple_ingredients:
         text = "여러 성분이 함께 입력되어 성분별 판정을 보류했습니다. 한 번에 한 성분씩 질문해 주세요."
+    elif same_name:
+        text = (
+            "같은 이름의 제품이 있어 판정을 보류했습니다. "
+            f'성분을 물으신 것이면 "{same_name} 반입되나요?"처럼 국문 성분명으로 질문해 주세요.'
+        )
 
     box = {"BLOCKED": st.error, "NOT_LISTED": st.success, "ANSWERED": st.info}.get(status, st.warning)
     box(STATUS_LABELS.get(status, f"알 수 없는 상태: {status}"))
@@ -141,6 +164,7 @@ def show(state: dict) -> None:
         st.caption(f"보류 사유: {', '.join(reasons)}")
     if (
         not multiple_ingredients
+        and not same_name
         and status == "HOLD"
         and "R1" in reasons
         and (names_hint := suggest_for_question(state.get("question") or ""))
@@ -205,7 +229,6 @@ def show(state: dict) -> None:
 def main() -> None:
     st.title("반입차단 성분 근거 추적")
     use_llm = st.sidebar.toggle("LLM 사용 (질문 해석·법령 설명)", value=False)
-    split = st.sidebar.toggle("질문 분해 사용 (LLM, 질문이 OpenAI로 전송됩니다)", value=False)
 
     for example in EXAMPLES:
         if st.button(example):
@@ -219,19 +242,14 @@ def main() -> None:
     if not submitted or not question.strip():
         return
     try:
-        text = question.strip()
-        run_one = lambda part: ask(part, as_of, use_llm)
-        results = run_decomposed(text, run_one) if split else [(text, run_one(text))]
+        state = ask(question.strip(), as_of, use_llm)
     except Exception as exc:  # noqa: BLE001 - 접속 주소·키가 화면에 나오지 않게 종류만 보입니다.
         st.error(f"실행하지 못했습니다 ({type(exc).__name__}). 원천 데이터(shared/data/raw)와 환경 변수를 확인해 주세요.")
         return
-    if len(results) == 1:
-        show(results[0][1])
+    if not state.get("parts"):
+        show(state)
         return
-    st.info(f"서로 독립적인 질문 {len(results)}개로 나누어 각각 확인했습니다. 판정을 합치지 않고 따로 보여 드립니다.")
-    for number, (part, part_state) in enumerate(results, start=1):
-        st.header(f"{number}. {part}")
-        show(part_state)
+    show_parts(state)
 
 
 if __name__ == "__main__":

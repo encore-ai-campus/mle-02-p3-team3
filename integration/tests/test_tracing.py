@@ -528,3 +528,125 @@ def test_non_law_question_has_no_law_scores():
     state = {"interpretation": Interpretation(question_type="status"), "verdict": Verdict(status="HOLD")}
     assert "law_gate" not in _finished(state).scores
     assert "law_gate" not in _finished({"verdict": Verdict(status="HOLD")}).scores
+
+
+# --- 질문을 나눈 State(parts) -------------------------------------------------------------------------------------
+
+
+def test_split_state_is_recorded_per_part_without_a_merged_verdict():
+    from shared.contracts.schemas import Draft, PartResult
+
+    draft = Draft(answer="A 답변", claims=[], evidence_path=[], as_of_used=None)
+    state = {
+        "verdict": None,
+        "retries": 0,
+        "rewrites": 0,
+        "parts": [
+            PartResult(question="a1", verdict=Verdict(status="BLOCKED"), draft=draft, retries=1),
+            PartResult(question="a2", verdict=Verdict(status="HOLD", message="근거를 확인하지 못했습니다.", rail="O1"), rewrites=1),
+        ],
+    }
+    record = tracing.TraceRecord(name="ask", trace_id="t", start_ns=0)
+    tracing._finish(record, state, None)
+
+    assert record.output["status"] == "SPLIT"
+    assert [(p["question"], p["status"], p["text"]) for p in record.output["parts"]] == [
+        ("a1", "BLOCKED", "A 답변"),
+        ("a2", "HOLD", "근거를 확인하지 못했습니다."),
+    ]
+    assert record.scores["verdict_status"] == "SPLIT"
+    assert record.scores["split_parts"] == "2"
+    assert (record.scores["part_1_status"], record.scores["part_2_status"], record.scores["part_2_rail"]) == ("BLOCKED", "HOLD", "O1")
+    assert record.metadata["part_retries"] == [1, 0] and record.metadata["part_rewrites"] == [0, 1]
+
+
+def test_run_parts_node_output_lists_the_part_statuses():
+    from shared.contracts.schemas import PartResult
+
+    update = {"parts": [PartResult(question="a1", verdict=Verdict(status="BLOCKED"))]}
+    assert tracing._node_output(update) == {"parts": [{"question": "a1", "status": "BLOCKED"}]}
+
+
+# --- Supervisor 결정과 검색 방식 (J2) -----------------------------------------------------------------------------
+# 결정(`decisions`)이 실제 실행에 반영됐는지 trace에서 볼 수 있어야 합니다. 요청한 방식과 실제로 쓴 방식이 다르면 점수로 남깁니다.
+
+
+def _supervised(base, used="graph"):
+    """Supervisor(규칙표)를 켠 그래프입니다. 검색은 요청과 상관없이 used 방식으로 돌았다고 적습니다."""
+    retrieval = base["retrieval"].model_copy(update={"search_mode": used})
+    nodes = {"search": lambda s: {"retrieval": retrieval}, "gate1": gate1_node, "reasoning": reasoning_node, "gate2": gate2_node}
+    return build_graph(nodes, supervise=True)
+
+
+def _span(record, name):
+    return next(span for span in record.spans if span.name == name)
+
+
+def test_decide_span_records_the_decision_it_made(base):
+    _, record = _record(_supervised(base), _start(base))
+    decision = _span(record, "decide_first").output["decision"]
+    assert (decision["point"], decision["action"], decision["search_mode"], decision["source"]) == ("first_search", "search", "graph", "rule")
+
+
+def test_search_span_records_the_mode_it_used(base):
+    _, record = _record(_supervised(base, used="hybrid"), _start(base))
+    assert _span(record, "search").output["search_mode"] == "hybrid"
+    assert _span(record, "search").output["fallback_used"] is False
+
+
+def test_all_decisions_are_listed_in_the_trace_metadata(base):
+    final, record = _record(_supervised(base), _start(base))
+    assert record.metadata["decisions"] == ["first_search:search:graph:rule"]
+    assert len(final["decisions"]) == 1
+
+
+def test_requested_and_used_mode_match_is_scored(base):
+    _, record = _record(_supervised(base, used="graph"), _start(base))
+    assert record.scores["search_mode_match"] == "match"
+    assert (record.metadata["search_mode_requested"], record.metadata["search_mode_used"]) == ("graph", "graph")
+
+
+def test_requested_and_used_mode_mismatch_is_scored(base):
+    """Supervisor가 graph를 골랐는데 검색이 다른 방식으로 돌면 mismatch입니다. 답변은 바뀌지 않습니다."""
+    graph = _supervised(base, used="vector")
+    final, record = _record(graph, _start(base))
+    assert record.scores["search_mode_match"] == "mismatch"
+    assert (record.metadata["search_mode_requested"], record.metadata["search_mode_used"]) == ("graph", "vector")
+    assert final == graph.invoke(_start(base))
+
+
+def test_missing_used_mode_is_scored_unrecorded(base):
+    """검색이 방식을 적지 않으면(예: law 경로의 글자 겹침 검색) 일치로 세지 않습니다."""
+    _, record = _record(_supervised(base, used=None), _start(base))
+    assert record.scores["search_mode_match"] == "unrecorded"
+
+
+def test_no_supervisor_means_no_decision_metadata_or_mode_score(base):
+    _, record = _record(_found(base), _start(base))
+    assert "search_mode_match" not in record.scores
+    assert "decisions" not in record.metadata
+
+
+def test_split_state_lists_parent_and_part_decisions_and_scores_each_part_mode():
+    """나눈 질문은 부모의 ④ 결정과 하위 질문 결정을 함께 남기고, 요청·실제 방식은 하위 질문마다 점수로 남깁니다."""
+    from shared.contracts.schemas import Decision, PartResult
+
+    def part(question, used):
+        retrieval = load_state(DEFAULT_FIXTURE)["retrieval"].model_copy(update={"search_mode": used})
+        return PartResult(
+            question=question,
+            decisions=[Decision(point="first_search", action="search", search_mode="graph")],
+            retrieval=retrieval,
+            verdict=Verdict(status="BLOCKED"),
+        )
+
+    state = {"decisions": [Decision(point="split", action="split")], "parts": [part("A?", "graph"), part("B?", "hybrid")]}
+    record = _finished(state)
+    assert record.metadata["decisions"] == [
+        "split:split:None:rule",
+        "part1/first_search:search:graph:rule",
+        "part2/first_search:search:graph:rule",
+    ]
+    assert (record.scores["part_1_search_mode_match"], record.scores["part_2_search_mode_match"]) == ("match", "mismatch")
+    assert "search_mode_match" not in record.scores
+

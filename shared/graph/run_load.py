@@ -26,7 +26,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
-from shared.graph.law import build_law
+from shared.graph.law import PAST_VERSIONS, build_law
 from shared.graph.law_load import load_law
 from shared.graph.loader import load_bundle
 from shared.graph.transform import LoadBundle, transform_snapshot
@@ -113,7 +113,7 @@ def _count_law(driver: Any) -> dict[str, int]:
 
 def _law_plan(bundle: LoadBundle) -> tuple[dict[str, int], list[str]]:
     """DB 없이 조문 적재 계획 건수와, Rule이 없어 건너뛸 BASED_ON의 Rule ID를 구합니다."""
-    arts, vers, based = build_law()
+    arts, vers, based = build_law(past_versions=PAST_VERSIONS)
     have = {r.rule_id for r in bundle.rules}
     skipped = sorted({b.rule_id for b in based if b.rule_id not in have})
     plan = {"Article": len(arts), "ArticleVersion": len(vers), "HAS_VERSION": len(vers),
@@ -170,7 +170,7 @@ def main(
         driver.verify_connectivity()
         report = load_bundle(driver, bundle, dry_run=False, batch_size=args.batch_size)
         if args.with_law:  # Rule이 먼저 적재돼 있어야 하므로 반드시 load_bundle 뒤에 실행
-            arts, vers, based = build_law()
+            arts, vers, based = build_law(past_versions=PAST_VERSIONS)
             try:
                 law_result = load_law(driver, arts, vers, based, require_all=args.require_all_rules)
             except RuntimeError as exc:

@@ -183,6 +183,8 @@ State 계약(`PathEdge`, `EvidencePath`)은 수정본 용어를 쓰고, 그래�
 | `Interpretation.question_type` | 그래프에 대응 없음. 질문 해석 결과(`status`/`basis`/`law`/`unclear`)로 Supervisor가 검색 방식을 고를 때 참고 |
 | `RetrievalResult.search_mode` / `fallback_used` | 그래프에 대응 없음. 이 결과를 만든 검색 방식(`graph`/`vector`/`hybrid`)과 fallback 여부 |
 | `GraphState.decisions` | 그래프에 대응 없음. Supervisor가 결정 지점마다 고른 행동(`Decision`)을 쌓는 기록 |
+| `GraphState.parts` | 그래프에 대응 없음. Supervisor가 질문을 나눴을 때(결정 ④ `split`)만 채우는 하위 질문별 결과(`PartResult`) 목록. 있으면 최상위 `retrieval`·`draft`·`verdict`는 비어 있고, 판정을 합치지 않는다. `PartResult.draft`·`verdict`는 그 하위 질문이 출력 레일까지 지난 뒤의 값이다(출력 레일은 `parts`를 보지 않으므로 레일을 건너뛴 값을 담지 않는다). 없으면 기존 State와 같다 |
+| `Decision` 결정 ④ (`point` `split`, `action` `split`·`keep`) | 그래프에 대응 없음. 질문 해석 뒤·첫 검색 앞에서만 쓴다. `point`가 `split`이면 `action`은 `split`·`keep`만, 그 밖의 지점에서는 `split`·`keep`을 쓸 수 없다(모델이 검사). 읽는 쪽은 `search`·`fallback`·`rewrite`·`hold` 밖의 행동을 재검색으로 읽지 않는다 |
 | `Claim.quote` | `Chunk.text` 안의 구절. `kind="explanation"` 주장이 인용한 청크 원문에 실제로 있어야 한다 |
 
 #### 검색 에이전트가 지킬 전달 규칙 (검증 구현 기준)

@@ -5,16 +5,30 @@ from datetime import date
 from members.reasoning.tools.assemble_path import AssembledPath
 from members.verify.tools.check_claims import approved_ingredients
 from members.verify.tools.timeline import ingredient_statuses, is_active
-from shared.answer import compose_answer, period_label, product_link_sentence
+from shared.answer import (
+    article_sentence,
+    compose_answer,
+    is_basis_article,
+    period_label,
+    product_link_sentence,
+)
 from shared.contracts.schemas import Claim, Draft, Evidence, RetrievalResult
 
 
 def generate_answer(
-    retrieval: RetrievalResult, paths: list[AssembledPath], as_of: date, since: date | None = None
+    retrieval: RetrievalResult,
+    paths: list[AssembledPath],
+    as_of: date,
+    since: date | None = None,
+    *,
+    include_article: bool = False,
 ) -> Draft:
     """완전한 검색 경로에서 정형화된 사실 주장과 인용을 만듭니다.
 
     경로가 없거나 하나라도 미완성이면 빈 초안을 반환해 검증이 보류하도록 합니다.
+
+    include_article이면 규칙(호)마다 그 호가 가리키는 상위 법 조문(조문 버전)을 말하는 `article` 주장을 규칙 주장 뒤에 더합니다.
+    근거(basis) 질문의 답변용이며, 검증(Gate 2)이 article 문장 틀을 대조할 수 있을 때만 켭니다(reasoning_node가 정합니다).
     """
     if not paths or any(not path.complete for path in paths):
         return Draft(answer="", claims=[], evidence_path=[], as_of_used=as_of)
@@ -57,21 +71,37 @@ def generate_answer(
             evidence_ids=[ingredient_id],
         ))
 
+    # 조문 버전은 검색 결과의 nodes에 있고, 같은 경로에 들어 있는 조문 청크(chunks)와 규칙 자신은 상위 법 조문이 아닙니다.
+    versions = {e.evidence_id for e in retrieval.nodes if e.source == "law_article"}
     seen_rules: set[tuple[str, str]] = set()
+    seen_articles: set[tuple[str, str]] = set()
     for path in paths:
         edge = path.path.edge
         if edge is None or edge.relation != "BLOCKED_BY" or not is_active(edge, as_of):
             continue
         key = (edge.ingredient_id, edge.rule_id)
-        if key in seen_rules:
+        if key not in seen_rules:
+            seen_rules.add(key)
+            claims.append(Claim(
+                claim_id=f"c{len(claims) + 1}",
+                text=f"성분 {edge.ingredient_id}의 지정 근거 규칙은 {edge.rule_id}입니다.",
+                kind="rule",
+                evidence_ids=[edge.ingredient_id, edge.rule_id],
+            ))
+        if not include_article:
             continue
-        seen_rules.add(key)
-        claims.append(Claim(
-            claim_id=f"c{len(claims) + 1}",
-            text=f"성분 {edge.ingredient_id}의 지정 근거 규칙은 {edge.rule_id}입니다.",
-            kind="rule",
-            evidence_ids=[edge.ingredient_id, edge.rule_id],
-        ))
+        for version_id in dict.fromkeys(path.path.node_ids):
+            if version_id == edge.rule_id or version_id not in versions or (edge.rule_id, version_id) in seen_articles:
+                continue
+            if not is_basis_article(edge.rule_id, version_id):
+                continue  # 규칙이 제외·면제로만 인용한 조문은 근거로 말하지 않습니다(#147)
+            seen_articles.add((edge.rule_id, version_id))
+            claims.append(Claim(
+                claim_id=f"c{len(claims) + 1}",
+                text=article_sentence(edge.rule_id, version_id),
+                kind="article",
+                evidence_ids=[edge.rule_id, version_id],
+            ))
 
     answer = compose_answer(claims)
     return Draft(answer=answer, claims=claims, evidence_path=list(evidence.values()), as_of_used=as_of)

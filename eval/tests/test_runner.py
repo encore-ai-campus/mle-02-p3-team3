@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from eval import run_ragas
 from eval.golden import GoldenItem
 from eval.metrics import MetricSet, discover_metrics, evaluate
 from eval.ragas_adapter import RagasUnavailable, build_samples, score_with_ragas
@@ -121,11 +122,23 @@ def test_cli_reports_empty_missing_and_bad_inputs(tmp_path, capsys):
     assert "파이프라인을 읽지 못했습니다" in capsys.readouterr().out
 
 
-def test_ragas_is_reported_as_not_connected_yet(capsys):
+def test_ragas_needs_a_judge_model(capsys):
     assert main(["--golden", str(SAMPLE), "--ragas"]) == 2
-    assert "RAGAS를 쓸 수 없습니다" in capsys.readouterr().out
+    assert "--judge-model" in capsys.readouterr().out
     with pytest.raises(RagasUnavailable):
         score_with_ragas([], judge_model=None)
+
+
+def test_failed_judgement_is_recorded_and_the_rest_are_scored():
+    async def scorer(sample):
+        if sample["id"] == "i0":
+            raise RuntimeError("판정 실패")
+        return 0.5
+
+    result = score_with_ragas([{"id": "i0"}, {"id": "i1"}], scorers={"faithfulness": scorer})
+
+    assert result["scores"] == {"faithfulness": [None, 0.5]}
+    assert len(result["errors"]) == 1
 
 
 def test_ragas_samples_skip_items_without_a_draft():
@@ -136,4 +149,43 @@ def test_ragas_samples_skip_items_without_a_draft():
 
     assert len(samples) == 1
     assert samples[0]["user_input"] == "q" and samples[0]["retrieved_contexts"]
+    edge = answered["retrieval"].paths[0].edge
+    assert any(edge.ingredient_id in c and edge.rule_id in c for c in samples[0]["retrieved_contexts"])
     assert samples[0]["response"] == answered["draft"].answer
+
+
+def test_exclude_holdout_drops_test_items_before_running(tmp_path):
+    rows = [_item(0), _item(1).model_copy(update={"holdout": True})]
+    golden = tmp_path / "set.jsonl"
+    golden.write_text("\n".join(row.model_dump_json() for row in rows), encoding="utf-8")
+    out = tmp_path / "report.json"
+
+    assert main(["--golden", str(golden), "--exclude-holdout", "--full", "--out", str(out)]) == 0
+    assert [item["id"] for item in json.loads(out.read_text(encoding="utf-8"))["items"]] == ["i0"]
+
+
+def test_ragas_repeats_keep_their_number_when_an_earlier_run_fails(tmp_path, monkeypatch):
+    calls = []
+
+    def pipeline(item):
+        calls.append(item.id)
+        if len(calls) == 1:  # 첫 문항의 1회차만 실패
+            raise RuntimeError("실행 실패")
+        return _state()
+
+    def score(samples, judge_model):
+        return {"scores": {"faithfulness": [float(len(samples))] * len(samples)}, "errors": []}
+
+    monkeypatch.setattr(run_ragas, "resolve_pipeline", lambda name: pipeline)
+    monkeypatch.setattr(run_ragas, "check_ragas", lambda judge_model: None)
+    monkeypatch.setattr(run_ragas, "score_with_ragas", score)
+    golden = tmp_path / "set.jsonl"
+    golden.write_text("\n".join(_item(i).model_dump_json() for i in range(2)), encoding="utf-8")
+    out = tmp_path / "report.json"
+
+    args = ["--golden", str(golden), "--repeats", "2", "--ragas", "--judge-model", "m", "--out", str(out)]
+    assert main(args) == 0
+
+    # 판정 묶음 크기: 1회차는 성공한 문항 1개, 2회차는 2개
+    report = json.loads(out.read_text(encoding="utf-8"))["ragas"]
+    assert report["metrics"]["faithfulness"]["per_repeat_mean"] == [1.0, 2.0]
