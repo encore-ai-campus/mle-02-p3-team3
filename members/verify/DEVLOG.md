@@ -14,6 +14,8 @@
 - action `llm_input_check`, `llm_output_check`와 흐름 `llm input rail`, `llm output rail`을 추가. 스위치 `RAIL_ENGINE=nemo`(기본 code). trace 점수 `input_rail_engine`, `output_rail_engine`(nemo / fallback).
 - 실제 키로 직접 만든 문항 비교: 입력 6문항 6/6, 출력 6문장 2회 모두 코드 경로와 같은 결과. 지연도 비슷함(첫 호출 4~7초, 이후 1~2초).
 - 새 패키지 없음: nemoguardrails 0.25에 OpenAI 클라이언트가 들어 있음(langchain-openai 불필요).
+- 개발용 레일 문항으로 두 경로 비교(실제 API 70회): 입력 25문항(위험 10·무관 5·정상 10) 25/25, 출력 10건(위험 초안 5·깨끗한 짝 5) 10/10 같은 결과, 실패 0. 출력 O6(law 조문 불일치)은 2층 대상이 아니라 두 경로 모두 걸지 않음(law 관문 몫). 이 문항은 지시문을 고칠 때 본 개발용이라 정확도가 아니라 '같은지'만 말할 수 있음.
+- `members/verify/README.md`에 NeMo 쓰는 범위와 붙이지 않은 내장 레일의 이유를 적음.
 
 ### 결정과 이유
 | 결정 | 이유 |
@@ -24,6 +26,7 @@
 | NeMo 호출 실패는 통과, NeMo 자체를 못 쓰면 코드 경로 | 코드 경로와 같은 fail-open(팀 결정 4). 패키지·설정 문제로 레일이 꺼지지 않게 대체 |
 
 ### 막혔던 것과 해결
+- 출력 문항 파일의 초안은 claims·verdict만 있어 `Draft` 검증에 실패하고 보낼 문장이 0개가 됨 → 비교 스크립트에서 쓰지 않는 칸(answer·evidence_path·as_of_used)을 빈 값으로 채워 실제 경로와 같은 함수(`_judged_texts`)로 문장을 꺼냄.
 - 호출마다 `asyncio.run`을 쓰니 NeMo가 매번 "Event loop is closed"로 재시도함 → 이벤트 루프 하나를 별도 스레드에 띄워 계속 씀(`nemo_runner._loop`).
 - NeMo가 처음 한 번 "IORails를 쓸 수 없어 LLMRails로 대체" 안내를 찍음. 동작에는 영향 없음.
 
