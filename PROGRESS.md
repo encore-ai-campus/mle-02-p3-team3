@@ -53,8 +53,8 @@
 - [x] M6 입력 레일 2층을 질의 분석과 동시에 실행, 거절 층별 trajectory 기대 경로 (#161) | 12/22
 - [x] M6 레일 키워드를 보이지 않는 글자(Unicode Cf)로 피하지 못하게 하고, 500자를 넘는 질문은 1층에서 I7로 거절 (#170) | 12/22
 - [x] M6 NeMo Guardrails 연결: 1층 키워드 규칙을 NeMo action으로 호출(12/21), 2층은 `RAIL_ENGINE=nemo`로 선택(#166), 실패 시 코드 경로로 대체 | 12/22
-- [ ] M6 레일 차단률·오탐률 측정 | 12/22
-- [ ] M6 Guardrails 명세서 `docs/guardrails.md` | 12/23
+- [ ] M6 레일 차단률·오탐률 측정 (스크립트 `eval/measure_rails.py` 준비, 시험용 문항 측정 전) | 12/22
+- [x] M6 Guardrails 명세서 `docs/guardrails.md` (#175) | 12/22
 
 ### M7 Supervisor · Langfuse
 
