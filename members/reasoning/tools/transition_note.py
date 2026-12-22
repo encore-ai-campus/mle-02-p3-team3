@@ -44,6 +44,9 @@ def _days(days: list[date]) -> str:
 def transition_notes(days: list[date], milestone: Milestone = MILESTONE) -> list[str]:
     """days 중 제도 시행 전인 날이 있으면 안내 문장을 돌려줍니다. 모두 시행 후이면 비어 있습니다.
 
+    days에는 판정에 쓴 기준일(`as_of`, 기간이면 `as_of_start`)만 넣습니다. 질문에 적힌 다른 날짜(구입일·제조일 등)는
+    반입 시점이 아니므로 넣지 않습니다.
+
     공포 전과 공포 후·시행 전은 뜻이 달라 문장을 나눕니다. 판정(status)은 바꾸지 않습니다.
     """
     before = [d for d in days if d < milestone.act_promulgated]
@@ -52,14 +55,14 @@ def transition_notes(days: list[date], milestone: Milestone = MILESTONE) -> list
     if before:
         notes.append(
             f"{_days(before)}은 근거 법률({milestone.act_no})이 공포되기({milestone.act_promulgated.isoformat()}) 전입니다. "
-            f"이 법률은 {milestone.act_effective.isoformat()}부터 시행됩니다."
+            f"이 법률의 제25조의3(반입차단 대상 지정·해제)은 {milestone.act_effective.isoformat()}부터 시행됩니다."
         )
     if grace:
         notes.append(
             f"{_days(grace)}에는 반입차단 제도가 아직 시행되지 않았습니다. "
-            f"근거 법률({milestone.act_no})은 {milestone.act_promulgated.isoformat()}에 공포됐고, "
+            f"근거 법률({milestone.act_no}) 중 제25조의3(반입차단 대상 지정·해제)은 {milestone.act_promulgated.isoformat()}에 공포됐고, "
             f"공포 후 1년이 지난 {milestone.act_effective.isoformat()}부터 시행됩니다. "
-            "확인한 법률·시행규칙 부칙에서는 품목별 유예를 정한 규정을 찾지 못했습니다. "
+            "확인한 법률·시행규칙 부칙(로컬 원문 기준)에서는 품목별 유예를 정한 규정을 찾지 못했습니다. "
             "이 안내는 제도 시행 시점에 관한 것이며 개별 성분의 지정 여부와는 별개입니다."
         )
     return notes

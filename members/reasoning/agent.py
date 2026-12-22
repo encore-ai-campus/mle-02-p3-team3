@@ -130,7 +130,8 @@ def today_note_node(state: GraphState, today: date | None = None) -> dict:
     now = today or date.today()
     days = days_to_compare(state.get("question") or "", state.get("as_of"), state.get("as_of_start"), now)
     found = today_notes(RetrievalResult.model_validate(raw), days, now) if raw is not None else []
-    notes = [n for n in [*found, *transition_notes(days)] if n not in verdict.warnings]
+    basis = [d for d in (state.get("as_of_start"), state.get("as_of")) if d is not None]  # 판정에 쓴 날만. 질문 속 다른 날짜는 제외
+    notes = [n for n in [*found, *transition_notes(basis)] if n not in verdict.warnings]
     if not notes:
         return {}
     return {"verdict": verdict.model_copy(update={"warnings": [*verdict.warnings, *notes]})}

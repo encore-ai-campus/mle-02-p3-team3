@@ -49,10 +49,11 @@ def test_grace_note_states_the_dates_and_does_not_claim_an_item_level_grace():
 
     assert "법률 제18965호" in note
     assert "2022-06-10에 공포" in note and "2023-06-11부터 시행" in note
-    assert "확인한 법률·시행규칙 부칙에서는 품목별 유예를 정한 규정을 찾지 못했습니다" in note
+    assert "확인한 법률·시행규칙 부칙(로컬 원문 기준)에서는 품목별 유예를 정한 규정을 찾지 못했습니다" in note
+    assert "제25조의3" in note
     assert "개별 성분의 지정 여부와는 별개" in note
     # 말로 꾸미지 않는다: 차단 대상이라거나 주의가 필요하다는 판단은 쓰지 않는다.
-    assert "차단 대상" not in note and "주의" not in note
+    assert "차단 대상입" not in note and "차단 대상이었" not in note and "주의" not in note  # 조문 제목의 "대상 지정·해제"는 판단이 아니다
 
 
 def test_days_on_both_sides_get_separate_sentences_and_dates_are_grouped():
@@ -177,3 +178,28 @@ def test_checker_finds_the_wrong_effective_day_that_was_once_put_in_the_data():
 @pytest.mark.skipif(not (_law_html("act") and _law_html("rule")), reason="원천 데이터가 없습니다")
 def test_milestone_matches_the_local_law_text():
     assert mismatches_with_law(MILESTONE, _law_html("act"), _law_html("rule")) == []
+
+
+# --- 리뷰(종혁·승우): 반입 시점이 아닌 날짜에는 안내를 붙이지 않는다 ------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "2022년 5월에 산 에보디아민 제품을 지금 반입할 수 있나요?",
+        "2022년에 만든 에보디아민 제품 지금 들여와도 되나요?",
+    ],
+)
+def test_dates_that_are_not_the_import_day_get_no_note(question):
+    state = _state(Verdict(status="BLOCKED"), question, TODAY)
+
+    assert today_note_node(state, TODAY) == {}
+
+
+def test_a_period_question_uses_both_ends_of_the_period():
+    state = _state(Verdict(status="BLOCKED"), "2022년 에보디아민은 차단이었나요?", date(2022, 12, 31))
+    state["as_of_start"] = date(2022, 1, 1)
+
+    notes = today_note_node(state, TODAY)["verdict"].warnings
+
+    assert len(notes) == 2 and "2022-01-01은" in notes[0] and "2022-12-31" in notes[1]
