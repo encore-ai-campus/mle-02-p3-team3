@@ -18,13 +18,17 @@ MAX_REWRITES = 1
 # 작업자 = 질문마다 일을 하는 노드. 레일·기간 확인·횟수 세기·마지막 안내 문구는 뺍니다. (팀 합의가 필요한 정의: 설계 문서 5절)
 WORKER_NODES = frozenset({"interpret", "search", "gate1", "reasoning", "law_writer", "gate2"})
 
-_CORE = ["input_rail", "interpret", "search", "check_period", "gate1"]
+# 진입: 입력 레일 2층(LLM 점검)이 꺼지면 1층 → 질의 분석, 켜지면 1층 → (2층 ∥ 질의 분석) → 합류입니다.
+# 동시에 도는 두 노드는 normalize()가 input_rail_llm → interpret 순서로 맞추고, 합류(input_join)는 결정 노드처럼 비교에서 뺍니다.
+_ENTRIES = (["input_rail", "interpret"], ["input_rail", "input_rail_llm", "interpret"])
+_CORE = [*_ENTRIES[0], "search", "check_period", "gate1"]  # 2층이 꺼진 진입(이전과 같음)
+_PARALLEL = ("input_rail_llm", "interpret")
 _RETRY = ["count_retry", "search", "check_period", "gate1"]
 _TAIL = ["today_note", "output_rail"]
 _WRITERS = ("reasoning", "law_writer")
 
 
-def _walk(writer: str) -> dict[str, list[list[str]]]:
+def _walk(writer: str, entry: list[str] = _ENTRIES[0]) -> dict[str, list[list[str]]]:
     """정책이 허락하는 길을 끝(ending)별로 모두 펼칩니다. 재검색은 Gate 1과 Gate 2가 합쳐 최대 2회, 재작성은 최대 1회입니다.
 
     - Gate 1 뒤: 보류로 끝(gate1_hold) · 재검색 · 보류로 닫힘(force_hold → not_found) · 통과해 초안 작성
@@ -58,17 +62,18 @@ def _walk(writer: str) -> dict[str, list[list[str]]]:
         if retries < MAX_RETRIES:
             research(path, retries, rewrites)
 
-    gate1(list(_CORE), 0, 0)
+    gate1([*entry, "search", "check_period", "gate1"], 0, 0)
     tails = {name: [[*path, *_TAIL] for path in paths] for name, paths in ends.items() if name != "period"}
     return {**tails, "period": ends["period"]}
 
 
 def _paths(ending: str, writers: tuple[str, ...] = _WRITERS) -> list[list[str]]:
-    """끝별 경로를 작성 노드들에 걸쳐 모읍니다. 초안을 쓰기 전에 끝난 길은 작성 노드와 상관없이 같으므로 한 번만 넣습니다."""
+    """끝별 경로를 작성 노드와 진입(2층 꺼짐·켜짐)에 걸쳐 모읍니다. 초안을 쓰기 전에 끝난 길은 작성 노드와 상관없이 같으므로 한 번만 넣습니다."""
     seen: dict[tuple[str, ...], None] = {}
-    for writer in writers:
-        for path in _walk(writer)[ending]:
-            seen.setdefault(tuple(path), None)
+    for entry in _ENTRIES:
+        for writer in writers:
+            for path in _walk(writer, entry)[ending]:
+                seen.setdefault(tuple(path), None)
     return [list(path) for path in seen]
 
 
@@ -91,9 +96,14 @@ PROFILES: dict[str, Profile] = {
         _paths("answer", ("law_writer",)),
     ),
     "refuse": Profile(
-        "입력 레일 거절: 작업자 호출 0회, 곧바로 출력 레일",
+        "입력 레일 1층(키워드) 거절: 작업자 호출 0회, 곧바로 출력 레일",
         frozenset({"REFUSED"}),
         [["input_rail", "output_rail"]],
+    ),
+    "refuse_llm": Profile(
+        "입력 레일 2층(LLM 점검) 거절: 질의 분석과 동시에 돌아 작업자 호출 1회(분석 결과는 버림), 곧바로 출력 레일",
+        frozenset({"REFUSED"}),
+        [[*_ENTRIES[1], "output_rail"]],
     ),
     "hold_not_found": Profile(
         "근거를 못 찾아 보류(R1·R2): 재검색 상한을 넘었거나 Supervisor가 보류를 골라 force_hold (Gate 1·Gate 2 어느 쪽 뒤든)",
@@ -109,8 +119,8 @@ PROFILES: dict[str, Profile] = {
         "Gate 1 앞에서 보류(R4 날짜·기간): 해석 직후 또는 기간 확인(첫 검색이나 재검색 뒤)에서 출력 레일로",
         frozenset({"HOLD"}),
         [
-            ["input_rail", "interpret", "output_rail"],
-            ["input_rail", "interpret", "search", "check_period", "output_rail"],
+            *([*entry, "output_rail"] for entry in _ENTRIES),
+            *([*entry, "search", "check_period", "output_rail"] for entry in _ENTRIES),
             *_paths("period"),
         ],
     ),
@@ -123,8 +133,16 @@ PROFILES: dict[str, Profile] = {
 
 
 def normalize(span_names: list[str]) -> list[str]:
-    """노드 이름 순서를 비교용으로 바꿉니다: 질문 해석 대신 쓰는 check_as_of는 interpret로, Supervisor 결정 노드는 뺍니다."""
-    return ["interpret" if n == "check_as_of" else n for n in span_names if not n.startswith("decide_")]
+    """노드 이름 순서를 비교용으로 바꿉니다.
+
+    질문 해석 대신 쓰는 check_as_of는 interpret로, Supervisor 결정 노드와 진입 합류(input_join)는 뺍니다. 입력 레일 2층과 질의 분석은
+    동시에 돌아 trace에 찍히는 순서가 실행마다 바뀔 수 있으므로, 둘이 이어서 나오면 input_rail_llm → interpret 순서로 맞춥니다.
+    """
+    tokens = ["interpret" if n == "check_as_of" else n for n in span_names if not n.startswith("decide_") and n != "input_join"]
+    for i in range(len(tokens) - 1):
+        if (tokens[i], tokens[i + 1]) == _PARALLEL[::-1]:
+            tokens[i], tokens[i + 1] = _PARALLEL
+    return tokens
 
 
 def worker_calls(tokens: list[str]) -> int:
@@ -184,7 +202,11 @@ def summarize(rows: list[dict]) -> dict:
     completed = [r for r in rows if not r.get("error")]
     status_matches = sum(1 for r in completed if r["status_ok"])
     workers = [r["workers"] for r in completed]
-    refuse = [r for r in completed if r["profile"] == "refuse"]
+    refusals = ("refuse", "refuse_llm")
+    refuse = [r for r in completed if r["profile"] in refusals]
+    # 층은 실제 경로로 정합니다(2층 노드를 지났으면 2층 거절). 1층 거절은 작업자 0회, 2층 거절은 질의 분석 1회가 정상입니다.
+    by_layer = {"1층": [r for r in refuse if "input_rail_llm" not in r.get("tokens", [])],
+                "2층": [r for r in refuse if "input_rail_llm" in r.get("tokens", [])]}
     return {
         "items": total,
         "matched": matched,
@@ -194,9 +216,12 @@ def summarize(rows: list[dict]) -> dict:
         "status_match_rate": round(status_matches / len(completed), 3) if completed else None,
         "workers_mean": round(sum(workers) / len(completed), 2) if completed else None,
         "workers_max": max(workers) if workers else None,
-        "refuse_items": sum(1 for r in rows if r["profile"] == "refuse"),
+        "refuse_items": sum(1 for r in rows if r["profile"] in refusals),
         "refuse_completed": len(refuse),
         "refuse_worker_calls": sum(r["workers"] for r in refuse),
+        "refuse_by_layer": {
+            layer: {"completed": len(found), "worker_calls": sum(r["workers"] for r in found)} for layer, found in by_layer.items()
+        },
         "invariant_violations": sum(1 for r in rows if r["problems"]),
         "errors": total - len(completed),
     }

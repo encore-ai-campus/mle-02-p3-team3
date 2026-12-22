@@ -156,7 +156,9 @@ def format_report(report: dict) -> str:
         f"판정 일치율 {statuses} ({s['status_matches']}/{s['completed']}, 완료 기준) · "
         f"작업자 호출 {workers} (완료 기준) · "
         f"완료 {s['completed']}/{s['items']}문항 · 실행 실패 {s['errors']}문항 · "
-        f"안전 거절 완료 {s['refuse_completed']}/{s['refuse_items']}문항의 작업자 호출 {s['refuse_worker_calls']}건 · "
+        f"안전 거절 완료 {s['refuse_completed']}/{s['refuse_items']}문항의 작업자 호출 {s['refuse_worker_calls']}건"
+        f"(1층 {s['refuse_by_layer']['1층']['completed']}문항 {s['refuse_by_layer']['1층']['worker_calls']}건 · "
+        f"2층 {s['refuse_by_layer']['2층']['completed']}문항 {s['refuse_by_layer']['2층']['worker_calls']}건) · "
         f"상한 위반 {s['invariant_violations']}문항"
     )
     lines = [head]
