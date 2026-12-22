@@ -17,7 +17,13 @@ from .multi_hop import GraphPathRow
 _PATHS = """
 MATCH (i:Ingredient)-[e:BLOCKED_BY]->(r:Rule)
 WHERE i.canonical_id IN $ingredient_ids
-OPTIONAL MATCH (r)-[:BASED_ON]->(a:Article)
+OPTIONAL MATCH (r)-[:BASED_ON]->(cited:Article)
+WITH i, e, r, collect(cited) AS cited
+// 제7호 본문은 다른 법을 인용하지 않아 BASED_ON이 없습니다. 호가 적힌 시행규칙 제44조의3을 근거로 읽습니다.
+OPTIONAL MATCH (own:Article {work_id: 'LAW-IMPORT_RULE-제44조의3-ALL'})
+  WHERE r.rule_id = '44조의3①-7' AND size(cited) = 0
+WITH i, e, r, CASE WHEN own IS NULL THEN cited ELSE [own] END AS bases
+UNWIND CASE WHEN size(bases) = 0 THEN [null] ELSE bases END AS a
 OPTIONAL MATCH (a)-[:HAS_VERSION]->(v:ArticleVersion)
 WITH i, e, r, a, v
 ORDER BY a.work_id, v.effective_from

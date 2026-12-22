@@ -1,6 +1,10 @@
 import pytest
 
-from members.search.tools.resolve_entity import EntityResolver, _split_names
+from members.search.tools.resolve_entity import (
+    EntityResolver,
+    _split_names,
+    normalize_name,
+)
 
 
 def resolver():
@@ -158,3 +162,15 @@ def test_approved_released_ingredient_stays_a_candidate_not_a_block_decision():
     assert result[0]["source_listing_status"] == "N"
     assert "active" not in result[0]
     assert result[0]["confirmed"] is True
+
+
+def test_condition_text_and_trailing_etc_do_not_hide_an_ingredient_name():
+    name = "곤약/글루코만난  * 미니컵젤리에 한함"
+    row = {"RAW_IRDNT_NM": name, "RAW_IRDNT_ETC_NM": "콜라겐, 젤라틴 등"}
+    mapped = {"canonical_id": "ING-000001", "review_status": "APPROVED"}
+    built = EntityResolver([row], [], {normalize_name(name): mapped})
+
+    for key in ("곤약", "글루코만난"):
+        assert built.ingredient_names[key] == {"ING-000001"}
+    assert built.ingredient_aliases["젤라틴"] == {"ING-000001"}
+    assert built.ingredients["ING-000001"]["name"] == name

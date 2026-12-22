@@ -404,3 +404,26 @@ def test_graph_retrieval_records_whether_it_was_a_fallback(monkeypatch, actions,
 
 def test_retrieval_without_a_graph_lookup_records_no_method():
     assert agent.search_node({"question": "에보디아민 반입되나요?"})["retrieval"].search_mode is None
+
+
+@pytest.mark.parametrize(
+    ("question", "hint"),
+    [
+        ("Melatonin 반입되나요?", "멜라토닌"),
+        ("Melatonin 제품 반입되나요?", None),
+        ("멜라토닌 반입되나요?", None),
+    ],
+)
+def test_same_named_product_suggests_the_korean_ingredient_name(monkeypatch, question, hint):
+    resolver = EntityResolver(
+        [{"RAW_IRDNT_NM": "멜라토닌", "RAW_IRDNT_ENG_NM": "Melatonin"}],
+        [{"SELF_IMPORT_SEQ": "1", "PRDT_NM": "Melatonin", "INGR_NM_LST": "Melatonin"}],
+        {"멜라토닌": {"canonical_id": "ING-000001", "review_status": "APPROVED"}},
+    )
+    monkeypatch.setattr(agent, "_resolver", lambda: resolver)
+
+    assert agent.same_name_product_hint(question) == hint
+
+
+def test_date_with_as_of_wording_still_names_the_ingredient():
+    assert agent._CLEAR_START.search("2023년 12월 1일 시점에 ")

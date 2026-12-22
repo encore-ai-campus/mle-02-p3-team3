@@ -122,16 +122,27 @@ def show(state: dict) -> None:
     answered = status in ("BLOCKED", "NOT_LISTED", "ANSWERED")
     reasons = [str(r) for r in _get(verdict, "hold_reasons") or []]
     multiple_ingredients = False
+    same_name = None
     if status == "HOLD" and "R1" in reasons:
-        from members.search.agent import has_multiple_ingredient_mentions
+        from members.search.agent import (
+            has_multiple_ingredient_mentions,
+            same_name_product_hint,
+        )
 
         interpretation = state.get("interpretation")
         included = _get(interpretation, "included", []) or []
         multiple_ingredients = has_multiple_ingredient_mentions(state.get("question") or "", included)
+        if not multiple_ingredients:
+            same_name = same_name_product_hint(state.get("question") or "")
     # 확정하지 않은 판정에서는 초안 문장을 보여 주지 않습니다.
     text = _get(state.get("draft"), "answer") if answered else _get(verdict, "message")
     if multiple_ingredients:
         text = "여러 성분이 함께 입력되어 성분별 판정을 보류했습니다. 한 번에 한 성분씩 질문해 주세요."
+    elif same_name:
+        text = (
+            "같은 이름의 제품이 있어 판정을 보류했습니다. "
+            f'성분을 물으신 것이면 "{same_name} 반입되나요?"처럼 국문 성분명으로 질문해 주세요.'
+        )
 
     box = {"BLOCKED": st.error, "NOT_LISTED": st.success, "ANSWERED": st.info}.get(status, st.warning)
     box(STATUS_LABELS.get(status, f"알 수 없는 상태: {status}"))
@@ -141,6 +152,7 @@ def show(state: dict) -> None:
         st.caption(f"보류 사유: {', '.join(reasons)}")
     if (
         not multiple_ingredients
+        and not same_name
         and status == "HOLD"
         and "R1" in reasons
         and (names_hint := suggest_for_question(state.get("question") or ""))

@@ -7,7 +7,7 @@ import os
 import re
 import unicodedata
 from datetime import date, datetime
-from typing import Any
+from typing import Any, NamedTuple
 
 from neo4j.exceptions import DriverError, Neo4jError
 
@@ -69,7 +69,7 @@ _POSITIVE_MENTION_TAIL = re.compile(
 
 # 앞뒤에 다른 말이 붙으면 유도체·복합명처럼 다른 물질일 수 있습니다. 허용한 자리에 적힌 이름만 인정합니다.
 _CLEAR_START = re.compile(
-    r"""(?:(?:^|[.!?,])[\s"'“”‘’(\[]*|\d{1,2}\s*[일월](?:\s*기준)?(?:에|로)?\s+)$"""
+    r"""(?:(?:^|[.!?,])[\s"'“”‘’(\[]*|\d{1,2}\s*[일월](?:\s*(?:기준|시점))?(?:에|로)?\s+)$"""
 )
 _CLEAR_END = re.compile(
     r"""^(?:(?:은|는|이|가|을|를|도|만|만으로도)(?=$|[\s.!?,])|"""
@@ -199,6 +199,22 @@ def has_multiple_ingredient_mentions(question: str, included: list[str] | None =
     }
     ingredient_ids.update(positive_ids)
     return len(ingredient_ids) > 1
+
+
+def same_name_product_hint(question: str) -> str | None:
+    """성분 하나를 적었는데 같은 이름의 제품도 걸렸으면, 다시 물을 국문 성분명을 돌려줍니다. 판정에는 쓰지 않습니다."""
+    try:
+        resolver = _resolver()
+    except (OSError, ValueError):
+        return None
+    positive_ids, _, _ = _ingredient_mentions(question, resolver)
+    if "제품" in question or len(positive_ids) != 1:
+        return None
+    if not any(item["kind"] == "제품" for item in resolve_entity(question, resolver)):
+        return None
+    name = resolver.ingredients[next(iter(positive_ids))]["name"].split("*")[0].strip()
+    # 국문 이름으로 물었는데도 걸렸다면 같은 안내를 되풀이해도 풀리지 않습니다.
+    return None if normalize_name(name) in normalize_name(question) else name
 
 
 def _as_date(value: Any) -> date | None:
@@ -381,20 +397,18 @@ def _index_search(question: str, mode: str) -> list[Evidence] | None:
     ]
 
 
-def search_node(state) -> dict[str, RetrievalResult]:
-    """Resolve local source candidates into a contract-shaped retrieval result.
+class _Identified(NamedTuple):
+    """질문에서 식별한 후보와, 확정 단계가 쓰는 값입니다."""
 
-    Designation paths and law versions come from Neo4j only when NEO4J_URI is
-    set, and only for confirmed (reviewed) ingredients, so PENDING ingredients
-    loaded in the graph never reach the evidence. Unconfirmed candidates and
-    unreviewed product-ingredient links stay out of entities and evidence nodes;
-    the verifier receives them as unmatched.
-    """
-    question = state.get("question")
-    if not isinstance(question, str) or not question.strip():
-        raise ValueError("Search Node requires a non-empty question")
+    candidates: list[dict[str, Any]]
+    positive_ids: set[str]
+    doubtful: list[str]
+    unique_ingredient: bool
+    match_tiers: list[int]
 
-    resolver = _resolver()
+
+def _identify(question: str, state, resolver: EntityResolver) -> _Identified:
+    """대조표·질문 해석으로 제품·성분 후보를 모읍니다. 아직 확정하지 않습니다."""
     positive_ids, covered_ids, negated_ids = _ingredient_mentions(question, resolver)
     raw = state.get("interpretation")
     interpretation = Interpretation.model_validate(raw) if raw is not None else Interpretation()
@@ -413,25 +427,43 @@ def search_node(state) -> dict[str, RetrievalResult]:
     ingredient_ids = {item["id"] for item in candidates if item["kind"] == "성분"}
     for entity_id in sorted(positive_ids - ingredient_ids):
         candidates.append({"kind": "성분", "id": entity_id, "tier": 3})
-    unique_ingredient = len(ingredient_ids | positive_ids) == 1
-    entities: list[str] = []
-    unmatched: list[str] = list(doubtful)
-    nodes: dict[str, Evidence] = {}
     match_tiers = [
         min(item["tier"], 3) if item["id"] in positive_ids else item["tier"]
         for item in candidates
     ]
+    return _Identified(
+        candidates, positive_ids, doubtful, len(ingredient_ids | positive_ids) == 1, match_tiers
+    )
 
-    # 확정한 제품의 승인 연결 성분입니다. 제품명 안에 적힌 같은 성분은 따로 확인하지 않습니다.
+
+def _split_linked(candidates: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """확정한 제품의 승인 연결 성분을 나눕니다. 제품명 안에 적힌 같은 성분은 따로 확인하지 않습니다.
+
+    (승인 연결이 있는 제품, 그 성분을 뺀 후보)를 돌려줍니다.
+    """
     linked_products = [
         item for item in candidates
         if item["kind"] == "제품" and item.get("confirmed") and item.get("approved")
     ]
     approved_ids = {i for item in linked_products for i in item["approved"]}
-    candidates = [
+    rest = [
         item for item in candidates
         if item["kind"] != "성분" or item["id"] not in approved_ids
     ]
+    return linked_products, rest
+
+
+def _confirm(
+    question: str,
+    identified: _Identified,
+    candidates: list[dict[str, Any]],
+    linked_products: list[dict[str, Any]],
+    resolver: EntityResolver,
+) -> tuple[list[str], list[str], dict[str, Evidence]]:
+    """후보를 확정해 (엔티티 ID, 확인하지 못한 언급, 근거 노드)를 돌려줍니다."""
+    entities: list[str] = []
+    unmatched: list[str] = list(identified.doubtful)
+    nodes: dict[str, Evidence] = {}
 
     for candidate in candidates:
         entity_id = str(candidate.get("id") or "")
@@ -446,8 +478,8 @@ def search_node(state) -> dict[str, RetrievalResult]:
         confirmed = candidate.get("confirmed")
         if candidate["kind"] == "성분":
             confirmed = (
-                unique_ingredient
-                and entity_id in positive_ids
+                identified.unique_ingredient
+                and entity_id in identified.positive_ids
                 and resolver.ingredients[entity_id]["review_status"] in _APPROVED_STATUSES
             )
         if confirmed and is_contract_id:
@@ -484,41 +516,71 @@ def search_node(state) -> dict[str, RetrievalResult]:
 
     if not candidates:
         unmatched.append(question.strip())
+    return entities, unmatched, nodes
+
+
+def _with_graph_paths(
+    retrieval: RetrievalResult,
+    state,
+    linked_products: list[dict[str, Any]],
+    resolver: EntityResolver,
+) -> RetrievalResult:
+    """확정한 성분의 지정 경로를 Neo4j에서 읽어 붙입니다. NEO4J_URI가 없거나 확정 성분이 없으면 그대로 돌려줍니다."""
+    ingredients = [entity for entity in retrieval.entities if entity.startswith("ING-")]
+    driver = _graph_driver() if ingredients else None
+    if driver is None:
+        return retrieval
+    rows = fetch_path_rows(driver, ingredients, _as_of(state))
+    retrieval = multi_hop_paths(retrieval, _with_law_basis(rows))
+    # 제품에서 시작한 질문은 등록일이 있어야 R7(지정 전 등록)을 판정할 수 있습니다.
+    if linked_products:
+        registered = _as_date(resolver.products[linked_products[0]["id"]].get("registered_at"))
+        retrieval = retrieval.model_copy(
+            update={
+                "paths": [
+                    path.model_copy(update={"product_registered_at": registered})
+                    for path in retrieval.paths
+                ]
+            }
+        )
+    # 요청받은 방식(decisions의 search_mode)과 상관없이 실제로 쓴 방식을 적습니다. 지금은 그래프뿐입니다.
+    # fallback 여부는 law 경로와 같이 Supervisor의 마지막 검색 결정을 따릅니다.
+    _, fallback = _requested_search(state)
+    return retrieval.model_copy(update={"search_mode": "graph", "fallback_used": fallback})
+
+
+def search_node(state) -> dict[str, RetrievalResult]:
+    """Resolve local source candidates into a contract-shaped retrieval result.
+
+    Designation paths and law versions come from Neo4j only when NEO4J_URI is
+    set, and only for confirmed (reviewed) ingredients, so PENDING ingredients
+    loaded in the graph never reach the evidence. Unconfirmed candidates and
+    unreviewed product-ingredient links stay out of entities and evidence nodes;
+    the verifier receives them as unmatched.
+    """
+    question = state.get("question")
+    if not isinstance(question, str) or not question.strip():
+        raise ValueError("Search Node requires a non-empty question")
+
+    resolver = _resolver()
+    identified = _identify(question, state, resolver)
+    linked_products, candidates = _split_linked(identified.candidates)
+    entities, unmatched, nodes = _confirm(question, identified, candidates, linked_products, resolver)
 
     retrieval = RetrievalResult(
         entities=list(dict.fromkeys(entities)),
-        match_tier=min(match_tiers) if match_tiers else None,
+        match_tier=min(identified.match_tiers) if identified.match_tiers else None,
         unmatched_mentions=list(dict.fromkeys(item for item in unmatched if item)),
         chunks=[],
         nodes=list(nodes.values()),
         paths=[],
     )
     # 해석이 성분 이름을 놓치고 law로 분류해도, 대조표에서 성분이 걸리면 일반 조문으로 답하지 않습니다(R2 보류).
-    names_ingredient = bool(positive_ids) or any(c["kind"] == "성분" for c in candidates)
+    names_ingredient = bool(identified.positive_ids) or any(c["kind"] == "성분" for c in candidates)
     if not names_ingredient and is_law_path({**state, "retrieval": retrieval}):
         # 글자 겹침 검색은 search_mode 계약(graph·vector·hybrid)에 없어 방식을 적지 않습니다.
         requested, fallback = _requested_search(state)
         chunks, used = _law_search(question, requested)
         update = {"chunks": chunks, "search_mode": used, "fallback_used": fallback}
         return {"retrieval": retrieval.model_copy(update=update)}
-    ingredients = [entity for entity in retrieval.entities if entity.startswith("ING-")]
-    driver = _graph_driver() if ingredients else None
-    if driver is not None:
-        rows = fetch_path_rows(driver, ingredients, _as_of(state))
-        retrieval = multi_hop_paths(retrieval, _with_law_basis(rows))
-        # 제품에서 시작한 질문은 등록일이 있어야 R7(지정 전 등록)을 판정할 수 있습니다.
-        if linked_products:
-            registered = _as_date(resolver.products[linked_products[0]["id"]].get("registered_at"))
-            retrieval = retrieval.model_copy(
-                update={
-                    "paths": [
-                        path.model_copy(update={"product_registered_at": registered})
-                        for path in retrieval.paths
-                    ]
-                }
-            )
-        # 요청받은 방식(decisions의 search_mode)과 상관없이 실제로 쓴 방식을 적습니다. 지금은 그래프뿐입니다.
-        # fallback 여부는 law 경로와 같이 Supervisor의 마지막 검색 결정을 따릅니다.
-        _, fallback = _requested_search(state)
-        retrieval = retrieval.model_copy(update={"search_mode": "graph", "fallback_used": fallback})
-    return {"retrieval": retrieval}
+    return {"retrieval": _with_graph_paths(retrieval, state, linked_products, resolver)}
