@@ -171,3 +171,28 @@ def test_cli_reports_verdict_only_mismatch_and_excludes_crash_from_worker_mean(t
     assert "완료 1/2문항 · 실행 실패 1문항" in stdout
     for report in (stdout, out.with_suffix(".md").read_text(encoding="utf-8")):
         assert "wrong-verdict" in report and "판정 불일치: 기대 BLOCKED / 실제 HOLD" in report
+
+
+# --- 질문을 나눈 State(parts) -------------------------------------------------------------------------------------
+
+
+def _split_run(it):
+    from shared.contracts.schemas import Decision, PartResult
+
+    parts = [
+        PartResult(question="a1", verdict=Verdict(status="BLOCKED"), retries=1, rewrites=0,
+                   decisions=[Decision(point="first_search", action="search", search_mode="graph")]),
+        PartResult(question="a2", verdict=Verdict(status="HOLD"), retries=2, rewrites=1),
+    ]
+    state = {"verdict": None, "retries": 0, "rewrites": 0, "parts": parts,
+             "decisions": [Decision(point="split", action="split")]}
+    return state, ["input_rail", "interpret", "decide_split", "run_parts", "output_rail"], None
+
+
+def test_split_state_is_read_from_parts_and_counts_as_a_status_mismatch():
+    """나눈 State는 최상위 판정이 없어도 하위 판정으로 읽고, 한 판정을 기대한 문항과는 어긋난 것으로 셉니다."""
+    row = evaluate([(item("a", "BLOCKED"), "answer")], _split_run)["rows"][0]
+    assert row["actual_status"] == "SPLIT:BLOCKED,HOLD"
+    assert not row["status_ok"]
+    assert (row["retries"], row["rewrites"]) == (2, 1)  # 하위 질문 중 가장 큰 값으로 상한을 봅니다
+    assert row["decisions"] == ["split:split:None:rule", "part1/first_search:search:graph:rule"]

@@ -123,6 +123,10 @@ def _node_output(update: Any) -> dict:
     for counter in ("retries", "rewrites"):
         if counter in update:
             summary[counter] = update[counter]
+    if update.get("parts"):
+        summary["parts"] = [
+            {"question": _get(part, "question"), "status": _get(_get(part, "verdict"), "status")} for part in update["parts"]
+        ]
     return summary
 
 
@@ -140,6 +144,9 @@ def _finish(record: TraceRecord, state: Mapping, error: BaseException | None) ->
                 span.end_ns, span.error = record.end_ns, type(error).__name__
         return
 
+    if state.get("parts"):
+        _finish_split(record, state)
+        return
     verdict = state.get("verdict")
     status = _get(verdict, "status")
     answered = status in ("BLOCKED", "NOT_LISTED", "ANSWERED")
@@ -153,6 +160,28 @@ def _finish(record: TraceRecord, state: Mapping, error: BaseException | None) ->
     if _get(verdict, "rail"):
         record.scores["rail"] = _get(verdict, "rail")
     _law_scores(record, state, verdict)
+
+
+def _finish_split(record: TraceRecord, state: Mapping) -> None:
+    """질문을 나눴으면 최상위 판정이 없으므로, 하위 질문마다 상태와 사용자에게 보인 문장을 남깁니다. 판정을 합치지 않습니다."""
+    parts = state["parts"]
+    outputs, statuses = [], []
+    for number, part in enumerate(parts, start=1):
+        verdict = _get(part, "verdict")
+        status = _get(verdict, "status")
+        answered = status in ("BLOCKED", "NOT_LISTED", "ANSWERED")
+        text = _get(_get(part, "draft"), "answer") if answered else _get(verdict, "message")
+        outputs.append({"question": _get(part, "question"), "status": status, "text": text})
+        statuses.append(str(status))
+        if status:
+            record.scores[f"part_{number}_status"] = status
+        if _get(verdict, "rail"):
+            record.scores[f"part_{number}_rail"] = _get(verdict, "rail")
+    record.output = {"status": "SPLIT", "parts": outputs}
+    record.scores["verdict_status"] = "SPLIT"
+    record.scores["split_parts"] = str(len(parts))
+    record.metadata["part_retries"] = [_get(part, "retries", 0) for part in parts]
+    record.metadata["part_rewrites"] = [_get(part, "rewrites", 0) for part in parts]
 
 
 _LAW_CODE = re.compile(r"\bL[1-8]\b")

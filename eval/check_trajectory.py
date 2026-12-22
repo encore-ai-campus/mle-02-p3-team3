@@ -71,17 +71,34 @@ def paired_items(items: list[GoldenItem], profiles: dict[str, str]) -> list[tupl
     return [(by_id[item_id], profile) for item_id, profile in profiles.items()]
 
 
+def _read(obj: Any, name: str, default: Any = None) -> Any:
+    return obj.get(name, default) if isinstance(obj, dict) else getattr(obj, name, default)
+
+
 def _status(state: dict) -> str | None:
-    verdict = state.get("verdict")
-    return verdict.get("status") if isinstance(verdict, dict) else getattr(verdict, "status", None)
+    """최종 판정 상태입니다. 질문을 나눴으면 최상위 판정이 없으므로 "SPLIT:상태,상태"로 읽어 한 판정 기대와 어긋난 문항으로 셉니다."""
+    if parts := state.get("parts"):
+        return "SPLIT:" + ",".join(str(_read(_read(part, "verdict"), "status")) for part in parts)
+    return _read(state.get("verdict"), "status")
 
 
 def _decision_rows(state: dict) -> list[str]:
-    rows = []
-    for decision in state.get("decisions") or []:
-        get = decision.get if isinstance(decision, dict) else lambda k, d=None, o=decision: getattr(o, k, d)
-        rows.append(f"{get('point')}:{get('action')}:{get('search_mode')}:{get('source')}")
+    def rows_of(decisions: Any, prefix: str = "") -> list[str]:
+        return [
+            f"{prefix}{_read(d, 'point')}:{_read(d, 'action')}:{_read(d, 'search_mode')}:{_read(d, 'source')}"
+            for d in decisions or []
+        ]
+
+    rows = rows_of(state.get("decisions"))
+    for number, part in enumerate(state.get("parts") or [], start=1):
+        rows += rows_of(_read(part, "decisions"), prefix=f"part{number}/")
     return rows
+
+
+def _count(state: dict, name: str) -> int:
+    """재검색·재작성 횟수입니다. 나눴으면 하위 질문 중 가장 큰 값으로 상한을 확인합니다."""
+    counts = [state.get(name, 0), *(_read(part, name, 0) for part in state.get("parts") or [])]
+    return max(counts)
 
 
 def evaluate(pairs: list[tuple[GoldenItem, str]], run: Run) -> dict:
@@ -104,7 +121,7 @@ def evaluate(pairs: list[tuple[GoldenItem, str]], run: Run) -> dict:
         verdict = judge(profile, tokens)
         row.update(
             actual_status=_status(state), tokens=tokens, matched=verdict.matched, workers=worker_calls(tokens),
-            retries=state.get("retries", 0), rewrites=state.get("rewrites", 0), decisions=_decision_rows(state),
+            retries=_count(state, "retries"), rewrites=_count(state, "rewrites"), decisions=_decision_rows(state),
             problems=invariant_problems(tokens), trace_id=trace_id, diverged_at=verdict.diverged_at,
             expected_node=verdict.expected_node, actual_node=verdict.actual_node,
         )
