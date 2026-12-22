@@ -1,0 +1,108 @@
+{
+ "summary": {
+  "runs": 2,
+  "llm_calls": 2,
+  "position_valid_rate": 1.0,
+  "answered_on_answerable": 2,
+  "answerable_runs": 2,
+  "gold_cited_on_answerable": 0,
+  "false_answers_on_none": 0,
+  "none_runs": 0,
+  "status_counts": {
+   "ANSWERED": 2
+  },
+  "rewrites_used": 0,
+  "seconds_per_call_avg": 0.0
+ },
+ "stopped_by_call_limit": true,
+ "runs": [
+  {
+   "id": "l8",
+   "repeat": 0,
+   "question": "차단 성분 지정 공고는 어디에서 확인할 수 있나요?",
+   "expect": "answer",
+   "context_ids": [
+    "DOC-MOLEG-49b396303731-009",
+    "DOC-MOLEG-e329f11796af-001",
+    "DOC-MOLEG-49b396303731-001",
+    "DOC-MOLEG-e329f11796af-005",
+    "DOC-MOLEG-cd4b34d1c859-001"
+   ],
+   "gold_in_context": [
+    "DOC-MOLEG-e329f11796af-005"
+   ],
+   "status": "ANSWERED",
+   "hold_reasons": [],
+   "notes": [],
+   "message": null,
+   "answer": "해당 조문에 규정되어 있습니다 [c1].\n  원문: \"② 식품의약품안전처장은 법 제25조의3제2항에 따라 다음 각 호의 어느 하나에 해당하는 경우에는 국내 반입차단 대상 원료ㆍ성분의 지정을 해제할 수 있다.\"\n  출처: 제44조의3 (DOC-MOLEG-49b396303731-009) (https://www.law.go.kr/LSW/lsInfoR.do?lsiSeq=290799&efYd=20260930), 시행일 2026-09-30\n이 안내는 공식 자료 기준이며 법률 자문이 아닙니다.",
+   "cited": [
+    "DOC-MOLEG-49b396303731-009"
+   ],
+   "grade": "answered_off_gold",
+   "picks_raw": 1,
+   "picks_valid": 1,
+   "calls": [
+    {
+     "seconds": 0.0,
+     "raw": {
+      "answerable": true,
+      "picks": [
+       {
+        "chunk_id": "DOC-MOLEG-49b396303731-009",
+        "from_segment": 0,
+        "to_segment": 0,
+        "explanation": "해당 조문에 규정되어 있습니다."
+       }
+      ]
+     },
+     "error": null
+    }
+   ]
+  },
+  {
+   "id": "l8",
+   "repeat": 1,
+   "question": "차단 성분 지정 공고는 어디에서 확인할 수 있나요?",
+   "expect": "answer",
+   "context_ids": [
+    "DOC-MOLEG-49b396303731-009",
+    "DOC-MOLEG-e329f11796af-001",
+    "DOC-MOLEG-49b396303731-001",
+    "DOC-MOLEG-e329f11796af-005",
+    "DOC-MOLEG-cd4b34d1c859-001"
+   ],
+   "gold_in_context": [
+    "DOC-MOLEG-e329f11796af-005"
+   ],
+   "status": "ANSWERED",
+   "hold_reasons": [],
+   "notes": [],
+   "message": null,
+   "answer": "해당 조문에 규정되어 있습니다 [c1].\n  원문: \"② 식품의약품안전처장은 법 제25조의3제2항에 따라 다음 각 호의 어느 하나에 해당하는 경우에는 국내 반입차단 대상 원료ㆍ성분의 지정을 해제할 수 있다.\"\n  출처: 제44조의3 (DOC-MOLEG-49b396303731-009) (https://www.law.go.kr/LSW/lsInfoR.do?lsiSeq=290799&efYd=20260930), 시행일 2026-09-30\n이 안내는 공식 자료 기준이며 법률 자문이 아닙니다.",
+   "cited": [
+    "DOC-MOLEG-49b396303731-009"
+   ],
+   "grade": "answered_off_gold",
+   "picks_raw": 1,
+   "picks_valid": 1,
+   "calls": [
+    {
+     "seconds": 0.0,
+     "raw": {
+      "answerable": true,
+      "picks": [
+       {
+        "chunk_id": "DOC-MOLEG-49b396303731-009",
+        "from_segment": 0,
+        "to_segment": 0,
+        "explanation": "해당 조문에 규정되어 있습니다."
+       }
+      ]
+     },
+     "error": null
+    }
+   ]
+  }
+ ]
+}

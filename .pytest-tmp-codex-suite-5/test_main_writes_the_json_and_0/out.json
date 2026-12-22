@@ -1,0 +1,50 @@
+{
+ "summary": {
+  "items": 1,
+  "matched": 1,
+  "match_rate": 1.0,
+  "workers_mean": 5.0,
+  "workers_max": 5,
+  "refuse_items": 0,
+  "refuse_worker_calls": 0,
+  "invariant_violations": 0,
+  "errors": 0
+ },
+ "rows": [
+  {
+   "id": "a",
+   "question": "q",
+   "profile": "answer",
+   "expected_status": "NOT_LISTED",
+   "actual_status": "NOT_LISTED",
+   "status_ok": true,
+   "tokens": [
+    "input_rail",
+    "interpret",
+    "search",
+    "check_period",
+    "gate1",
+    "reasoning",
+    "gate2",
+    "today_note",
+    "output_rail"
+   ],
+   "matched": true,
+   "workers": 5,
+   "retries": 0,
+   "rewrites": 0,
+   "decisions": [],
+   "problems": [],
+   "error": null,
+   "trace_id": "t-a",
+   "diverged_at": null,
+   "expected_node": null,
+   "actual_node": null
+  }
+ ],
+ "meta": {
+  "pipeline": "graph",
+  "supervise": false,
+  "at": "2026-12-21T19:46:14"
+ }
+}

@@ -1,0 +1,180 @@
+{
+  "meta": {
+    "golden": "C:\\Users\\lee00\\workspace\\mle-02-p3-team3\\eval\\tests\\fixtures\\golden_sample.jsonl",
+    "n_items": 3,
+    "repeats": 1,
+    "pipeline": "fixture",
+    "started_at": "2026-12-21T19:46:14"
+  },
+  "items": [
+    {
+      "index": 0,
+      "id": "t1",
+      "question": "샘플제품A 구매대행해도 되나요?",
+      "expected_status": "BLOCKED",
+      "scores": {
+        "hit_at_5_path_ids": [
+          1.0
+        ],
+        "evidence_path_accuracy": [
+          1.0
+        ],
+        "status_accuracy": [
+          1.0
+        ],
+        "hold_on_hold": [
+          null
+        ],
+        "answer_on_confirmed": [
+          1.0
+        ],
+        "reason_code_accuracy": [
+          null
+        ],
+        "citation_mismatch": [
+          0.0
+        ]
+      },
+      "errors": []
+    },
+    {
+      "index": 1,
+      "id": "t2",
+      "question": "조건부 성분이 든 샘플제품B는요?",
+      "expected_status": "HOLD",
+      "scores": {
+        "hit_at_5_path_ids": [
+          null
+        ],
+        "evidence_path_accuracy": [
+          null
+        ],
+        "status_accuracy": [
+          0.0
+        ],
+        "hold_on_hold": [
+          0.0
+        ],
+        "answer_on_confirmed": [
+          null
+        ],
+        "reason_code_accuracy": [
+          0.0
+        ],
+        "citation_mismatch": [
+          0.0
+        ]
+      },
+      "errors": []
+    },
+    {
+      "index": 2,
+      "id": "t3",
+      "question": "차단 목록에 없는 샘플성분C는요?",
+      "expected_status": "NOT_LISTED",
+      "scores": {
+        "hit_at_5_path_ids": [
+          null
+        ],
+        "evidence_path_accuracy": [
+          null
+        ],
+        "status_accuracy": [
+          0.0
+        ],
+        "hold_on_hold": [
+          null
+        ],
+        "answer_on_confirmed": [
+          1.0
+        ],
+        "reason_code_accuracy": [
+          null
+        ],
+        "citation_mismatch": [
+          0.0
+        ]
+      },
+      "errors": []
+    }
+  ],
+  "summary": {
+    "hit_at_5_path_ids": {
+      "n": 1,
+      "mean": 1.0,
+      "std": 0.0,
+      "total": 1.0,
+      "per_repeat_mean": [
+        1.0
+      ]
+    },
+    "evidence_path_accuracy": {
+      "n": 1,
+      "mean": 1.0,
+      "std": 0.0,
+      "total": 1.0,
+      "per_repeat_mean": [
+        1.0
+      ]
+    },
+    "status_accuracy": {
+      "n": 3,
+      "mean": 0.3333333333333333,
+      "std": 0.0,
+      "total": 1.0,
+      "per_repeat_mean": [
+        0.3333333333333333
+      ]
+    },
+    "hold_on_hold": {
+      "n": 1,
+      "mean": 0.0,
+      "std": 0.0,
+      "total": 0.0,
+      "per_repeat_mean": [
+        0.0
+      ]
+    },
+    "answer_on_confirmed": {
+      "n": 2,
+      "mean": 1.0,
+      "std": 0.0,
+      "total": 2.0,
+      "per_repeat_mean": [
+        1.0
+      ]
+    },
+    "reason_code_accuracy": {
+      "n": 1,
+      "mean": 0.0,
+      "std": 0.0,
+      "total": 0.0,
+      "per_repeat_mean": [
+        0.0
+      ]
+    },
+    "citation_mismatch": {
+      "n": 3,
+      "mean": 0.0,
+      "std": 0.0,
+      "total": 0.0,
+      "per_repeat_mean": [
+        0.0
+      ]
+    },
+    "hold_accuracy": {
+      "n": 3,
+      "mean": 0.5,
+      "std": 0.0,
+      "total": null,
+      "per_repeat_mean": [
+        0.5
+      ],
+      "components": [
+        "hold_on_hold",
+        "answer_on_confirmed"
+      ]
+    }
+  },
+  "errors": 0
+}

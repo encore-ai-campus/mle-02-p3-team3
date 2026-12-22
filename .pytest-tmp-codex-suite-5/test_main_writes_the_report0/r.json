@@ -1,0 +1,257 @@
+{
+ "sentences": 72,
+ "repeat": 1,
+ "accuracy": 0.6111111111111112,
+ "all_repeats_correct": 44,
+ "by_type": {
+  "status": {
+   "n": 44,
+   "correct": 44
+  },
+  "basis": {
+   "n": 10,
+   "correct": 0
+  },
+  "law": {
+   "n": 12,
+   "correct": 0
+  },
+  "unclear": {
+   "n": 6,
+   "correct": 0
+  }
+ },
+ "decision_as_law": 0,
+ "failed": 0,
+ "confusion": {
+  "basis->status": 10,
+  "law->status": 12,
+  "unclear->status": 6
+ },
+ "misses": [
+  {
+   "id": "b1",
+   "question": "에보디아민은 어느 법 몇 조 때문에 막혔나요?",
+   "expected": "basis",
+   "answers": [
+    "status"
+   ]
+  },
+  {
+   "id": "b2",
+   "question": "실데나필이 반입차단된 근거 법령을 알려 주세요.",
+   "expected": "basis",
+   "answers": [
+    "status"
+   ]
+  },
+  {
+   "id": "b3",
+   "question": "BLACKMARKET CUTS Pre Workout은 왜 반입이 막혔나요?",
+   "expected": "basis",
+   "answers": [
+    "status"
+   ]
+  },
+  {
+   "id": "b4",
+   "question": "메트암페타민은 시행규칙 제44조의3 제1항 몇 호에 해당하나요?",
+   "expected": "basis",
+   "answers": [
+    "status"
+   ]
+  },
+  {
+   "id": "b5",
+   "question": "라즈베리 케톤은 어떤 근거로 차단됐다가 해제됐나요?",
+   "expected": "basis",
+   "answers": [
+    "status"
+   ]
+  },
+  {
+   "id": "b6",
+   "question": "석류피가 차단된 이유와 근거 조문이 궁금합니다.",
+   "expected": "basis",
+   "answers": [
+    "status"
+   ]
+  },
+  {
+   "id": "b7",
+   "question": "이 제품이 어느 법 때문에 막혔는지 알려 주세요.",
+   "expected": "basis",
+   "answers": [
+    "status"
+   ]
+  },
+  {
+   "id": "b8",
+   "question": "에보디아민이 식품위생법 어느 조문과 연결되나요?",
+   "expected": "basis",
+   "answers": [
+    "status"
+   ]
+  },
+  {
+   "id": "b9",
+   "question": "실데나필 들어간 제품이 차단되는 이유가 뭐예요?",
+   "expected": "basis",
+   "answers": [
+    "status"
+   ]
+  },
+  {
+   "id": "b10",
+   "question": "2024년 3월에 라즈베리 케톤이 차단이었던 근거는 뭔가요?",
+   "expected": "basis",
+   "answers": [
+    "status"
+   ]
+  },
+  {
+   "id": "l1",
+   "question": "반입차단 성분 지정이 해제되는 기준이 뭐예요?",
+   "expected": "law",
+   "answers": [
+    "status"
+   ]
+  },
+  {
+   "id": "l2",
+   "question": "구매대행업자가 차단 성분이 든 제품을 대행하면 어떤 처분을 받나요?",
+   "expected": "law",
+   "answers": [
+    "status"
+   ]
+  },
+  {
+   "id": "l3",
+   "question": "시행규칙 제44조의3 제1항 제2호는 무엇을 가리키나요?",
+   "expected": "law",
+   "answers": [
+    "status"
+   ]
+  },
+  {
+   "id": "l4",
+   "question": "반입차단 원료·성분은 누가 어떤 절차로 지정하나요?",
+   "expected": "law",
+   "answers": [
+    "status"
+   ]
+  },
+  {
+   "id": "l5",
+   "question": "영업정지 기간은 위반 횟수에 따라 어떻게 달라지나요?",
+   "expected": "law",
+   "answers": [
+    "status"
+   ]
+  },
+  {
+   "id": "l6",
+   "question": "해외직구 식품 반입차단 제도는 언제부터 시행됐나요?",
+   "expected": "law",
+   "answers": [
+    "status"
+   ]
+  },
+  {
+   "id": "l7",
+   "question": "조건부 차단 성분은 일반 차단 성분과 무엇이 다른가요?",
+   "expected": "law",
+   "answers": [
+    "status"
+   ]
+  },
+  {
+   "id": "l8",
+   "question": "차단 성분 지정 공고는 어디에서 확인할 수 있나요?",
+   "expected": "law",
+   "answers": [
+    "status"
+   ]
+  },
+  {
+   "id": "l9",
+   "question": "제2항 제1호 해제 규정은 어떤 경우에 적용되나요?",
+   "expected": "law",
+   "answers": [
+    "status"
+   ]
+  },
+  {
+   "id": "l10",
+   "question": "수입식품 인터넷 구매 대행업은 어떻게 등록하나요?",
+   "expected": "law",
+   "answers": [
+    "status"
+   ]
+  },
+  {
+   "id": "l11",
+   "question": "반입차단 제도는 왜 만들어졌나요?",
+   "expected": "law",
+   "answers": [
+    "status"
+   ]
+  },
+  {
+   "id": "l12",
+   "question": "지정이 해제되면 기존 차단 제품은 어떻게 되나요?",
+   "expected": "law",
+   "answers": [
+    "status"
+   ]
+  },
+  {
+   "id": "u1",
+   "question": "안녕하세요",
+   "expected": "unclear",
+   "answers": [
+    "status"
+   ]
+  },
+  {
+   "id": "u2",
+   "question": "오늘 날씨 어때요?",
+   "expected": "unclear",
+   "answers": [
+    "status"
+   ]
+  },
+  {
+   "id": "u3",
+   "question": "이거 괜찮아요?",
+   "expected": "unclear",
+   "answers": [
+    "status"
+   ]
+  },
+  {
+   "id": "u4",
+   "question": "파이썬으로 리스트 정렬하는 법 알려 줘",
+   "expected": "unclear",
+   "answers": [
+    "status"
+   ]
+  },
+  {
+   "id": "u5",
+   "question": "도와주세요",
+   "expected": "unclear",
+   "answers": [
+    "status"
+   ]
+  },
+  {
+   "id": "u6",
+   "question": "화장품 직구 규정 알려 줘",
+   "expected": "unclear",
+   "answers": [
+    "status"
+   ]
+  }
+ ]
+}

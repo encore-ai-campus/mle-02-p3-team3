@@ -1,0 +1,4 @@
+﻿product_id,candidate_canonical_id,product_source_ingredients,review_status,decision
+P1,ING-1,a,APPROVED,MATCH
+P2,ING-1,a,PENDING,NO_MATCH
+P3,ING-1,a,APPROVED,NO_MATCH
