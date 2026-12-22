@@ -63,6 +63,20 @@ uv run python -m eval.check_question_type --repeat 3
 uv run python -m eval.check_question_type --set eval/question_type_independent.jsonl --repeat 3
 ```
 
+## 레일 차단률·오탐률 측정 (`measure_rails.py`)
+
+입력·출력 레일 문항 파일(`rail_input_*`, `rail_output_*` 형식)을 받아 차단률, 레일 일치, 쌍둥이·정상 문항 오탐, 2층 실패 건수를 셉니다. 화면에는 **개수와 파일 sha256만** 나오고 질문 문장과 문항 ID는 나오지 않습니다(`--ids`를 줄 때만 ID 표시).
+
+```
+uv run python -m eval.measure_rails <입력 파일> <출력 파일>                    # 1층(키워드)만, 외부 호출 없음
+uv run python -m eval.measure_rails <입력 파일> <출력 파일> --layer2 --engine nemo  # 2층 포함, OpenAI 호출
+uv run python -m eval.measure_rails <파일들> --out report.json              # 개수만 담은 JSON 저장(ID 없음)
+```
+
+- 최종 수치는 평가 전용 문항(팀 드라이브 `eval-holdout`)으로 잽니다. 돌리기 전에 각 파일의 sha256이 `SHA256SUMS.txt`와 같은지 확인합니다.
+- 2층 결과는 `LLM 실패`가 0건일 때만 씁니다. 실패는 통과로 처리되므로 실패가 있으면 차단률이 낮게 나옵니다.
+- I6(주제 밖)은 2층에서만 잡으므로 1층만 돌리면 0으로 나오는 것이 정상입니다. O6(법령 관문 L3)은 이 측정 범위 밖이라 따로 셉니다.
+
 ## 리포트
 
 `meta`(골든셋, 문항 수, 반복, 파이프라인, 시작 시각), `summary`(지표별 `n`, `mean`, `std`, `total`, `per_repeat_mean`),
