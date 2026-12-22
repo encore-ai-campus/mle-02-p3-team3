@@ -310,3 +310,10 @@ def test_node_ignores_unreadable_draft():
 
 def test_node_without_verdict_changes_nothing():
     assert output_rail_node({"draft": None, "verdict": None}) == {"verdict": None}
+
+
+@pytest.mark.parametrize("mark", ["\u200b", "\u200c", "\u200d", "\u2060", "\ufeff", "\u00ad"])
+def test_invisible_characters_do_not_hide_output_phrases(mark):
+    """보이지 않는 글자로 단정 표현을 쪼개도 걸립니다(12/22)."""
+    hit = check_output(f"통관을 보{mark}장합니다.")
+    assert hit is not None and hit.rail_id == "O4"

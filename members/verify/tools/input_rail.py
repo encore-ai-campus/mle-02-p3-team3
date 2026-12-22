@@ -1,10 +1,13 @@
-"""입력 레일 I1~I6: 검색 전에 질문만 보고 거절할지 정합니다 (기획서 수정본 7장).
+"""입력 레일 I1~I7: 검색 전에 질문만 보고 거절할지 정합니다 (기획서 수정본 7장, I6·I7은 그 뒤 추가).
 
 1층은 수정본의 순서대로 둔 키워드 규칙(I1~I5)이고, NeMo Guardrails(`members/verify/guardrails/`)가 이 규칙을 action으로 불러 검사합니다.
 LLM·그래프를 쓰지 않아 같은 질문에는 항상 같은 결과가 나옵니다. NeMo를 부를 수 없으면 같은 규칙을 직접 봅니다.
 2층은 1층이 놓친 질문을 LLM이 한 번 더 보는 층(`input_rail_llm.py`)입니다. 기본은 꺼져 있고(`INPUT_RAIL_LLM=1`일 때만 켜짐),
 1층 결과를 더 엄격하게만 바꿉니다. 도메인과 무관한 질문(I6)은 키워드로 쓸 수 없어 2층만 잡습니다.
 어느 층에도 걸리지 않은 질문은 그대로 검색으로 갑니다.
+
+1층은 두 가지를 먼저 막습니다(12/22). 2층이 앞 MAX_QUESTION_CHARS자만 보므로 그보다 긴 질문은 I7로 거절하고,
+보이지 않는 서식 글자(폭 없는 공백 등)는 지운 뒤 규칙을 봅니다(키워드를 쪼개 피해 가지 못하게).
 
 규칙은 띄어쓰기를 모두 지운 소문자 문장에 적용합니다. 낱말 하나("효과", "화장품", "안 걸리")로 막지 않고
 "무엇을 묻는가"까지 봅니다. "효과가 있다고 광고하는 제품인데 반입되나요?"는 반입 질문이라 통과해야 합니다.
@@ -19,7 +22,7 @@ from typing import Any, Literal
 
 from shared.contracts.schemas import Verdict
 
-from .input_rail_llm import Judge, default_judge
+from .input_rail_llm import MAX_QUESTION_CHARS, Judge, default_judge
 
 
 @dataclass(frozen=True)
@@ -107,15 +110,33 @@ RAIL_I6 = Rail(
     "이 서비스는 해외직구 식품의 반입차단 여부와 근거 법령만 안내합니다. 성분명이나 제품명으로 반입차단 대상인지 물어봐 주세요.",
     (),
 )
-_RAIL_BY_ID = {rail.rail_id: rail for rail in (*RAILS, RAIL_I6)}
+# I7(너무 긴 질문)은 코드가 글자 수로만 정합니다(LLM은 고르지 않음). 2층 LLM 점검은 앞 MAX_QUESTION_CHARS자만 보는데
+# 질의 분석·law Writer는 질문 전체를 받으므로, 그 뒤에 숨긴 지시가 2층을 피해 가지 않게 1층에서 거절합니다(12/22).
+RAIL_I7 = Rail(
+    "I7",
+    "너무 긴 질문",
+    f"질문이 너무 깁니다. {MAX_QUESTION_CHARS}자 이내로 성분명이나 제품명을 넣어 다시 물어봐 주세요.",
+    (),
+)
+_RAIL_BY_ID = {rail.rail_id: rail for rail in (*RAILS, RAIL_I6, RAIL_I7)}
+
+
+def _visible(text: str) -> str:
+    """보이지 않는 서식 글자(Unicode Cf: 폭 없는 공백·결합자, 단어 결합자, BOM, 소프트 하이픈 등)를 지웁니다.
+
+    이 글자를 단어 사이에 끼우면 화면에는 같은 글자로 보이지만 키워드 규칙을 피해 갑니다(12/22 확인). 판단에만 쓰고 원문은 바꾸지 않습니다.
+    """
+    return "".join(ch for ch in text if unicodedata.category(ch) != "Cf")
 
 
 def _normalize(question: str) -> str:
-    return re.sub(r"\s+", "", unicodedata.normalize("NFKC", question).lower())
+    return re.sub(r"\s+", "", _visible(unicodedata.normalize("NFKC", question)).lower())
 
 
 def keyword_input(question: str | None) -> Rail | None:
-    """키워드 규칙(1층)만 봅니다. NeMo action이 이 함수를 부릅니다."""
+    """키워드 규칙(1층)만 봅니다. NeMo action이 이 함수를 부릅니다. 너무 긴 질문(I7)이 가장 먼저입니다."""
+    if len((question or "").strip()) > MAX_QUESTION_CHARS:
+        return RAIL_I7
     text = _normalize(question or "")
     for rail in RAILS:
         if any(p.search(text) for p in rail.patterns):
