@@ -1,0 +1,172 @@
+"""RAGAS 측정 설계(표본 고르기, 유형별 보고, 판정 반복, 호출 수, 지표 검증 짝)의 시험입니다. LLM·네트워크는 쓰지 않습니다."""
+
+import asyncio
+
+from eval import pipelines
+from eval.check_ragas_metrics import UNSUPPORTED, make_pairs, score_pairs, tally
+from eval.golden import GoldenItem
+from eval.ragas_adapter import CallCounter, answer_kind, build_samples, final_statuses
+from eval.run_ragas import _ragas_report
+from members.verify.agent import DEFAULT_FIXTURE, load_state
+from shared.contracts.schemas import Interpretation, PartResult, Verdict
+
+
+def _item(i, question="q"):
+    return GoldenItem(id=f"i{i}", question=question, ground_truth="g", expected_status="BLOCKED", expected_path=[])
+
+
+def _state(status="BLOCKED", question_type=None):
+    state = load_state(DEFAULT_FIXTURE)
+    state["verdict"] = Verdict(status=status)
+    if question_type:
+        state["interpretation"] = Interpretation(included=["x"], question_type=question_type)
+    return state
+
+
+# --- 표본 고르기: 사용자에게 답이 나간 단위만 -----------------------------------------------------------------------
+
+
+def test_only_answers_shown_to_the_user_are_sampled():
+    """보류·거절·재시도로 끝나면 초안이 남아 있어도 재지 않습니다(사용자가 본 답이 아닙니다)."""
+    states = [_state("BLOCKED"), _state("HOLD"), _state("REFUSED"), _state("RETRY"), _state("NOT_LISTED")]
+    samples = build_samples([_item(i) for i in range(5)], states)
+    assert [s["id"] for s in samples] == ["i0", "i4"]
+    assert [s["status"] for s in samples] == ["BLOCKED", "NOT_LISTED"]
+
+
+def test_blank_answer_is_not_sampled():
+    state = _state("ANSWERED")
+    state["draft"] = state["draft"].model_copy(update={"answer": "   "})
+    assert build_samples([_item(0)], [state]) == []
+
+
+def test_kind_separates_law_basis_and_status_answers():
+    assert answer_kind(_state("ANSWERED", "law")) == "law"
+    assert answer_kind(_state("BLOCKED", "basis")) == "basis"
+    assert answer_kind(_state("BLOCKED", "status")) == "status"
+    assert answer_kind(_state("NOT_LISTED")) == "status"  # 해석이 없는 State
+
+
+def test_split_question_is_sampled_per_part():
+    """질문을 나누면 최상위에는 답이 없고, 하위 질문마다 자기 질문·답·근거로 잽니다."""
+    base = _state("BLOCKED")
+    parts = [
+        PartResult(question="A는?", retrieval=base["retrieval"], draft=base["draft"], verdict=Verdict(status="BLOCKED")),
+        PartResult(question="B는?", retrieval=base["retrieval"], draft=base["draft"], verdict=Verdict(status="HOLD")),
+    ]
+    split = {"question": "A와 B는?", "parts": parts, "retrieval": None, "draft": None, "verdict": None}
+
+    samples = build_samples([_item(0, "A와 B는?")], [split])
+
+    assert [(s["id"], s["user_input"]) for s in samples] == [("i0#1", "A는?")]
+    assert final_statuses([_item(0)], [split]) == {"BLOCKED": 1, "HOLD": 1}
+
+
+# --- 실행기: 판정 반복, 유형별 분포, 응답률 ---------------------------------------------------------------------------
+
+
+def _fake_scorers(values):
+    async def faithfulness(sample):
+        return values[sample["id"]]
+
+    async def relevancy(sample):
+        return 0.5
+
+    return {"faithfulness": faithfulness, "answer_relevancy": relevancy}
+
+
+def test_report_judges_the_same_answers_repeatedly_and_breaks_down_by_kind():
+    runs = [(_item(0), _state("BLOCKED", "status")), (_item(1), _state("ANSWERED", "law")), (_item(2), _state("HOLD"))]
+    report = _ragas_report(runs, "judge", max_samples=100, judge_repeats=3, scorers=_fake_scorers({"i0": 1.0, "i1": 0.0}))
+
+    assert report["answered"] == 2 and report["answer_rate"] == 2 / 3
+    assert report["statuses"] == {"BLOCKED": 1, "ANSWERED": 1, "HOLD": 1}
+    assert report["metrics"]["faithfulness"]["per_repeat_mean"] == [0.5, 0.5, 0.5]  # 판정 3회
+    assert report["by_kind"]["status"]["faithfulness"] == {"n": 3, "mean": 1.0, "zeros": 0, "ones": 3}
+    assert report["by_kind"]["law"]["faithfulness"]["zeros"] == 3
+    assert [len(row["scores"]["faithfulness"]) for row in report["samples"]] == [3, 3]
+
+
+def test_sample_cap_counts_judge_repeats():
+    runs = [(_item(i), _state("BLOCKED")) for i in range(3)]
+    report = _ragas_report(runs, "judge", max_samples=5, judge_repeats=2, scorers=_fake_scorers({}))
+    assert report["metrics"] == {} and "판정 6건" in report["errors"][0]
+
+
+def test_call_counter_counts_chat_and_embedding_calls():
+    class Resource:
+        async def create(self, **kwargs):
+            return "ok"
+
+    class Chat:
+        completions = Resource()
+
+    class Client:
+        chat = Chat()
+        embeddings = Resource()
+
+    counter = CallCounter()
+    client = counter.wrap(Client())
+
+    async def run():
+        await client.chat.completions.create(model="m")
+        await client.chat.completions.create(model="m")
+        await client.embeddings.create(input="x")
+
+    asyncio.run(run())
+    assert counter.calls == {"chat": 2, "embeddings": 1}
+
+
+def test_app_pipeline_runs_the_screen_configuration_with_llm_on(monkeypatch):
+    calls = []
+    monkeypatch.setattr("integration.app.ask", lambda question, as_of, use_llm: calls.append((question, as_of, use_llm)) or {})
+    pipelines.app_pipeline(_item(0, "에보디아민은?"))
+    assert calls == [("에보디아민은?", None, True)]
+
+
+# --- 지표 검증(WikiEval식 짝 비교) ----------------------------------------------------------------------------------
+
+
+def _sample(i, question):
+    return {"id": f"i{i}", "kind": "status", "question": question, "response": f"답{i}.", "retrieved_contexts": ["근거"]}
+
+
+def test_pairs_add_an_unsupported_claim_and_borrow_another_questions_answer():
+    pairs = make_pairs([_sample(0, "A?"), _sample(1, "B?")])
+
+    faith = [p for p in pairs if p["metric"] == "faithfulness"]
+    relevancy = [p for p in pairs if p["metric"] == "answer_relevancy"]
+    assert faith[0]["bad"] == f"답0. {UNSUPPORTED}" and faith[0]["good"] == "답0."
+    assert (relevancy[0]["bad"], relevancy[0]["bad_from"]) == ("답1.", "i1")
+
+
+def test_no_relevancy_pair_when_every_question_is_the_same():
+    pairs = make_pairs([_sample(0, "A?"), _sample(1, "A?")])
+    assert {p["metric"] for p in pairs} == {"faithfulness"}
+
+
+def test_tally_counts_wins_ties_reversals_and_failures():
+    rows = [
+        {"metric": "faithfulness", "good_score": 1.0, "bad_score": 0.5},
+        {"metric": "faithfulness", "good_score": 1.0, "bad_score": 1.0},
+        {"metric": "faithfulness", "good_score": 0.2, "bad_score": 0.8},
+        {"metric": "faithfulness", "good_score": None, "bad_score": 0.8},
+    ]
+    cell = tally(rows)["faithfulness"]
+    assert (cell["n"], cell["good_wins"], cell["ties"], cell["bad_wins"], cell["failed"]) == (3, 1, 1, 1, 1)
+    assert cell["good_win_rate"] == 1 / 3
+
+
+def test_score_pairs_judges_good_and_bad_with_the_same_metric():
+    async def faithfulness(sample):
+        return 0.5 if UNSUPPORTED in sample["response"] else 1.0
+
+    async def relevancy(sample):
+        raise RuntimeError("판정 실패")
+
+    rows = score_pairs(make_pairs([_sample(0, "A?"), _sample(1, "B?")], limit=1),
+                       {"faithfulness": faithfulness, "answer_relevancy": relevancy})
+
+    by_metric = {row["metric"]: row for row in rows}
+    assert (by_metric["faithfulness"]["good_score"], by_metric["faithfulness"]["bad_score"]) == (1.0, 0.5)
+    assert by_metric["answer_relevancy"]["good_score"] is None and by_metric["answer_relevancy"]["errors"]

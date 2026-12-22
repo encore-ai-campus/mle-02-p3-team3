@@ -10,6 +10,7 @@ from eval.metrics import MetricSet, discover_metrics, evaluate
 from eval.ragas_adapter import RagasUnavailable, build_samples, score_with_ragas
 from eval.run_ragas import main
 from members.verify.agent import DEFAULT_FIXTURE, load_state
+from shared.contracts.schemas import Verdict
 
 SAMPLE = Path(__file__).parent / "fixtures" / "golden_sample.jsonl"
 
@@ -142,6 +143,8 @@ def test_failed_judgement_is_recorded_and_the_rest_are_scored():
 
 def test_ragas_samples_skip_items_without_a_draft():
     answered, held = _state(), _state()
+    answered["verdict"] = Verdict(status="BLOCKED")
+    held["verdict"] = Verdict(status="BLOCKED")
     held["draft"] = None
 
     samples = build_samples([_item(0), _item(1)], [answered, held])

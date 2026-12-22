@@ -1,6 +1,7 @@
 """평가가 부르는 파이프라인: 문항 하나를 받아 최종 State(verdict 포함)를 돌려줍니다.
 
-`--pipeline eval.pipelines:fake_path_pipeline`(가짜 경로 E2E), `eval.pipelines:graph_pipeline`(실제 노드)로 그래프를 돌립니다.
+`--pipeline eval.pipelines:fake_path_pipeline`(가짜 경로 E2E), `eval.pipelines:graph_pipeline`(실제 노드),
+`eval.pipelines:app_pipeline`(화면에서 LLM을 켠 실행과 같은 구성, RAGAS 측정용)으로 그래프를 돌립니다.
 `fixture`는 검증만 돌리는 배선 확인용입니다.
 """
 
@@ -43,6 +44,18 @@ def _run_graph(item: GoldenItem, nodes: dict | None) -> GraphState:
 def graph_pipeline(item: GoldenItem) -> GraphState:
     """실제 노드 전체(입력 레일 → 검색 → 관문 → 추론 → 출력 레일)를 돌립니다. 검색의 경로가 비어 있으면 R2로 보류됩니다."""
     return _run_graph(item, None)
+
+
+def app_pipeline(item: GoldenItem) -> GraphState:
+    """화면에서 LLM을 켠 실행과 같은 구성으로 돌립니다(`integration.app.ask(..., use_llm=True)`를 그대로 부릅니다).
+
+    질문 해석·law Writer·Supervisor(LLM)·질문 분해가 켜져 있어, law 질문도 인용 답변이 나옵니다(`graph_pipeline`은 law
+    Writer가 없어 law 질문이 모두 근거 없음으로 보류됩니다). 질문 원문이 OpenAI로 나가고, NEO4J_URI가 있으면 Aura를 읽습니다.
+    검색 노드는 .env를 읽지 않으므로 NEO4J_* 는 환경 변수로 주어야 합니다.
+    """
+    from integration.app import ask
+
+    return ask(item.question, item.as_of, True)
 
 
 def _without_graph(search: Callable, state: GraphState) -> dict:

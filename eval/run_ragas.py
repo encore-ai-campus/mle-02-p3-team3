@@ -19,9 +19,11 @@ from eval.golden import DEFAULT_PATH, GoldenSetError, load_golden
 from eval.metrics import discover_metrics, evaluate
 from eval.pipelines import resolve_pipeline
 from eval.ragas_adapter import (
+    CallCounter,
     RagasUnavailable,
     build_samples,
     check_ragas,
+    final_statuses,
     score_with_ragas,
 )
 
@@ -39,7 +41,11 @@ def _parse(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument("--repeats", type=int, default=1, help="반복 횟수 (RAGAS 측정은 3회)")
     parser.add_argument("--ragas", action="store_true", help="RAGAS 지표도 잽니다 (OpenAI 호출 비용 발생)")
     parser.add_argument("--judge-model", default=None, help="RAGAS 판정 모델 (--ragas에 필요)")
-    parser.add_argument("--ragas-max-samples", type=int, default=200, help="판정할 답변 수 상한. 넘으면 판정하지 않습니다")
+    parser.add_argument("--ragas-max-samples", type=int, default=200, help="판정할 답변 수 상한(판정 반복 포함). 넘으면 판정하지 않습니다")
+    parser.add_argument(
+        "--judge-repeats", type=int, default=1,
+        help="같은 답을 판정만 다시 하는 횟수(권장 3). 파이프라인 반복(--repeats)과 따로 셉니다",
+    )
     parser.add_argument("--out", type=Path, default=None, help="리포트 JSON 경로")
     return parser.parse_args(argv)
 
@@ -58,30 +64,105 @@ def _print_summary(report: dict) -> None:
         print(f"{name:<24}{row['n']:>6}{_format(row['mean']):>9}{_format(row['std']):>9}{_format(row['total']):>9}")
 
 
-def _ragas_report(runs: list, judge_model: str, max_samples: int) -> dict:
-    """반복별로 답변이 있는 문항만 판정하고, 평균·편차와 답변 수를 함께 돌려줍니다."""
+def _distribution(values: list[float]) -> dict:
+    """평균만 보지 않도록 개수·평균·0점·1점 개수를 함께 남깁니다(Day 30 59-8: 0·1점에 몰린 문항부터 읽는다)."""
+    return {
+        "n": len(values),
+        "mean": mean(values) if values else None,
+        "zeros": sum(1 for v in values if v == 0),
+        "ones": sum(1 for v in values if v == 1),
+    }
+
+
+def _reproduction_meta(judge_model: str, judge_repeats: int) -> dict:
+    """재채점·비교에 필요한 조건(Day 30 59-4: 버전, 판정 모델, 임베딩, 코드 판)."""
+    import importlib.metadata
+    import subprocess
+
+    from shared.llm import EMBEDDING_MODEL
+
+    try:
+        commit = subprocess.run(
+            ["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, check=True, timeout=10
+        ).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        commit = None
+    return {
+        "ragas_version": importlib.metadata.version("ragas"),
+        "judge_model": judge_model,
+        "embedding_model": EMBEDDING_MODEL,
+        "commit": commit,
+        "judge_repeats": judge_repeats,
+    }
+
+
+def _ragas_report(
+    runs: list, judge_model: str, max_samples: int, judge_repeats: int = 1, scorers: dict | None = None,
+) -> dict:
+    """사용자에게 답이 나간 단위만 판정합니다. 파이프라인 반복마다, 같은 답을 judge_repeats번 판정합니다.
+
+    - 반복별 평균의 평균·편차(수정본 6장의 3회 평균·편차)
+    - 답변 유형별(status·basis·law) 분포: 판정·근거 답은 코드 틀 문장이고 law 답만 LLM 설명이라 같이 평균하지 않습니다
+    - 표본별 점수(판정 반복마다): 0점·1점에 몰린 문항과 지표가 엇갈리는 문항을 직접 읽기 위함
+    - 응답률을 볼 최종 상태별 개수
+    """
     seen: dict[str, int] = {}
     repeats: dict[int, list] = {}
     for item, state in runs:
         index = seen[item.id] = seen.get(item.id, -1) + 1
         repeats.setdefault(index, []).append((item, state))
     batches = [build_samples([i for i, _ in rows], [s for _, s in rows]) for _, rows in sorted(repeats.items())]
-    total = sum(map(len, batches))
-    report = {"judge_model": judge_model, "runs": len(runs), "answered": total, "metrics": {}, "errors": []}
+    statuses: dict[str, int] = {}
+    for _, rows in sorted(repeats.items()):
+        for status, count in final_statuses([i for i, _ in rows], [s for _, s in rows]).items():
+            statuses[status] = statuses.get(status, 0) + count
+    answered = sum(map(len, batches))
+    total = answered * judge_repeats
+    report = {
+        "meta": _reproduction_meta(judge_model, judge_repeats) if scorers is None else {"judge_model": judge_model},
+        "judge_model": judge_model,
+        "runs": len(runs),
+        "statuses": statuses,
+        "answered": answered,
+        "answer_rate": answered / sum(statuses.values()) if statuses else None,
+        "metrics": {},
+        "by_kind": {},
+        "samples": [],
+        "errors": [],
+        "calls": {},
+    }
     if total > max_samples:
-        report["errors"].append(f"답변 {total}개가 상한 {max_samples}개를 넘어 판정하지 않았습니다")
+        report["errors"].append(f"판정 {total}건(답변 {answered} x 판정 {judge_repeats}회)이 상한 {max_samples}건을 넘어 판정하지 않았습니다")
         return report
+    counter = CallCounter()
     per_repeat: dict[str, list[float]] = {}
-    for samples in batches:
-        result = score_with_ragas(samples, judge_model)
-        report["errors"].extend(result["errors"])
-        for name, values in result["scores"].items():
-            if scored := [value for value in values if value is not None]:
-                per_repeat.setdefault(name, []).append(mean(scored))
+    by_kind: dict[str, dict[str, list[float]]] = {}
+    for batch_index, samples in enumerate(batches):
+        rows = {
+            sample["id"]: {"id": sample["id"], "kind": sample["kind"], "status": sample["status"], "repeat": batch_index,
+                           "question": sample["user_input"], "response": sample["response"],
+                           "retrieved_contexts": sample["retrieved_contexts"], "scores": {}}
+            for sample in samples
+        }
+        for _ in range(judge_repeats):
+            result = score_with_ragas(samples, judge_model, scorers=scorers, counter=counter)
+            report["errors"].extend(result["errors"])
+            for name, values in result["scores"].items():
+                if scored := [value for value in values if value is not None]:
+                    per_repeat.setdefault(name, []).append(mean(scored))
+                for sample, value in zip(samples, values, strict=True):
+                    rows[sample["id"]]["scores"].setdefault(name, []).append(value)
+                    if value is not None:
+                        by_kind.setdefault(sample["kind"], {}).setdefault(name, []).append(value)
+        report["samples"].extend(rows.values())
     report["metrics"] = {
         name: {"per_repeat_mean": means, "mean": mean(means), "std": stdev(means) if len(means) > 1 else None}
         for name, means in per_repeat.items()
     }
+    report["by_kind"] = {
+        kind: {name: _distribution(values) for name, values in metrics.items()} for kind, metrics in sorted(by_kind.items())
+    }
+    report["calls"] = dict(counter.calls)
     return report
 
 
@@ -142,16 +223,26 @@ def main(argv: list[str] | None = None) -> int:
         **result,
     }
     if args.ragas:
-        report["ragas"] = _ragas_report(runs, args.judge_model, args.ragas_max_samples)
+        report["ragas"] = _ragas_report(runs, args.judge_model, args.ragas_max_samples, args.judge_repeats)
     out = args.out or REPORT_DIR / f"ragas_{datetime.now():%Y%m%d_%H%M%S}.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     _print_summary(report)
     if args.ragas:
         ragas = report["ragas"]
-        print(f"RAGAS 판정 {ragas['judge_model']}: 실행 {ragas['runs']}건 중 답변 {ragas['answered']}건, 실패 {len(ragas['errors'])}건")
+        rate = ragas["answer_rate"]
+        print(
+            f"RAGAS 판정 {ragas['judge_model']}: 실행 {ragas['runs']}건, 답이 나간 단위 {ragas['answered']}건"
+            f"(응답률 {_format(rate)}), 판정 실패 {len(ragas['errors'])}건, 호출 {ragas['calls']}"
+        )
+        print(f"  최종 상태: {ragas['statuses']}")
         for name, row in ragas["metrics"].items():
-            print(f"  {name:<22}평균 {_format(row['mean'])} 편차 {_format(row['std'])}")
+            print(f"  {name:<22}평균 {_format(row['mean'])} 편차 {_format(row['std'])} (판정 반복별 평균 {len(row['per_repeat_mean'])}개)")
+        for kind, metrics in ragas["by_kind"].items():
+            cells = ", ".join(
+                f"{name} n={d['n']} 평균 {_format(d['mean'])} 0점 {d['zeros']} 1점 {d['ones']}" for name, d in metrics.items()
+            )
+            print(f"  [{kind}] {cells}")
     print(f"리포트: {out}")
     return 0
 
