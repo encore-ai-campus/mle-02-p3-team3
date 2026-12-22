@@ -45,6 +45,39 @@ def product_link_sentence(product_id: str, ingredient_id: str) -> str:
     return f"제품 {product_id}에는 성분 {ingredient_id}이 포함되어 있는 것으로 확인되었습니다."
 
 
+# 조문 버전 ID(shared/graph/law.py: LAW-{law_key}-{조}-ALL-{시행일 YYYYMMDD})의 law_key → 법령명입니다.
+# 원천 articles.json의 law 칸과 같아야 하며, 원천이 있는 환경에서는 시험이 대조합니다. 원천에 법령이 늘면 여기에도 더합니다.
+LAW_NAMES: dict[str, str] = {
+    "FOOD_SANIT": "식품위생법",
+    "HEALTH_FOOD": "건강기능식품에 관한 법률",
+    "IMPORT_ACT": "수입식품안전관리 특별법",
+    "IMPORT_RULE": "수입식품안전관리 특별법 시행규칙",
+    "NARCOTICS": "마약류 관리에 관한 법률",
+    "PHARM": "약사법",
+}
+
+_ARTICLE_VERSION_ID = re.compile(r"^LAW-([A-Z_]+)-(제\d+조(?:의\d+)?)-ALL-\d{8}$")
+
+
+def article_label(article_version_id: str) -> str | None:
+    """조문 버전 ID에서 "약사법 제2조" 같은 이름을 만듭니다. 형식이 다르거나 모르는 법령이면 None입니다(지어내지 않습니다)."""
+    match = _ARTICLE_VERSION_ID.match(article_version_id)
+    if match is None or match.group(1) not in LAW_NAMES:
+        return None
+    return f"{LAW_NAMES[match.group(1)]} {match.group(2)}"
+
+
+def article_sentence(rule_id: str, article_version_id: str) -> str:
+    """kind="article" 문장 틀입니다. 근거(basis) 답변에서 규칙(호)이 가리키는 상위 법 조문 하나를 말합니다.
+
+    ID만으로 문장이 정해지므로, 검증은 검색 경로의 (rule_id, 조문 버전 ID)로 같은 문장을 다시 만들어 대조할 수 있습니다.
+    이름을 만들 수 없으면 버전 ID만 씁니다.
+    """
+    label = article_label(article_version_id)
+    target = f"{label}({article_version_id})" if label else article_version_id
+    return f"규칙 {rule_id}의 상위 법 근거 조문은 {target}입니다."
+
+
 def _sentence_key(text: str) -> str:
     return " ".join(text.split()).rstrip(".").rstrip()
 
