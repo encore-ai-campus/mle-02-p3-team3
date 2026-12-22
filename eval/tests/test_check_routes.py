@@ -50,13 +50,13 @@ def test_one_failing_question_does_not_stop_the_table(tmp_path):
 
     out = tmp_path / "routes.md"
     assert main(["--out", str(out)], run=run) == 0
-    assert "실행 실패(RuntimeError)" in out.read_text(encoding="utf-8")
+    assert "실행 실패: RuntimeError" in out.read_text(encoding="utf-8")
 
 
 def test_a_failed_interpretation_is_an_error_not_a_route_mismatch():
     cases = load_cases()[:1]
     [result] = evaluate(cases, lambda item: ({"interpretation": NS(failed=True)}, [], None))
-    assert result["error"] == "질문 해석 실패" and result["mismatched"] == []
+    assert result["error"] == "실행 실패: InterpretationFailed" and result["mismatched"] == []
 
 
 def _check_one(item_id, spoil):

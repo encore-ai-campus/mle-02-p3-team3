@@ -7,7 +7,9 @@
   따르고, law는 5.3.4의 vector가 #109에서 hybrid로 바뀐 값을 씁니다. 알려진 어긋남은 문항표의 `note`에 적어 표 아래에 냅니다.
 - Supervisor는 규칙표입니다(화면은 LLM Supervisor). law Writer는 화면과 같은 LLM Writer입니다.
   `used`는 검색이 실제로 써야 하는 방식이고, 확정한 성분이 없거나 검색 전에 거절하면 null입니다.
-- 노드 순서 판정과 그래프 실행은 `eval/check_trajectory.py`와 같습니다(Supervisor 규칙표). 질문 해석(LLM)을 부르므로 질문 문장이
+- 실행, 노드 순서 판정, 상한 검사는 `eval/check_trajectory.py`의 것을 그대로 쓰고, 여기서는 검색 방식 칸을 더해 비교합니다
+- 골든 문항의 경로 유형은 `eval/trajectory_set.jsonl`이 정합니다(문항표에 다시 적지 않음). 그 밖의 문항만 `profile`을 적습니다
+- 그래프 구성은 같습니다(Supervisor 규칙표). 질문 해석(LLM)을 부르므로 질문 문장이
   OpenAI로 전송되고, NEO4J_URI가 있으면 Aura를 읽기 전용으로 조회합니다. Langfuse로는 보내지 않습니다.
 """
 
@@ -18,9 +20,9 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-from eval.check_trajectory import Run, make_run
+from eval import check_trajectory
+from eval.check_trajectory import Run, load_profiles, make_run
 from eval.golden import GoldenItem, load_golden
-from eval.trajectory import judge, normalize
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_SET = ROOT / "eval" / "route_set.jsonl"
@@ -32,7 +34,8 @@ HEADER = "| 문항 | 구분 | 질문 | 질문 유형 | 요청 방식 | 실행 �
 
 def load_cases(path: Path = DEFAULT_SET) -> list[tuple[dict, GoldenItem]]:
     files: dict[str, dict[str, GoldenItem]] = {}
-    cases = []
+    golden_profiles = load_profiles()
+    cases, seen = [], set()
     for line in Path(path).read_text(encoding="utf-8").splitlines():
         if not line.strip():
             continue
@@ -44,6 +47,11 @@ def load_cases(path: Path = DEFAULT_SET) -> list[tuple[dict, GoldenItem]]:
         item = files[row["file"]][row["id"]]
         if item.holdout:
             raise ValueError(f"{row['id']}: 시험용 문항은 경로 표에 넣지 않습니다")
+        if item.id in seen:
+            raise ValueError(f"{item.id}: 문항 id가 겹칩니다")
+        seen.add(item.id)
+        if "profile" not in row:
+            row["profile"] = golden_profiles[item.id]
         cases.append((row, item))
     return cases
 
@@ -67,32 +75,37 @@ def actual_of(state: dict) -> dict:
         "requested": requested,
         "used": getattr(retrieval, "search_mode", None),
         "fallback": fallback,
-        "status": getattr(verdict, "status", None),
         "reason": next((str(code) for code in getattr(verdict, "hold_reasons", None) or []), None),
     }
 
 
+class InterpretationFailed(RuntimeError):
+    """해석 LLM을 못 부르면 모두 unclear 보류가 되어, 경로가 틀린 것처럼 보입니다. 실행 실패로 셉니다."""
+
+
 def evaluate(cases: list[tuple[dict, GoldenItem]], run: Run) -> list[dict]:
+    observed: dict[str, dict] = {}
+
+    def observing(item: GoldenItem) -> tuple:
+        state, *rest = run(item)
+        if getattr(state.get("interpretation"), "failed", False):
+            raise InterpretationFailed
+        observed[item.id] = actual_of(state)
+        return (state, *rest)
+
+    report = check_trajectory.evaluate([(item, row["profile"]) for row, item in cases], observing)
     results = []
-    for row, item in cases:
-        result = {"id": row["id"], "kind": row["kind"], "question": item.question, "profile": row["profile"], "note": row.get("note"),
-                  "expected": expected_of(row, item), "actual": None, "tokens": [], "mismatched": [], "error": None}
-        try:
-            state, spans, *_ = run(item)
-        except Exception as error:  # noqa: BLE001 — 한 문항의 실패가 표 전체를 막지 않게 합니다.
-            result["error"] = type(error).__name__
-        if not result["error"] and getattr(state.get("interpretation"), "failed", False):
-            # 해석 LLM을 못 부르면 모두 unclear 보류가 되어, 경로가 틀린 것처럼 보입니다.
-            result["error"] = "질문 해석 실패"
-        elif not result["error"]:
-            result["actual"], result["tokens"] = actual_of(state), normalize(spans)
-            # 거절은 질의 분석 결과를 버리므로 질문 유형을 비교하지 않습니다.
+    for (row, item), base in zip(cases, report["rows"], strict=True):
+        result = {"id": row["id"], "kind": row["kind"], "question": item.question, "profile": row["profile"],
+                  "note": row.get("note"), "expected": expected_of(row, item), "actual": None,
+                  "tokens": base["tokens"], "mismatched": [], "error": base["error"]}
+        if not base["error"]:
+            actual = {**observed[item.id], "status": base["actual_status"]}
             # 거절은 질의 분석 결과를 버리므로 질문 유형을 비교하지 않습니다. 사유는 문항에 정답 사유가 있을 때만 비교합니다.
             skipped = {name for name in ("question_type", "reason") if result["expected"][name] is None}
-            result["mismatched"] = [
-                c for c in COLUMNS if c not in skipped and result["expected"][c] != result["actual"][c]
-            ]
-            if not judge(row["profile"], result["tokens"]).matched:
+            result["actual"] = actual
+            result["mismatched"] = [c for c in COLUMNS if c not in skipped and result["expected"][c] != actual[c]]
+            if not base["matched"] or base["problems"]:
                 result["mismatched"].append("path")
         results.append(result)
     return results
@@ -121,7 +134,7 @@ def format_table(results: list[dict]) -> str:
         if r["tokens"]:
             nodes = " > ".join(r["tokens"])
             path += f" → **{nodes}**" if "path" in r["mismatched"] else f": {nodes}"
-        outcome = f"실행 실패({r['error']})" if r["error"] else "일치" if _matched(r) else "불일치"
+        outcome = r["error"] if r["error"] else "일치" if _matched(r) else "불일치"
         lines.append("| " + " | ".join([f"`{r['id']}`", r["kind"], r["question"].replace("|", "\\|"), *cells, path, outcome]) + " |")
     lines += ["", f"일치 {sum(map(_matched, results))}/{len(results)} (Supervisor 규칙표)"]
     lines += [f"- `{r['id']}`: {r['note']}" for r in results if r["note"]]
