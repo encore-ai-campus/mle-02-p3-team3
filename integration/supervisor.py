@@ -34,7 +34,13 @@ from members.reasoning.tools.resolve_as_of import (
     period_in_question,
     resolve_as_of,
 )
-from shared.contracts.schemas import ReasonCode, RetrievalResult, Verdict
+from shared.contracts.schemas import (
+    Decision,
+    PartResult,
+    ReasonCode,
+    RetrievalResult,
+    Verdict,
+)
 from shared.contracts.state import GraphState
 
 if TYPE_CHECKING:
@@ -193,7 +199,58 @@ def make_decide_nodes(ask: "Ask | None" = None) -> dict[str, NodeFn]:
         "decide_first": decide_first,
         "decide_gate1": lambda state: _record("gate1", state),
         "decide_gate2": lambda state: _record("gate2", state),
+        "decide_split": lambda state: _record("split", state),
     }
+
+
+def after_split_decision(state: GraphState) -> Literal["split", "search"]:
+    """결정 ④의 행동을 목적지로 바꿉니다. split이면 질문을 나누고, 그 밖에는 원문 그대로 첫 검색으로 갑니다."""
+    decisions = state.get("decisions") or []
+    return "split" if decisions and _field(decisions[-1], "point") == "split" and _field(decisions[-1], "action") == "split" else "search"
+
+
+def make_run_parts(subgraph: Any, decompose: Callable[[str], list[str]] | None = None) -> NodeFn:
+    """결정 ④가 split일 때 질문을 나누고 하위 질문마다 하위 그래프를 돌리는 노드입니다.
+
+    나누는 문장은 `decompose_question`(LLM)이 내고, 코드 검사를 통과하지 못하면 원문 한 개가 돌아옵니다. 그러면 나누지 않은 것으로
+    기록(keep)하고 원문 그대로 첫 검색으로 갑니다(fail-closed). 하위 그래프는 분해를 끈 같은 그래프라서 하위 질문마다 입력 레일, Gate 1·2,
+    출력 레일을 지나고, 다시 나누지 않습니다. 판정은 합치지 않고 하위 질문마다 `PartResult`로 담습니다.
+    기준일: 부모가 질문 해석으로 정한 기준일을 하위 질문에 그대로 넘깁니다(분해 검사가 날짜를 하나로 맞춥니다). 월·연도로 물은 기간 질문은
+    하위 질문이 기간의 시작일을 다시 만들지 못하므로 결정 ④에서 나누지 않습니다(`_can_split`).
+    """
+    if decompose is None:
+        from members.reasoning.tools.decompose_question import (
+            decompose_question as decompose,
+        )
+
+    def run_parts(state: GraphState) -> dict:
+        parts = decompose(state["question"])
+        if len(parts) < 2:
+            keep = Decision(
+                point="split", action="keep", reason="나눈 문장이 검사를 통과하지 못해 원문 한 개로 진행합니다", source="rule"
+            )
+            return {"decisions": [*(state.get("decisions") or []), keep]}
+        results = []
+        for part in parts:
+            start = initial_state(part, state.get("as_of"), read_question=False)
+            results.append(_part_result(part, subgraph.invoke(start)))
+        return {"parts": results}
+
+    return run_parts
+
+
+def _part_result(question: str, final: Mapping[str, Any]) -> PartResult:
+    return PartResult(
+        question=question,
+        as_of=final.get("as_of"),
+        interpretation=final.get("interpretation"),
+        decisions=list(final.get("decisions") or []),
+        retrieval=final.get("retrieval"),
+        draft=final.get("draft"),
+        verdict=final.get("verdict"),
+        retries=final.get("retries", 0),
+        rewrites=final.get("rewrites", 0),
+    )
 
 
 def after_decision(state: GraphState) -> Literal["hold", "rewrite", "search"]:
@@ -237,12 +294,25 @@ def default_law_writer() -> NodeFn:
     return law_writer_node
 
 
-def build_graph(nodes: Mapping[str, NodeFn] | None = None, *, supervise: bool = False, ask: "Ask | None" = None):
+def build_graph(
+    nodes: Mapping[str, NodeFn] | None = None,
+    *,
+    supervise: bool = False,
+    ask: "Ask | None" = None,
+    split: bool = False,
+    decompose: Callable[[str], list[str]] | None = None,
+):
     """LangGraph를 조립해 컴파일합니다. nodes로 search·gate1·reasoning·gate2를 바꿔 끼울 수 있습니다(테스트·mock).
 
     supervise=True이면 결정 지점 ①②③에서 Supervisor가 행동을 고르고 `decisions`에 기록합니다. ask를 주지 않으면 규칙표입니다.
     fallback은 질문당 1회라서 재검색이 연속으로 RETRY여도 두 번째는 보류됩니다. 기본(False)은 이전 동작 그대로입니다.
+
+    split=True이면 질문 해석 뒤에 결정 ④(질문을 서로 독립적인 하위 질문으로 나눌지)를 둡니다. supervise=True가 필요하고, 질문 해석 노드가
+    없는 그래프에서는 나눌 근거가 없어 결정 ④를 두지 않습니다. 나누면 하위 질문마다 분해를 끈 같은 그래프를 돌려 `parts`에 담고, 최상위
+    판정은 만들지 않습니다. `decompose`는 나누는 함수(기본은 LLM 분해기)이며 시험에서 바꿔 끼웁니다.
     """
+    if split and not supervise:
+        raise ValueError("split=True에는 supervise=True가 필요합니다")
     from langgraph.graph import END, START, StateGraph
 
     from members.reasoning.agent import today_note_node
@@ -272,9 +342,14 @@ def build_graph(nodes: Mapping[str, NodeFn] | None = None, *, supervise: bool = 
     graph.add_node("count_retry", count_retry)
     graph.add_node("count_rewrite", count_rewrite)
     graph.add_node("force_hold", force_hold)
+    split = split and interpret is not None
     if supervise:
         for name, fn in make_decide_nodes(ask).items():
-            graph.add_node(name, fn)
+            if name != "decide_split" or split:
+                graph.add_node(name, fn)
+    if split:
+        # 하위 질문은 분해를 끈 같은 그래프로 돌립니다(다시 나누지 않고, 각자 레일과 Gate를 지납니다).
+        graph.add_node("run_parts", make_run_parts(build_graph(nodes, supervise=True, ask=ask), decompose))
 
     after_verify = {
         "reasoning": "reasoning",
@@ -288,8 +363,18 @@ def build_graph(nodes: Mapping[str, NodeFn] | None = None, *, supervise: bool = 
     graph.add_conditional_edges("input_rail", after_input_rail, {"search": first, "end": "output_rail"})
     to_search = "decide_first" if supervise else "search"
     graph.add_conditional_edges(
-        first, lambda s: "end" if s.get("verdict") else "search", {"search": to_search, "end": "output_rail"}
+        first,
+        lambda s: "end" if s.get("verdict") else "search",
+        {"search": "decide_split" if split else to_search, "end": "output_rail"},
     )
+    if split:
+        graph.add_conditional_edges(
+            "decide_split", after_split_decision, {"split": "run_parts", "search": to_search}
+        )
+        # 나눴으면 하위 질문이 각자 출력 레일까지 지났으므로 곧바로 끝냅니다. 나누지 못했으면 원문 그대로 첫 검색입니다.
+        graph.add_conditional_edges(
+            "run_parts", lambda s: "end" if s.get("parts") else "search", {"end": "output_rail", "search": to_search}
+        )
     if supervise:
         graph.add_conditional_edges(
             "decide_first", lambda s: "end" if s.get("verdict") else "search", {"search": "search", "end": "output_rail"}

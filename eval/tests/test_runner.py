@@ -137,3 +137,13 @@ def test_ragas_samples_skip_items_without_a_draft():
     assert len(samples) == 1
     assert samples[0]["user_input"] == "q" and samples[0]["retrieved_contexts"]
     assert samples[0]["response"] == answered["draft"].answer
+
+
+def test_exclude_holdout_drops_test_items_before_running(tmp_path):
+    rows = [_item(0), _item(1).model_copy(update={"holdout": True})]
+    golden = tmp_path / "set.jsonl"
+    golden.write_text("\n".join(row.model_dump_json() for row in rows), encoding="utf-8")
+    out = tmp_path / "report.json"
+
+    assert main(["--golden", str(golden), "--exclude-holdout", "--full", "--out", str(out)]) == 0
+    assert [item["id"] for item in json.loads(out.read_text(encoding="utf-8"))["items"]] == ["i0"]

@@ -3,7 +3,14 @@
 from datetime import date
 from typing import NotRequired, TypedDict
 
-from .schemas import Decision, Draft, Interpretation, RetrievalResult, Verdict
+from .schemas import (
+    Decision,
+    Draft,
+    Interpretation,
+    PartResult,
+    RetrievalResult,
+    Verdict,
+)
 
 
 class GraphState(TypedDict):
@@ -17,6 +24,9 @@ class GraphState(TypedDict):
     interpretation: NotRequired[Interpretation | None]
     # Supervisor만 씁니다. 결정 지점마다 고른 행동을 순서대로 쌓습니다. 없으면 Supervisor 결정을 기록하지 않은 State입니다.
     decisions: NotRequired[list[Decision]]
+    # Supervisor가 질문을 나눴을 때(결정 ④ split)만 채우며, 하위 질문마다 자기 판정을 가진 결과를 순서대로 담습니다.
+    # 있으면 최상위 retrieval·draft·verdict는 비어 있습니다. 하위 판정을 합친 판정은 만들지 않습니다. 없으면 나누지 않은 State입니다.
+    parts: NotRequired[list[PartResult]]
     retrieval: RetrievalResult | None
     draft: Draft | None
     verdict: Verdict | None

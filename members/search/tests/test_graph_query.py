@@ -70,7 +70,7 @@ def _result(records, as_of):
 
 
 def test_query_marks_a_rule_when_any_based_on_article_has_no_version():
-    assert "OPTIONAL MATCH (r)-[:BASED_ON]->(a:Article)" in _PATHS
+    assert "OPTIONAL MATCH (r)-[:BASED_ON]->(cited:Article)" in _PATHS
     assert "OPTIONAL MATCH (a)-[:HAS_VERSION]->(v:ArticleVersion)" in _PATHS
     assert (
         "OPTIONAL MATCH (r)-[:BASED_ON]->(a:Article)-[:HAS_VERSION]->(v:ArticleVersion)"
@@ -207,3 +207,8 @@ def test_chunks_do_not_change_the_path_or_the_gate_verdict():
 
 def test_query_reads_only_the_chunk_fields_it_returns():
     assert "(v)-[:EVIDENCED_BY]->(c:Chunk) | c {.doc_id, .url, .text}" in _PATHS
+
+
+def test_only_item_seven_without_a_cited_law_uses_the_rule_article():
+    assert "LAW-IMPORT_RULE-제44조의3-ALL" in _PATHS
+    assert "WHERE r.rule_id = '44조의3①-7' AND size(cited) = 0" in _PATHS

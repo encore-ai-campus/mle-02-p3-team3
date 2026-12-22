@@ -12,6 +12,7 @@ from members.reasoning.tools.interpret_question import (
     llm_parse,
 )
 from members.reasoning.tools.transition_note import transition_notes
+from members.verify.tools.check_claims import TEMPLATE_CHECKS
 from shared.contracts.schemas import (
     Claim,
     Draft,
@@ -24,6 +25,17 @@ from shared.contracts.state import GraphState
 
 INTERPRET_FAILED_MESSAGE = "질문을 해석하지 못해 확정하지 않습니다. 잠시 후 다시 시도해 주세요."
 UNKNOWN_DATE_MESSAGE = "질문에서 날짜를 하나로 정할 수 없습니다. 연·월·일로 알려 주세요."
+
+
+def _writes_article(state: GraphState) -> bool:
+    """근거(basis) 질문이고 검증(Gate 2)이 article 문장 틀을 대조할 수 있으면, 답변에 상위 법 조문 문장을 더합니다.
+
+    검증이 대조하지 못하는 종류의 주장은 모두 반려되므로, 대조 틀이 생기기 전에는 쓰지 않습니다(근거 답변이 전부 보류되는 것을 막습니다).
+    """
+    raw = state.get("interpretation")
+    if raw is None or "article" not in TEMPLATE_CHECKS:
+        return False
+    return Interpretation.model_validate(raw).question_type == "basis"
 
 
 def reasoning_node(state: GraphState) -> dict:
@@ -39,7 +51,9 @@ def reasoning_node(state: GraphState) -> dict:
         paths = assemble_path(retrieval, as_of)
     except ValueError:
         return {"draft": Draft(answer="", claims=[], evidence_path=[], as_of_used=as_of)}
-    return {"draft": generate_answer(retrieval, paths, as_of, state.get("as_of_start"))}
+    return {"draft": generate_answer(
+        retrieval, paths, as_of, state.get("as_of_start"), include_article=_writes_article(state)
+    )}
 
 
 LawWriter = Callable[[GraphState, RetrievalResult, date], list[Claim]]
