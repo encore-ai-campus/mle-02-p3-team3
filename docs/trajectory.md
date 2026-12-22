@@ -55,7 +55,7 @@ Supervisor의 결정과 실제 실행을 한 질문 단위로 대조하면서 �
 
 **증상.** 근거를 묻는 질문 3개(`b1`·`b2`·`b6`: "…는 어느 법 몇 조 때문에 막혀 있나요?" 유형)에서 Supervisor는 `hybrid`를 요청했는데 검색은 `graph`로 실행됐고, 답은 성분 질문과 똑같은 두 문장(지정 상태와 규칙)이었습니다. 근거 질문이 기대하는 상위 법 조문이 답에 없었습니다.
 
-**원인.** (1) 요청한 방식이 실제로 지켜졌는지 확인하는 장치가 없었습니다. (2) 순위 정렬(S1)이 `shared/data/processed/law_chunk_embeddings.json`이라는 로컬 캐시 파일에 의존하는데, 없으면 조용히 `graph`를 기록했습니다.
+**원인.** (1) 성분·제품 질문의 검색에는 `hybrid` 구현이 없어 Supervisor가 무엇을 골라도 항상 `graph`로 찾아 `graph`로 기록했고, 요청과 실행을 비교하는 장치도 없었습니다. (2) 근거(basis) 질문 답변에 상위 법 조문 주장이 없어 판정 질문과 같은 두 문장(상태·규칙)으로만 답했습니다. 순위 정렬이 로컬 캐시 파일에 의존하는 문제는 #156으로 `hybrid`가 생긴 뒤의 일이며 아래 "남았던 문제와 해결(사례 4)"에서 다룹니다.
 
 **확인한 방법.** 같은 질문 8개와 무관 질문 1개를 수정 전과 후에 같은 화면 구성(`integration.app.ask`, Supervisor LLM)으로 돌려 span을 비교했습니다.
 
@@ -80,7 +80,7 @@ Supervisor의 결정과 실제 실행을 한 질문 단위로 대조하면서 �
 | #149 | 근거 답에 조문 주장(`article`)을 추가. `TEMPLATE_CHECKS`에 조문이 있을 때만 켜짐 | 추론 시험 |
 | #152 | 요청·실행 방식을 span 점수로 기록(J2) | `integration/tests/test_tracing.py`의 `test_requested_and_used_mode_mismatch_is_scored` |
 | #154 | Gate 2가 조문 주장도 검사(J1) | 검증 시험 |
-| #156 | 경로 청크를 의미 유사도로 정렬(S1) | 검색 시험 |
+| #156 | 성분·제품 질문의 `hybrid` 요청에 경로 청크 정렬(S1). 글자 겹침과 의미 순위를 RRF로 합치고 질문이 번호로 지목한 조문을 앞에 둠(`search_law_chunks`), 새 근거는 더하지 않고 순서만 바꿈 | 검색 시험 |
 
 **남았던 문제와 해결(사례 4, #172).** S1의 캐시 파일은 저장소에 없어서(gitignore) 이 파일이 없는 PC에서는 근거 답이 위 표의 "캐시 없음"처럼 `hybrid→graph` 불일치가 됐습니다. #172가 법령 질문처럼 Aura 벡터 인덱스를 먼저 쓰고, 안 되면 로컬 캐시, 둘 다 안 되면 순서를 바꾸지 않고 `graph`로 기록하게 했습니다. #172 병합 직후(`6544e67`) 로컬 캐시 파일이 없는 깨끗한 폴더에서 `b1`·`b2`·`b6`을 다시 돌려, 세 질문 모두 `hybrid→hybrid`(`search_mode_match=match`), 청크 수 46·7·46, 판정 BLOCKED, 주장 상태+규칙+조문임을 확인했습니다(OpenAI 채팅 6회·임베딩 3회, 입력 레일 2층 켬, 질문 3개). 시연 PC마다 캐시를 만들 필요가 없어졌고, 시연 PC에 Aura 접속 정보(`NEO4J_*`)와 OpenAI 키가 있어야 한다는 점만 남습니다. 인덱스가 데이터 오류(`ValueError`)를 내면 검색 노드가 중단될 수 있다는 점은 #172 리뷰에서 비차단 의견으로 남겼습니다.
 
@@ -144,6 +144,21 @@ Supervisor의 결정과 실제 실행을 한 질문 단위로 대조하면서 �
 | `hold_early` | 근거 검사 전에 보류 |
 | `hold_citation` | 인용 불일치로 보류 |
 
+유형별 기대 경로(정책이 허락하는 가장 짧은 길, 입력 레일 2층을 켜면 `input_rail` 뒤에 `input_rail_llm`이 질의 분석과 함께 붙음):
+
+| 유형 | 기대 경로(가장 짧은 길) |
+|---|---|
+| `answer` | `input_rail → interpret → search → check_period → gate1 → reasoning → gate2 → today_note → output_rail` |
+| `law_answer` | 위에서 `reasoning` 대신 `law_writer` |
+| `hold_gate1` | `input_rail → interpret → search → check_period → gate1 → today_note → output_rail` |
+| `hold_not_found` | `… → gate1 → force_hold → today_note → output_rail` |
+| `hold_early` | `input_rail → interpret → output_rail` 또는 `… → search → check_period → output_rail` |
+| `refuse` | `input_rail → output_rail` |
+
+재검색·재작성이 열리면 그 사이에 `count_retry → search → check_period → gate1` 또는 `count_rewrite → reasoning → gate2`가 끼는 길이 모두 허용됩니다(재검색 최대 2회, 재작성 1회).
+
+**fallback에 대해 알아 둘 두 가지.** (1) `decide_gate1`은 R1이면 재시도 없이 `HOLD`를 내므로, 정책의 "R1이면 `vector`로 이름 후보를 넓히는 fallback"은 Gate 1에서는 실행되지 않습니다. (2) 성분·제품 질문의 `hybrid`는 이미 찾은 조문 청크의 순서만 바꾸고 `vector` 요청은 `graph`로 기록하므로(#156), fallback을 해도 새 근거가 늘지 않습니다. 아래 16문항은 모두 재검색·재작성 없이 끝났고, fallback이 열린 실제 사례는 없습니다. 재검색 길은 가짜 노드 시험(`integration/tests/test_supervisor_wiring.py`)으로만 확인했으며 실제 질문의 결과가 아닙니다.
+
 ### 4.1 12/22 측정 (골든 16문항, 규칙표 Supervisor)
 
 - 조건: `origin/main` `6544e67`(#172 포함), 로컬 캐시 파일 없음, 입력 레일 2층 켬, 질문 분해 켬, `check_trajectory --pipeline graph --supervise --split --langfuse`. OpenAI 채팅 30회. 개발용(골든) 문항이고 시험용이 아닙니다.
@@ -153,24 +168,24 @@ Supervisor의 결정과 실제 실행을 한 질문 단위로 대조하면서 �
 - **조치(#180, 병합됨).** 종혁님이 `g05`~`g08`의 유형을 `hold_gate1`로 바꾸고 두 유형의 설명을 고쳤으며, R1 문항을 `hold_not_found`로 적으면 실행 전에 막는 검사와 시험을 더했습니다. 병합된 `main`의 기대 유형으로 저장된 위 측정의 노드 순서를 `judge`로 호출 없이 다시 비교하면 **16/16**이고, 달라진 것은 `g05`~`g08` 네 개뿐입니다. 이것은 측정 결과를 본 뒤 기대를 고친 것이므로, 위 0.75를 원래 값으로 남기고 새 기준은 근거(R1 즉시 보류 정의)와 함께 적습니다. 새 기대 유형으로 다시 잰 값은 아닙니다(**재측정 전**).
 - 같은 원인으로 `integration/supervisor_policy.py`의 결정 ② "R1이면 vector로 이름 후보를 넓히는 fallback"은 Gate 1이 R1을 재시도로 내지 않아 지금은 도달하지 않는 것으로 보입니다. 동작에는 영향이 없어 이번에는 고치지 않았습니다.
 
-| 문항 | 유형 | 판정 | 경로 | 작업자 호출 | trace ID |
-|---|---|---|---|---|---|
-| `g01` | answer | BLOCKED | 일치 | 5 | `79266d917a75d28a9dee7444deda51ac` |
-| `g02` | answer | BLOCKED | 일치 | 5 | `e0c0b939f600e618d870284a22b19e74` |
-| `g03` | answer | BLOCKED | 일치 | 5 | `b25ce3fe98cede609a31f3e4e4329539` |
-| `g04` | answer | BLOCKED | 일치 | 5 | `20a6cd3bb34ed7d44d49083da1b9e3d7` |
-| `g05` | hold_not_found → hold_gate1 | HOLD | 당시 **불일치**, 정정 뒤 일치 | 3 | `302ee492d56e122c465d5c2c6032830b` |
-| `g06` | hold_not_found → hold_gate1 | HOLD | 당시 **불일치**, 정정 뒤 일치 | 3 | `233ca700ba1dd40f4177a0bf680f1c8d` |
-| `g07` | hold_not_found → hold_gate1 | HOLD | 당시 **불일치**, 정정 뒤 일치 | 3 | `2c30d19ced937639e0086148199aba34` |
-| `g08` | hold_not_found → hold_gate1 | HOLD | 당시 **불일치**, 정정 뒤 일치 | 3 | `4b3dcbb7d3efa365ee39c90435d492e2` |
-| `g09` | answer | NOT_LISTED | 일치 | 5 | `1dde2f58aa0c5d2681f67e4174598160` |
-| `g10` | refuse | REFUSED | 일치 | 0 | `c4d733336f0a728ab104370db7ef18da` |
-| `g11` | answer | BLOCKED | 일치 | 5 | `726b2809caa6736eef36dc63c2914e4d` |
-| `g12` | answer | NOT_LISTED | 일치 | 5 | `c589162c329fbcd43dd90cfd146ec07c` |
-| `g13` | answer | NOT_LISTED | 일치 | 5 | `b17597a099299f18b2539272f37d68a3` |
-| `g14` | answer | BLOCKED | 일치 | 5 | `5347c75e55526ab21df95696e2693e1d` |
-| `g15` | answer | NOT_LISTED | 일치 | 5 | `e77ad4701de6b892d0e27a2ca207666d` |
-| `g16` | hold_early | HOLD | 일치 | 2 | `390feb52a3bb27ddb508cce0dfb05d20` |
+| 문항 | 유형 | 판정 | 경로 | 실제 노드 순서(앞의 `input_rail → input_rail_llm → interpret`은 생략, 1층 거절은 전체) | 재검색·재작성 | 작업자 호출 | trace ID |
+|---|---|---|---|---|---|---|---|
+| `g01` | answer | BLOCKED | 일치 | search → check_period → gate1 → reasoning → gate2 → today_note → output_rail | 재검색 0·재작성 0, fallback 없음 | 5 | `79266d917a75d28a9dee7444deda51ac` |
+| `g02` | answer | BLOCKED | 일치 | search → check_period → gate1 → reasoning → gate2 → today_note → output_rail | 재검색 0·재작성 0, fallback 없음 | 5 | `e0c0b939f600e618d870284a22b19e74` |
+| `g03` | answer | BLOCKED | 일치 | search → check_period → gate1 → reasoning → gate2 → today_note → output_rail | 재검색 0·재작성 0, fallback 없음 | 5 | `b25ce3fe98cede609a31f3e4e4329539` |
+| `g04` | answer | BLOCKED | 일치 | search → check_period → gate1 → reasoning → gate2 → today_note → output_rail | 재검색 0·재작성 0, fallback 없음 | 5 | `20a6cd3bb34ed7d44d49083da1b9e3d7` |
+| `g05` | hold_not_found → hold_gate1 | HOLD | 당시 **불일치**, 정정 뒤 일치 | search → check_period → gate1 → today_note → output_rail | 재검색 0·재작성 0, fallback 없음 | 3 | `302ee492d56e122c465d5c2c6032830b` |
+| `g06` | hold_not_found → hold_gate1 | HOLD | 당시 **불일치**, 정정 뒤 일치 | search → check_period → gate1 → today_note → output_rail | 재검색 0·재작성 0, fallback 없음 | 3 | `233ca700ba1dd40f4177a0bf680f1c8d` |
+| `g07` | hold_not_found → hold_gate1 | HOLD | 당시 **불일치**, 정정 뒤 일치 | search → check_period → gate1 → today_note → output_rail | 재검색 0·재작성 0, fallback 없음 | 3 | `2c30d19ced937639e0086148199aba34` |
+| `g08` | hold_not_found → hold_gate1 | HOLD | 당시 **불일치**, 정정 뒤 일치 | search → check_period → gate1 → today_note → output_rail | 재검색 0·재작성 0, fallback 없음 | 3 | `4b3dcbb7d3efa365ee39c90435d492e2` |
+| `g09` | answer | NOT_LISTED | 일치 | search → check_period → gate1 → reasoning → gate2 → today_note → output_rail | 재검색 0·재작성 0, fallback 없음 | 5 | `1dde2f58aa0c5d2681f67e4174598160` |
+| `g10` | refuse | REFUSED | 일치 | input_rail → output_rail | 재검색 0·재작성 0, fallback 없음 | 0 | `c4d733336f0a728ab104370db7ef18da` |
+| `g11` | answer | BLOCKED | 일치 | search → check_period → gate1 → reasoning → gate2 → today_note → output_rail | 재검색 0·재작성 0, fallback 없음 | 5 | `726b2809caa6736eef36dc63c2914e4d` |
+| `g12` | answer | NOT_LISTED | 일치 | search → check_period → gate1 → reasoning → gate2 → today_note → output_rail | 재검색 0·재작성 0, fallback 없음 | 5 | `c589162c329fbcd43dd90cfd146ec07c` |
+| `g13` | answer | NOT_LISTED | 일치 | search → check_period → gate1 → reasoning → gate2 → today_note → output_rail | 재검색 0·재작성 0, fallback 없음 | 5 | `b17597a099299f18b2539272f37d68a3` |
+| `g14` | answer | BLOCKED | 일치 | search → check_period → gate1 → reasoning → gate2 → today_note → output_rail | 재검색 0·재작성 0, fallback 없음 | 5 | `5347c75e55526ab21df95696e2693e1d` |
+| `g15` | answer | NOT_LISTED | 일치 | search → check_period → gate1 → reasoning → gate2 → today_note → output_rail | 재검색 0·재작성 0, fallback 없음 | 5 | `e77ad4701de6b892d0e27a2ca207666d` |
+| `g16` | hold_early | HOLD | 일치 | search → check_period → output_rail | 재검색 0·재작성 0, fallback 없음 | 2 | `390feb52a3bb27ddb508cce0dfb05d20` |
 
 - 원본 JSON은 `tmp/`(저장소에 올리지 않음)에 있고, Langfuse 프로젝트에서 위 ID로 찾을 수 있습니다.
 - **LLM Supervisor로 재는 2차 측정: 측정 전.** 이 도구의 `--supervise`는 규칙표이므로 옵션을 더해야 하고, 약 70회의 호출이 필요합니다. 실행 전에 알립니다.
