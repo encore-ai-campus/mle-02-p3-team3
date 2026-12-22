@@ -59,6 +59,7 @@ def transition_notes(days: list[date], milestone: Milestone = MILESTONE) -> list
             f"{_days(grace)}에는 반입차단 제도가 아직 시행되지 않았습니다. "
             f"근거 법률({milestone.act_no})은 {milestone.act_promulgated.isoformat()}에 공포됐고, "
             f"공포 후 1년이 지난 {milestone.act_effective.isoformat()}부터 시행됩니다. "
-            "제25조의3에 대해 품목별 유예를 정한 규정은 확인되지 않았습니다."
+            "확인한 법률·시행규칙 부칙에서는 품목별 유예를 정한 규정을 찾지 못했습니다. "
+            "이 안내는 제도 시행 시점에 관한 것이며 개별 성분의 지정 여부와는 별개입니다."
         )
     return notes

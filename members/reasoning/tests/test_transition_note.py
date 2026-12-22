@@ -49,7 +49,8 @@ def test_grace_note_states_the_dates_and_does_not_claim_an_item_level_grace():
 
     assert "법률 제18965호" in note
     assert "2022-06-10에 공포" in note and "2023-06-11부터 시행" in note
-    assert "품목별 유예를 정한 규정은 확인되지 않았습니다" in note
+    assert "확인한 법률·시행규칙 부칙에서는 품목별 유예를 정한 규정을 찾지 못했습니다" in note
+    assert "개별 성분의 지정 여부와는 별개" in note
     # 말로 꾸미지 않는다: 차단 대상이라거나 주의가 필요하다는 판단은 쓰지 않는다.
     assert "차단 대상" not in note and "주의" not in note
 
