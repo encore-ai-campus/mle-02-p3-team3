@@ -11,6 +11,7 @@ from members.reasoning.tools.interpret_question import (
     interpret_question,
     llm_parse,
 )
+from members.reasoning.tools.transition_note import transition_notes
 from shared.contracts.schemas import (
     Claim,
     Draft,
@@ -105,13 +106,17 @@ def interpret_node(state: GraphState, parse: Callable | None = None, today: date
 
 
 def today_note_node(state: GraphState, today: date | None = None) -> dict:
-    """기준일이나 질문 속 날짜의 결과가 오늘과 다르면 두 결과를 함께 알립니다. 판정(status)은 바꾸지 않고 warnings에만 싣습니다."""
+    """기준일이나 질문 속 날짜의 결과가 오늘과 다르면 두 결과를 함께 알립니다. 제도 시행 전 날짜면 그 사실도 알립니다.
+
+    판정(status)은 바꾸지 않고 warnings에만 싣습니다. 시행 전 안내는 검색 결과가 없어도 붙입니다(날짜만으로 정해집니다).
+    """
     verdict, raw = state.get("verdict"), state.get("retrieval")
-    if verdict is None or raw is None or verdict.status == "REFUSED":
+    if verdict is None or verdict.status == "REFUSED":
         return {}
     now = today or date.today()
     days = days_to_compare(state.get("question") or "", state.get("as_of"), state.get("as_of_start"), now)
-    notes = [n for n in today_notes(RetrievalResult.model_validate(raw), days, now) if n not in verdict.warnings]
+    found = today_notes(RetrievalResult.model_validate(raw), days, now) if raw is not None else []
+    notes = [n for n in [*found, *transition_notes(days)] if n not in verdict.warnings]
     if not notes:
         return {}
     return {"verdict": verdict.model_copy(update={"warnings": [*verdict.warnings, *notes]})}
