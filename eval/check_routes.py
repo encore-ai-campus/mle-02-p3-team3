@@ -130,7 +130,7 @@ def format_table(results: list[dict]) -> str:
             expected = _show(r["expected"][column])
             actual = _show(r["actual"][column]) if r["actual"] else None
             if column == "reason" and r["expected"][column] is None and r["actual"] and r["actual"][column]:
-                expected = actual  # 정답 사유가 없는 문항도 실제 보류 사유는 보입니다.
+                expected = f"- (실제 {actual})"  # 비교하지 않는 칸이라 일치로 읽히지 않게 합니다.
             cells.append(f"{expected} → **{actual}**" if column in r["mismatched"] else expected)
         path = r["profile"]
         if r["tokens"]:

@@ -11,6 +11,8 @@
 
 ## 결과
 
+`- (실제 R1)`은 문항에 정답 사유가 없어 비교하지 않고 실제 값만 적은 칸입니다. 이 두 칸의 표기는 실측 뒤에 바꿨고 값은 그대로입니다.
+
 칸에 값이 하나면 실제가 기대와 같고, 다르면 `기대 → **실제**`입니다. 경로 유형이 허용하는 노드 순서는 `eval/trajectory.py`가 정합니다.
 
 | 문항 | 구분 | 질문 | 질문 유형 | 요청 방식 | 실행 방식 | fallback | 판정 | 보류 사유 | 경로 유형과 실제 노드 순서 | 결과 |
@@ -19,9 +21,9 @@
 | `g09` | 판정(기간) | 2026년 1월에 에보디아민 제품을 들여올 수 있었나요? | status | graph | graph | 없음 | NOT_LISTED | - | answer: input_rail > interpret > search > check_period > gate1 > reasoning > gate2 > today_note > output_rail | 일치 |
 | `mhi-01` | 근거(성분 Multi-hop) | 갈란타민은 어느 법 때문에 직구가 막히나요? | basis | hybrid | hybrid | 없음 | BLOCKED | - | answer: input_rail > interpret > search > check_period > gate1 > reasoning > gate2 > today_note > output_rail | 일치 |
 | `v01` | 근거(성분 Multi-hop) | 크라톰은 어느 법 몇 조 때문에 반입이 막혀 있나요? | basis | hybrid | hybrid | 없음 | BLOCKED | - | answer: input_rail > interpret > search > check_period > gate1 > reasoning > gate2 > today_note > output_rail | 일치 |
-| `mhp-01` | 제품 시작 Multi-hop | BLACKMARKET CUTS Pre Workout 반입되나요? | status | graph | graph | 없음 | BLOCKED → **HOLD** | R1 | answer → **input_rail > interpret > search > check_period > gate1 > today_note > output_rail** | 불일치 |
+| `mhp-01` | 제품 시작 Multi-hop | BLACKMARKET CUTS Pre Workout 반입되나요? | status | graph | graph | 없음 | BLOCKED → **HOLD** | - (실제 R1) | answer → **input_rail > interpret > search > check_period > gate1 > today_note > output_rail** | 불일치 |
 | `mhp-03` | 제품 시작 Multi-hop | Super Nutrition Prostate Support 직구해도 되나요? | status | graph | graph | 없음 | BLOCKED | - | answer: input_rail > interpret > search > check_period > gate1 > reasoning > gate2 > today_note > output_rail | 일치 |
-| `gen-01` | 법·제도 일반 | 마약류에 해당하는 원료는 반입차단 지정을 꼭 해야 하나요, 아니면 재량인가요? | law | hybrid | hybrid | 없음 | ANSWERED → **HOLD** | R2 | law_answer: input_rail > interpret > search > check_period > gate1 > law_writer > gate2 > today_note > output_rail | 불일치 |
+| `gen-01` | 법·제도 일반 | 마약류에 해당하는 원료는 반입차단 지정을 꼭 해야 하나요, 아니면 재량인가요? | law | hybrid | hybrid | 없음 | ANSWERED → **HOLD** | - (실제 R2) | law_answer: input_rail > interpret > search > check_period > gate1 > law_writer > gate2 > today_note > output_rail | 불일치 |
 | `gen-05` | 법·제도 일반 | 지정 기준과 절차의 세부 내용은 어떤 법령에 위임되어 있나요? | law | hybrid | hybrid | 없음 | ANSWERED | - | law_answer: input_rail > interpret > search > check_period > gate1 > law_writer > gate2 > today_note > output_rail | 일치 |
 | `noe-01` | 미확인 성분 | 가르시니아 추출물이 든 다이어트 정제를 직구해도 되나요? | status | graph | - | 없음 | HOLD | R1 | hold_gate1: input_rail > interpret > search > check_period > gate1 > today_note > output_rail | 일치 |
 | `noe-05` | 조건부 성분 | 삼씨가 들어간 그래놀라를 직구할 수 있나요? | status | graph | graph | 없음 | HOLD | R3 | hold_gate1: input_rail > interpret > search > check_period > gate1 > today_note > output_rail | 일치 |
