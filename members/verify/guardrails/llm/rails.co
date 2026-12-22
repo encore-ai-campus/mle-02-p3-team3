@@ -1,5 +1,5 @@
-# 입력 레일 2층 (Colang 1.0)
-# LLM이 고른 레일 ID(I1~I6)를 내보냅니다. LLM 호출이 실패하면 FAILED를 내보내고, nemo_runner가 '거절을 더하지 않음'으로 바꿉니다.
+# 입력·출력 레일 2층 (Colang 1.0)
+# 입력: LLM이 고른 레일 ID(I1~I6)를 내보냅니다. 출력: 걸린 문장의 번호·레일 ID 목록(JSON)을 내보냅니다. LLM 호출이 실패하면 FAILED를 내보내고, nemo_runner가 '거절을 더하지 않음'으로 바꿉니다.
 # 사용자에게 보이는 안내 문구는 코드(tools/input_rail.py)가 레일 ID로 붙입니다(1층과 같은 문구).
 
 define bot refuse input
@@ -9,4 +9,13 @@ define flow llm input rail
   $rail = execute llm_input_check
   if $rail
     bot refuse input
+    stop
+
+define bot refuse output
+  "{{ rail }}"
+
+define flow llm output rail
+  $rail = execute llm_output_check
+  if $rail
+    bot refuse output
     stop

@@ -1,4 +1,4 @@
-# NeMo Guardrails 설정: 입력 레일 2층(LLM 점검). 레일 검사만 하고 답변은 만들지 않습니다. 흐름 제어는 LangGraph가 맡습니다.
+# NeMo Guardrails 설정: 입력·출력 레일 2층(LLM 점검). 레일 검사만 하고 답변은 만들지 않습니다. 흐름 제어는 LangGraph가 맡습니다.
 # 모델 이름은 실행할 때 shared/llm.py의 설정(OPENAI_MODEL, 없으면 기본 모델)으로, 키는 OPENAI_API_KEY(.env)로 채웁니다.
 # 이 파일에는 키를 두지 않습니다. 아래 model 값은 기본값이며 nemo_runner가 덮어씁니다.
 # 1층(키워드) 설정은 ../keyword/에 따로 둡니다. NeMo는 설정 폴더 아래를 모두 읽으므로 두 설정을 한 폴더에 겹쳐 두지 않습니다.
@@ -11,3 +11,6 @@ rails:
   input:
     flows:
       - llm input rail
+  output:
+    flows:
+      - llm output rail

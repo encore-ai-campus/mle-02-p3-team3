@@ -6,6 +6,32 @@
 
 ---
 
+## 2026-12-22 (화, 늦은 밤) — 입력·출력 레일 2층(LLM 점검)을 NeMo Guardrails로 이관
+
+### 한 일
+- `guardrails/`를 `keyword/`(1층, LLM 없음)와 `llm/`(2층)로 나눔. NeMo는 설정 폴더 아래를 모두 읽어서, 한 폴더에 두면 1층에도 모델이 붙음.
+- 입력·출력 2층 지시문을 `llm/prompts.yml`(`self_check_input`, `self_check_output`) 한 곳으로 옮김. 코드 경로도 이 파일을 읽어 두 경로가 같은 지시문·스키마를 씀(시험으로 확인).
+- action `llm_input_check`, `llm_output_check`와 흐름 `llm input rail`, `llm output rail`을 추가. 스위치 `RAIL_ENGINE=nemo`(기본 code). trace 점수 `input_rail_engine`, `output_rail_engine`(nemo / fallback).
+- 실제 키로 직접 만든 문항 비교: 입력 6문항 6/6, 출력 6문장 2회 모두 코드 경로와 같은 결과. 지연도 비슷함(첫 호출 4~7초, 이후 1~2초).
+- 새 패키지 없음: nemoguardrails 0.25에 OpenAI 클라이언트가 들어 있음(langchain-openai 불필요).
+
+### 결정과 이유
+| 결정 | 이유 |
+|---|---|
+| NeMo 기본 `self check input/output` 대신 레일 ID를 돌려주는 action | 화면이 레일 ID로 안내 문구를 고르고, 출력은 문장별로 판단해야 함. 기본 흐름은 막을지 말지만 돌려줌 |
+| 출력은 문장 목록을 한 번에 보내고 걸린 번호·레일을 JSON 문자열로 받음 | 코드 경로와 같은 호출 1회·같은 입력을 유지 |
+| 기본값은 code, `RAIL_ENGINE=nemo`로 켬 | 프리즈 직전이라 기본 동작을 바꾸지 않음. 같은 결과를 확인한 뒤 팀이 켤지 정함 |
+| NeMo 호출 실패는 통과, NeMo 자체를 못 쓰면 코드 경로 | 코드 경로와 같은 fail-open(팀 결정 4). 패키지·설정 문제로 레일이 꺼지지 않게 대체 |
+
+### 막혔던 것과 해결
+- 호출마다 `asyncio.run`을 쓰니 NeMo가 매번 "Event loop is closed"로 재시도함 → 이벤트 루프 하나를 별도 스레드에 띄워 계속 씀(`nemo_runner._loop`).
+- NeMo가 처음 한 번 "IORails를 쓸 수 없어 LLMRails로 대체" 안내를 찍음. 동작에는 영향 없음.
+
+### 남은 일
+- 팀에 `RAIL_ENGINE=nemo`를 시연 PC 기본으로 켤지 묻기.
+
+---
+
 ## 2026-12-22 (화, 밤) — 입력 레일 2층 켜기와 병렬 실행에 동의, #137 수정안 전달
 
 ### 한 일

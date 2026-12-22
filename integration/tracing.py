@@ -10,7 +10,7 @@
 - 노드 스팬: 노드 이름과 시간, 노드가 쓴 값의 요약(검색 doc_id와 검색 방식·fallback 여부, 결정 노드가 고른 결정, 판정과 사유 코드, 레일 ID 등).
   근거 원문은 보내지 않음
 - 점수: verdict_status, hold_reason(대표 사유), rail(거절한 레일), output_rail_llm·input_rail_llm(출력·입력 레일 LLM 점검 호출 결과: ok / failed, 점검을 켰을 때만),
-  input_rail_layer(입력 레일 LLM 점검이 거절했을 때만 "llm"), input_rail_engine(RAIL_ENGINE=nemo일 때 2층을 돌린 곳: nemo / fallback),
+  input_rail_layer(입력 레일 LLM 점검이 거절했을 때만 "llm"), input_rail_engine·output_rail_engine(RAIL_ENGINE=nemo일 때 입력·출력 2층을 돌린 곳: nemo / fallback),
   search_mode_match(Supervisor가 요청한 검색 방식과 실제로 쓴 방식: match / mismatch / unrecorded, 검색을 요청한 결정이 있을 때만.
   비교는 supervisor_policy.search_modes. 질문을 나눴으면 하위 질문마다 part_N_search_mode_match)
 - 노드 오류: 예외 종류 이름만. 메시지에는 접속 정보가 들어 있을 수 있음
@@ -301,6 +301,9 @@ def run_traced(graph: Any, state: Mapping, *, sink: Sink | None = None, name: st
             _finish(record, final, error)
             if llm_calls:  # 점검 층을 켠 채 호출이 실패하면 결과가 키워드만의 것이므로 점수로 남깁니다
                 record.scores["output_rail_llm"] = "failed" if "failed" in llm_calls else "ok"
+                output_engines = [call.split(":", 1)[1] for call in llm_calls if call.startswith("engine:")]
+                if output_engines:  # RAIL_ENGINE=nemo로 돌렸을 때만(입력 레일 2층과 같음)
+                    record.scores["output_rail_engine"] = output_engines[-1]
             if input_llm_calls:  # 입력 점검 층도 같습니다. LLM이 거절을 더했으면 층도 남깁니다
                 record.scores["input_rail_llm"] = "failed" if "failed" in input_llm_calls else "ok"
                 if "hit" in input_llm_calls:

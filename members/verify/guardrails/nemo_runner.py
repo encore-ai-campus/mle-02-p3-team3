@@ -2,7 +2,7 @@
 
 설정은 두 폴더로 나눕니다. NeMo는 설정 폴더 아래를 모두 읽으므로, 한 폴더에 두면 1층에도 모델이 붙습니다.
 - `keyword/`: 1층(키워드). LLM을 부르지 않습니다.
-- `llm/`: 입력 레일 2층(LLM 점검). 모델은 `config.yml`, 지시문은 `prompts.yml`. 모델 이름·키는 실행할 때 shared/llm.py 설정으로 채웁니다.
+- `llm/`: 입력·출력 레일 2층(LLM 점검). 모델은 `config.yml`, 지시문은 `prompts.yml`. 모델 이름·키는 실행할 때 shared/llm.py 설정으로 채웁니다.
 
 차단되면 레일 ID를, 통과면 None을 돌려줍니다. NeMo를 부를 수 없으면 예외가 나므로, 부르는 쪽이 기존 코드 경로로 대체합니다.
 """
@@ -53,7 +53,7 @@ def _llm_settings() -> tuple[str, dict]:
 def _llm_rails() -> Any:
     from nemoguardrails import Guardrails, RailsConfig
 
-    from members.verify.guardrails.actions import llm_input_check
+    from members.verify.guardrails.actions import llm_input_check, llm_output_check
 
     config = RailsConfig.from_path(str(_LLM_DIR))
     model, parameters = _llm_settings()
@@ -61,6 +61,7 @@ def _llm_rails() -> Any:
     config.models = [main.model_copy(update={"model": model, "parameters": {**(main.parameters or {}), **parameters}})]
     rails = Guardrails(config)
     rails.register_action(llm_input_check, "llm_input_check")
+    rails.register_action(llm_output_check, "llm_output_check")
     return rails
 
 
@@ -104,3 +105,17 @@ def judge_input_llm(question: str) -> str | None:
     if rail == FAILED:
         raise LLMRailFailed("NeMo 2층 LLM 호출 또는 응답 해석 실패")
     return rail
+
+
+def judge_output_llm(texts: list[str]) -> list[dict]:
+    """출력 레일 2층(LLM 점검): 걸린 문장의 [{"index", "rail"}] 목록, 없으면 빈 목록. LLM 호출·해석이 실패하면 LLMRailFailed입니다."""
+    import json
+
+    from members.verify.guardrails.actions import FAILED
+    from members.verify.tools.output_rail_llm import payload
+
+    messages = [{"role": "user", "content": "."}, {"role": "assistant", "content": payload(texts)}]
+    flagged = _check(_llm_rails(), messages, "output")
+    if flagged == FAILED:
+        raise LLMRailFailed("NeMo 출력 2층 LLM 호출 또는 응답 해석 실패")
+    return json.loads(flagged) if flagged else []
