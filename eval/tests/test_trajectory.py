@@ -171,13 +171,14 @@ def test_normalize_maps_check_as_of_and_drops_decisions():
 
 def test_summary():
     rows = [
-        {"matched": True, "workers": 5, "profile": "answer", "problems": []},
-        {"matched": False, "workers": 1, "profile": "refuse", "problems": ["x"]},
-        {"matched": True, "workers": 0, "profile": "refuse", "problems": []},
-        {"matched": True, "workers": 9, "profile": "hold_not_found", "problems": []},
+        {"matched": True, "status_ok": False, "workers": 5, "profile": "answer", "problems": []},
+        {"matched": False, "status_ok": True, "workers": 1, "profile": "refuse", "problems": ["x"]},
+        {"matched": True, "status_ok": True, "workers": 0, "profile": "refuse", "problems": []},
+        {"matched": True, "status_ok": True, "workers": 9, "profile": "hold_not_found", "problems": []},
     ]
     summary = summarize(rows)
     assert summary["items"] == 4 and summary["matched"] == 3 and summary["match_rate"] == 0.75
+    assert summary["completed"] == 4 and summary["status_matches"] == 3 and summary["status_match_rate"] == 0.75
     assert summary["workers_mean"] == 3.75 and summary["workers_max"] == 9
     assert (summary["refuse_items"], summary["refuse_worker_calls"], summary["invariant_violations"]) == (2, 1, 1)
 
