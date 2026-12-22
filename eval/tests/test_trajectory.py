@@ -47,7 +47,7 @@ def _tokens(question="질문", supervise=False, **kw):
     return normalize([s.name for s in sink.records[0].spans])
 
 
-R1, R5 = ReasonCode.R1, ReasonCode.R5
+R1, R2, R5 = ReasonCode.R1, ReasonCode.R2, ReasonCode.R5
 
 
 # --- 실제 그래프가 낸 순서가 기대 경로 표와 맞는가 ---------------------------------------------------------------
@@ -60,7 +60,7 @@ def test_answer_without_retry():
 
 
 def test_answer_after_one_retry_is_still_an_answer():
-    tokens = _tokens(gate1=[_verdict("RETRY", R1), None], gate2=[_verdict("BLOCKED")])
+    tokens = _tokens(gate1=[_verdict("RETRY", R2), None], gate2=[_verdict("BLOCKED")])
     assert tokens.count("search") == 2 and judge("answer", tokens).matched
 
 
@@ -70,10 +70,17 @@ def test_answer_after_a_rewrite():
 
 
 def test_not_found_holds_after_two_retries():
-    tokens = _tokens(gate1=[_verdict("RETRY", R1)] * 3)
+    tokens = _tokens(gate1=[_verdict("RETRY", R2)] * 3)
     assert judge("hold_not_found", tokens).matched
     assert not judge("answer", tokens).matched
     assert tokens.count("search") == MAX_RETRIES + 1
+
+
+def test_unmatched_ingredient_r1_is_a_gate1_hold_not_a_not_found_hold():
+    # decide_gate1은 R1을 RETRY 없이 HOLD로 돌려줍니다. 그래서 force_hold 없이 Gate 1에서 끝납니다(g05~g08, #177 측정).
+    tokens = _tokens(gate1=[_verdict("HOLD", R1)])
+    assert "force_hold" not in tokens and tokens.count("search") == 1
+    assert judge("hold_gate1", tokens).matched and not judge("hold_not_found", tokens).matched
 
 
 def test_gate1_hold_without_reasoning():
@@ -89,8 +96,6 @@ def test_citation_hold_after_one_rewrite():
 
 # --- Gate 2가 다시 찾게 한 길 (#153: 재검색 뒤 낡은 초안을 비워 끝까지 감) ------------------------------------------
 
-
-R2 = ReasonCode.R2
 
 
 @pytest.mark.parametrize("supervise", [False, True])
@@ -115,7 +120,7 @@ def test_gate1_hold_after_gate2_sent_it_back_to_search():
 
 
 def test_gate2_retry_past_the_limit_is_a_not_found_hold():
-    tokens = _tokens(gate1=[_verdict("RETRY", R1), _verdict("RETRY", R1), None], gate2=[_verdict("RETRY", R2)])
+    tokens = _tokens(gate1=[_verdict("RETRY", R2), _verdict("RETRY", R2), None], gate2=[_verdict("RETRY", R2)])
     assert tokens[-3:] == ["force_hold", "today_note", "output_rail"] and tokens[-4] == "gate2"
     assert judge("hold_not_found", tokens).matched and not judge("hold_citation", tokens).matched
 
@@ -129,7 +134,7 @@ def test_citation_hold_after_a_rewrite_and_a_research():
 
 
 def test_supervisor_holds_the_second_gate1_retry_because_fallback_is_once_per_question():
-    tokens = _tokens(supervise=True, gate1=[_verdict("RETRY", R1)] * 2)
+    tokens = _tokens(supervise=True, gate1=[_verdict("RETRY", R2)] * 2)
     assert tokens.count("count_retry") == 1  # 두 번째는 fallback을 이미 써서 보류
     assert judge("hold_not_found", tokens).matched
 
@@ -185,7 +190,7 @@ def test_hold_early_through_the_parallel_entry():
 
 
 def test_supervisor_decision_nodes_are_left_out_of_the_comparison():
-    tokens = _tokens(supervise=True, gate1=[_verdict("RETRY", R1), None], gate2=[_verdict("NOT_LISTED")])
+    tokens = _tokens(supervise=True, gate1=[_verdict("RETRY", R2), None], gate2=[_verdict("NOT_LISTED")])
     assert not any(t.startswith("decide_") for t in tokens)
     assert judge("answer", tokens).matched
 
