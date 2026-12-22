@@ -45,14 +45,16 @@ def _contexts(retrieval: RetrievalResult) -> list[str]:
 
 
 _CLAIM_MARK = re.compile(r"\s*\[c\d+\]")
-_CODE_LINES = ("원문:", "출처:")
+# 코드가 붙인 줄은 앞에 공백 두 칸이 있습니다(shared/answer.py explanation_block: '  원문: "…"', '  출처: …'). 설명 문장(claim_sentence)은
+# 앞뒤 공백이 없어서, Writer 문장이 "출처:"로 시작해도 지워지지 않습니다.
+_CODE_LINE_PREFIXES = ("  원문: ", "  출처: ")
 
 
 def judged_response(answer: str) -> str:
     """faithfulness·answer relevancy가 판정할 답의 본문입니다. 화면 답에서 코드가 붙인 부분을 뺍니다.
 
-    빼는 것: 주장 표시 [cN], law 답의 원문 인용 줄("원문:", 원문을 코드가 잘라 붙여 늘 근거와 같음), 출처 줄("출처:", 조문·URL·시행일),
-    법률 고지문. 남는 것은 판정·근거 답의 틀 문장과 law 답의 설명 문장입니다. 수업(Day 29 59-2)도 출처 표기를 지우고 내용만 판정하며,
+    빼는 것: 주장 표시 [cN], law 답의 원문 인용 줄(앞 공백 두 칸의 "원문:", 원문을 코드가 잘라 붙여 늘 근거와 같음), 출처 줄(앞 공백 두 칸의
+    "출처:", 조문·URL·시행일), 법률 고지문. 남는 것은 판정·근거 답의 틀 문장과 law 답의 설명 문장입니다. 수업(Day 29 59-2)도 출처 표기를 지우고 내용만 판정하며,
     출처와 문장의 연결은 코드 관문(Gate 2 인용 ID, law 관문 L1~L3)이 따로 검사합니다.
     """
     from shared.answer import LAW_DISCLAIMER
@@ -60,7 +62,7 @@ def judged_response(answer: str) -> str:
     kept = []
     for line in answer.splitlines():
         stripped = line.strip()
-        if not stripped or stripped.startswith(_CODE_LINES) or stripped == LAW_DISCLAIMER:
+        if line.startswith(_CODE_LINE_PREFIXES) or not stripped or stripped == LAW_DISCLAIMER:
             continue
         kept.append(_CLAIM_MARK.sub("", stripped))
     return " ".join(kept).strip()
@@ -91,12 +93,18 @@ def _get(obj: Any, name: str, default: Any = None) -> Any:
     return obj.get(name, default) if isinstance(obj, Mapping) else getattr(obj, name, default)
 
 
-def _units(item: GoldenItem, state: Any) -> list[tuple[str, str, Any]]:
-    """채점 단위 (id, 질문, State 또는 하위 질문 결과). 질문을 나눴으면 하위 질문마다 따로 잽니다(최상위에는 답이 없습니다)."""
+def item_key(item: GoldenItem, index: int) -> str:
+    """문항을 가리키는 키. id가 없는 문항(id는 선택)은 목록 안의 순서로 부릅니다. 같은 칸에 합쳐지지 않게 하려는 것입니다."""
+    return item.id or f"id없음-{index + 1}"
+
+
+def _units(item: GoldenItem, state: Any, index: int = 0) -> list[tuple[str, str, Any, bool]]:
+    """채점 단위 (id, 질문, State 또는 하위 질문 결과, 나눈 질문인지). 질문을 나눴으면 하위 질문마다 따로 잽니다(최상위에는 답이 없습니다)."""
+    key = item_key(item, index)
     parts = _get(state, "parts") or []
     if parts:
-        return [(f"{item.id}#{n}", _get(part, "question"), part) for n, part in enumerate(parts, start=1)]
-    return [(item.id, item.question, state)]
+        return [(f"{key}#{n}", _get(part, "question"), part, True) for n, part in enumerate(parts, start=1)]
+    return [(key, item.question, state, False)]
 
 
 def answer_kind(state: Any) -> str:
@@ -114,8 +122,11 @@ def answer_kind(state: Any) -> str:
 def final_statuses(items: list[GoldenItem], states: list[GraphState]) -> dict[str, int]:
     """채점 단위의 최종 상태별 개수. 응답률(답이 나간 단위 ÷ 전체)을 RAGAS 점수와 함께 보고하는 데 씁니다."""
     counts: Counter[str] = Counter()
-    for item, state in zip(items, states, strict=True):
-        for _, _, unit in _units(item, state):
+    for index, (item, state) in enumerate(zip(items, states, strict=True)):
+        if state is None:  # 파이프라인이 예외를 낸 실행
+            counts["ERROR"] += 1
+            continue
+        for _, _, unit, _ in _units(item, state, index):
             verdict = _as(Verdict, _get(unit, "verdict"))
             counts[verdict.status if verdict is not None else "NONE"] += 1
     return dict(counts)
@@ -125,8 +136,11 @@ def answer_audit(items: list[GoldenItem], states: list[GraphState]) -> dict:
     """답이 나가야 하는 단위 수와, 나가면 안 되는데 답이 나간 단위 id를 셉니다. 응답률과 거절·보류 실패를 RAGAS 점수와 따로 보고합니다."""
     expected_answerable = 0
     should_not_answer: list[str] = []
-    for item, state in zip(items, states, strict=True):
-        for unit_id, _, unit in _units(item, state):
+    for index, (item, state) in enumerate(zip(items, states, strict=True)):
+        if state is None:  # 실행이 실패한 문항도 답해야 했다면 분모에 넣습니다(빼면 응답률이 부풀려집니다)
+            expected_answerable += 1 if should_answer(item) else 0
+            continue
+        for unit_id, _, unit, _ in _units(item, state, index):
             if should_answer(item):
                 expected_answerable += 1
                 continue
@@ -146,10 +160,10 @@ def build_samples(items: list[GoldenItem], states: list[GraphState]) -> list[dic
     필드 이름은 RAGAS 단일 턴 표본(user_input, response, retrieved_contexts, reference) 기준입니다.
     """
     samples = []
-    for item, state in zip(items, states, strict=True):
-        if not should_answer(item):
+    for index, (item, state) in enumerate(zip(items, states, strict=True)):
+        if state is None or not should_answer(item):
             continue
-        for unit_id, question, unit in _units(item, state):
+        for unit_id, question, unit, split in _units(item, state, index):
             verdict = _as(Verdict, _get(unit, "verdict"))
             draft = _as(Draft, _get(unit, "draft"))
             retrieval = _as(RetrievalResult, _get(unit, "retrieval"))
@@ -159,6 +173,7 @@ def build_samples(items: list[GoldenItem], states: list[GraphState]) -> list[dic
                 continue
             samples.append({
                 "id": unit_id,
+                "split": split,  # 나눈 질문의 기준 답은 원래 질문 전체의 것이라 하위 질문 하나의 근거·답과 비교하지 않습니다(REFERENCE_METRICS)
                 "kind": answer_kind(unit),
                 "status": verdict.status,
                 "user_input": question,
@@ -200,6 +215,20 @@ METRICS_BY_KIND: dict[str, tuple[str, ...]] = {
     "basis": ("faithfulness", "context_recall"),
     "law": ("faithfulness", "context_recall", "context_precision", "answer_correctness", "answer_relevancy"),
 }
+
+
+# 기준 답(reference)과 비교하는 지표입니다. 질문을 나누면 기준 답은 원래 질문 전체에 대한 것이라, 하위 질문 하나의 답·근거로 채점하면
+# 다른 하위 질문이 말할 사실이 "빠졌다"고 셉니다(개발용 측정에서 mhi-04의 두 하위 질문 recall이 0.33으로 깎임). 이 지표는 나눈 질문에서 재지 않습니다.
+REFERENCE_METRICS = frozenset({"context_recall", "context_precision", "answer_correctness"})
+
+
+def metrics_for(sample: dict) -> tuple[str, ...]:
+    """표본 하나에서 재는 지표. 답변 유형(METRICS_BY_KIND)에서, 나눈 질문이면 기준 답 지표를 뺍니다. 지표 검증도 같은 함수를 씁니다."""
+    wanted = METRICS_BY_KIND.get(sample.get("kind", ""))
+    if wanted is None:
+        return ()
+    split = sample.get("split", "#" in str(sample.get("id", "")))  # 옛 리포트(split 칸 없음)는 id의 '#'로 압니다
+    return tuple(name for name in wanted if not (split and name in REFERENCE_METRICS))
 
 
 def _scorers(judge_model: str, counter: CallCounter | None = None) -> dict:
@@ -292,7 +321,7 @@ def score_with_ragas(
     async def run() -> dict[str, list[float | None]]:
         scores: dict[str, list[float | None]] = {name: [] for name in scorers}
         for sample in samples:
-            wanted = METRICS_BY_KIND.get(sample.get("kind", ""), tuple(scorers))
+            wanted = metrics_for(sample) if sample.get("kind") in METRICS_BY_KIND else tuple(scorers)
             for name, scorer in scorers.items():
                 if name not in wanted:
                     scores[name].append(None)  # 이 유형에서는 재지 않는 지표(오류가 아님)

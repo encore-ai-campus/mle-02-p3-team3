@@ -13,17 +13,21 @@ import sys
 from pathlib import Path
 
 from eval.golden import GoldenItem, load_golden
-from eval.ragas_adapter import should_answer
-from eval.run_ragas import _format, aggregate
+from eval.ragas_adapter import REFERENCE_METRICS, item_key, should_answer
+from eval.run_ragas import aggregate, format_ragas
 
 
 def resummarize(report: dict, items: list[GoldenItem]) -> dict:
     """리포트의 표본 중 답이 나가야 하는 문항만 남겨 지표 집계를 다시 만든 새 리포트를 돌려줍니다. 원래 리포트는 바꾸지 않습니다."""
-    answerable = {item.id for item in items if should_answer(item)}
+    answerable = {item_key(item, index) for index, item in enumerate(items) if should_answer(item)}
     ragas = json.loads(json.dumps(report["ragas"]))  # 깊은 복사
     base = lambda sample_id: sample_id.split("#")[0]
     kept = [s for s in ragas["samples"] if base(s["id"]) in answerable]
     dropped = sorted({s["id"] for s in ragas["samples"] if base(s["id"]) not in answerable})
+    for row in kept:
+        if "#" in row["id"]:  # 나눈 질문: 기준 답은 원래 질문 전체의 것이라 기준 답 지표는 하위 질문 하나에서 의미가 없습니다
+            for name in REFERENCE_METRICS & set(row["scores"]):
+                row["scores"][name] = [None] * len(row["scores"][name])
     ragas["samples"] = kept
     ragas["metrics"], ragas["by_kind"] = aggregate(kept)
     ragas["should_not_answer"] = sorted(set(ragas.get("should_not_answer", [])) | set(dropped))
@@ -51,12 +55,7 @@ def main(argv: list[str] | None = None) -> int:
     out = args.out or args.report.with_name(args.report.stem + "_answerable.json")
     out.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
     ragas = result["ragas"]
-    print(f"채점 단위 {ragas['answered']}건, 답해야 하는 문항 {ragas['expected_answerable']}건 중 응답률 {_format(ragas['answer_rate'])}")
-    print(f"답하면 안 되는데 답이 나가 채점에서 뺀 단위: {ragas['should_not_answer']}")
-    for name, row in ragas["metrics"].items():
-        print(f"  {name:<22}평균 {_format(row['mean'])} 편차 {_format(row['std'])}")
-    for kind, metrics in ragas["by_kind"].items():
-        print(f"  [{kind}] " + ", ".join(f"{n} n={d['n']} 평균 {_format(d['mean'])} 0점 {d['zeros']} 1점 {d['ones']}" for n, d in metrics.items()))
+    print(format_ragas(ragas))
     print(f"리포트: {out}")
     return 0
 

@@ -1,6 +1,10 @@
 """RAGAS 측정 설계(표본 고르기, 유형별 보고, 판정 반복, 호출 수, 지표 검증 짝)의 시험입니다. LLM·네트워크는 쓰지 않습니다."""
 
 import asyncio
+import json
+from statistics import stdev
+
+import pytest
 
 from eval import pipelines
 from eval.check_ragas_metrics import (
@@ -89,7 +93,9 @@ def test_report_judges_the_same_answers_repeatedly_and_breaks_down_by_kind():
     assert report["answered"] == 2 and report["answer_rate"] == 2 / 3
     assert report["statuses"] == {"BLOCKED": 1, "ANSWERED": 1, "HOLD": 1}
     assert report["metrics"]["faithfulness"]["per_repeat_mean"] == [0.5, 0.5, 0.5]  # 판정 3회
-    assert report["by_kind"]["status"]["faithfulness"] == {"n": 3, "mean": 1.0, "zeros": 0, "ones": 3}
+    assert report["by_kind"]["status"]["faithfulness"] == {
+        "n": 3, "mean": 1.0, "zeros": 0, "ones": 3, "per_repeat_mean": [1.0, 1.0, 1.0], "std": 0.0,
+    }
     assert report["by_kind"]["law"]["faithfulness"]["zeros"] == 3
     assert [len(row["scores"]["faithfulness"]) for row in report["samples"]] == [3, 3]
 
@@ -311,7 +317,9 @@ def test_aggregate_matches_the_per_repeat_means_and_distribution():
 
     assert metrics["faithfulness"]["per_repeat_mean"] == [0.5, 0.5]
     assert metrics["context_recall"]["per_repeat_mean"] == [1.0, 1.0]
-    assert by_kind["status"] == {"faithfulness": {"n": 2, "mean": 0.75, "zeros": 0, "ones": 1}}
+    assert by_kind["status"] == {
+        "faithfulness": {"n": 2, "mean": 0.75, "zeros": 0, "ones": 1, "per_repeat_mean": [1.0, 0.5], "std": stdev([1.0, 0.5])}
+    }
     assert by_kind["law"]["context_recall"]["ones"] == 2
 
 
@@ -360,3 +368,191 @@ def test_repeat_numbers_come_from_the_call_order_even_when_an_earlier_run_failed
 
     assert sorted((row["id"], row["repeat"]) for row in report["samples"]) == [("i0", 1), ("i1", 0), ("i1", 1)]
     assert report["metrics"]["faithfulness"]["per_repeat_mean"] == [1.0, 0.5]  # 0회차 {i1}, 1회차 {i0, i1}
+
+
+# --- #164 리뷰(현근님) 반영: 실패한 실행·id 없는 문항·실제 회차·출처 줄·지표 검증 짝 --------------------------------------
+
+
+def _none_id(item):
+    return item.model_copy(update={"id": None})
+
+
+def test_a_failed_pipeline_run_stays_in_the_response_rate_denominator():
+    """(리뷰 1) 파이프라인이 예외를 낸 문항이 분모에서 빠지면 두 문항 중 하나가 실패해도 응답률이 1.0이 됩니다."""
+    runs = [(0, _item(0), _state("BLOCKED")), (0, _item(1), None)]
+    report = _ragas_report(runs, "judge", max_samples=100, judge_repeats=1, scorers=_fake_scorers({"i0": 1.0}))
+
+    assert (report["answered"], report["expected_answerable"], report["answer_rate"]) == (1, 2, 0.5)
+    assert report["failed_runs"] == [{"id": "i1", "repeat": 0}]
+    assert report["statuses"] == {"BLOCKED": 1, "ERROR": 1}
+    assert report["runs"] == 2
+
+
+def test_a_failure_of_an_item_not_expected_to_answer_does_not_count_against_the_rate():
+    runs = [(0, _item(0), _state("BLOCKED")), (0, _expect(_item(1), "REFUSED"), None)]
+    report = _ragas_report(runs, "judge", max_samples=100, judge_repeats=1, scorers=_fake_scorers({"i0": 1.0}))
+    assert (report["expected_answerable"], report["answer_rate"]) == (1, 1.0)
+
+
+def test_main_records_a_pipeline_exception_as_a_failed_run(tmp_path, monkeypatch):
+    """실행기 전체: 첫 문항의 파이프라인이 실패하면 응답률이 0.5이고, 실패가 리포트와 출력에 남습니다."""
+    from eval import run_ragas
+
+    state = _state("BLOCKED")
+    calls = []
+
+    def pipeline(item):
+        calls.append(item.id)
+        if len(calls) == 1:
+            raise RuntimeError("실행 실패")
+        return state
+
+    async def scorer(sample):
+        return 1.0
+
+    real = run_ragas.score_with_ragas
+    monkeypatch.setattr(run_ragas, "resolve_pipeline", lambda name: pipeline)
+    monkeypatch.setattr(run_ragas, "check_ragas", lambda judge_model: None)
+    monkeypatch.setattr(
+        run_ragas, "score_with_ragas",
+        lambda samples, judge_model, scorers=None, counter=None: real(samples, judge_model, scorers={"faithfulness": scorer}),
+    )
+    golden = tmp_path / "set.jsonl"
+    golden.write_text("\n".join(_item(i).model_dump_json() for i in range(2)), encoding="utf-8")
+    out = tmp_path / "report.json"
+
+    assert run_ragas.main(["--golden", str(golden), "--ragas", "--judge-model", "m", "--full", "--out", str(out)]) == 0
+
+    ragas = json.loads(out.read_text(encoding="utf-8"))["ragas"]
+    assert (ragas["answered"], ragas["expected_answerable"], ragas["answer_rate"]) == (1, 2, 0.5)
+    assert ragas["failed_runs"] == [{"id": "i0", "repeat": 0}]
+
+
+def test_items_without_an_id_get_their_own_rows_and_keys():
+    """(리뷰 2) id가 없는 문항 둘이 한 행으로 합쳐지면 표본 1행에 점수 4개가 붙고 편차가 틀립니다."""
+    runs = [(0, _none_id(_item(0)), _state("BLOCKED")), (0, _none_id(_item(1, "다른 질문")), _state("BLOCKED"))]
+    report = _ragas_report(runs, "judge", max_samples=100, judge_repeats=2, scorers=_fake_scorers({"id없음-1": 1.0, "id없음-2": 0.0}))
+
+    assert [row["id"] for row in report["samples"]] == ["id없음-1", "id없음-2"]
+    assert all(len(row["scores"]["faithfulness"]) == 2 for row in report["samples"])  # 판정 2회, 한 행에 2개씩
+
+
+def test_the_repeat_stored_in_a_sample_is_the_real_repeat_number():
+    """(리뷰 4) 0회차가 전부 실패해도 1회차 표본의 repeat는 1이어야 합니다(묶음 순번 0이 아니라)."""
+    runs = [(0, _item(0), None), (1, _item(0), _state("BLOCKED"))]
+    report = _ragas_report(runs, "judge", max_samples=100, judge_repeats=1, scorers=_fake_scorers({"i0": 1.0}))
+    assert [row["repeat"] for row in report["samples"]] == [1]
+
+
+def test_by_kind_reports_its_own_spread_so_opposite_changes_do_not_cancel_out():
+    """(리뷰 3) 전체 평균은 status와 law가 반대로 움직이면 변화가 0으로 보입니다. 유형별에는 자기 편차가 있습니다."""
+    from eval.run_ragas import aggregate
+
+    rows = [
+        {"id": "a", "kind": "status", "repeat": 0, "scores": {"faithfulness": [1.0, 0.0]}},
+        {"id": "b", "kind": "law", "repeat": 0, "scores": {"faithfulness": [0.0, 1.0]}},
+    ]
+    metrics, by_kind = aggregate(rows)
+
+    assert metrics["faithfulness"]["per_repeat_mean"] == [0.5, 0.5] and metrics["faithfulness"]["std"] == 0.0  # 섞으면 상쇄
+    assert by_kind["status"]["faithfulness"]["std"] > 0.7 and by_kind["law"]["faithfulness"]["std"] > 0.7  # 유형별에는 드러남
+
+
+def test_the_text_report_shows_by_kind_first_and_labels_the_mixed_average():
+    from eval.run_ragas import format_ragas
+
+    runs = [(0, _item(0), _state("BLOCKED", "status")), (0, _item(1), _state("ANSWERED", "law"))]
+    text = format_ragas(_ragas_report(runs, "judge", 100, 2, scorers=_fake_scorers({"i0": 1.0, "i1": 0.0})))
+
+    assert text.index("유형별(보고에는 이 값을 씁니다)") < text.index("전체(세 유형을 섞은 평균")
+    assert "[status] faithfulness" in text and "참고용" in text
+
+
+def test_a_writer_sentence_that_starts_with_the_source_label_is_not_dropped():
+    """(리뷰 5) 코드가 붙인 줄은 앞 공백 두 칸이 있고, 설명 문장은 없습니다. "출처:"로 시작하는 설명 문장이 채점에서 빠지면 안 됩니다."""
+    from eval.ragas_adapter import judged_response
+
+    answer = (
+        "출처: 법령 제25조의3은 지정 기준을 총리령에 맡깁니다 [c1].\n"
+        '  원문: "④ … 총리령으로 정한다."\n'
+        "  출처: 제25조의3 (DOC-1) (https://www.law.go.kr/x), 시행일 2026-10-08\n"
+        "이 안내는 공식 자료 기준이며 법률 자문이 아닙니다."
+    )
+    assert judged_response(answer) == "출처: 법령 제25조의3은 지정 기준을 총리령에 맡깁니다."
+
+
+def test_a_borrowed_answer_must_differ_from_the_original_answer():
+    """(리뷰 6) 다른 질문의 답이 같은 글이면 "나쁜 답"이 아니라서 짝이 성립하지 않습니다."""
+    a, b, c = _sample(0, "A?", "law"), _sample(1, "B?", "law"), _sample(2, "C?", "law")
+    b["response"] = a["response"]  # 질문은 다르지만 답이 같은 글
+    pairs = {(p["id"], p["metric"]): p for p in make_pairs([a, b, c])}
+
+    assert pairs[("i0", "answer_correctness")]["bad_from"] == "i2"  # 같은 글인 i1은 건너뜀
+    only_same = make_pairs([a, b])
+    assert ("i0", "answer_correctness") not in {(p["id"], p["metric"]) for p in only_same}
+
+
+def test_a_limit_of_zero_is_rejected_instead_of_meaning_everything():
+    """(리뷰 6) --limit 0이 전체를 실행하면 호출이 의도보다 훨씬 많이 나갑니다."""
+    from eval import check_ragas_metrics
+
+    for flag in ("--limit", "--per-kind"):
+        with pytest.raises(SystemExit):
+            check_ragas_metrics.main(["--report", "x.json", "--judge-model", "m", flag, "0"])
+    assert [p["id"] for p in make_pairs([_sample(0, "A?"), _sample(1, "B?")], limit=1)] == ["i0", "i0"]
+
+
+def test_split_units_are_not_scored_against_the_whole_questions_reference():
+    """원래 질문 전체의 기준 답을 하위 질문 하나의 근거와 비교하면 다른 하위 질문의 사실이 "빠졌다"고 셉니다(mhi-04 recall 0.33)."""
+    from eval.ragas_adapter import metrics_for, score_with_ragas
+
+    split = {"id": "i0#1", "kind": "basis", "split": True}
+    whole = {"id": "i1", "kind": "basis", "split": False}
+    law_split = {"id": "i2#1", "kind": "law", "split": True}
+    assert metrics_for(split) == ("faithfulness",)
+    assert metrics_for(whole) == ("faithfulness", "context_recall")
+    assert metrics_for(law_split) == ("faithfulness", "answer_relevancy")
+    assert metrics_for({"id": "old#2", "kind": "basis"}) == ("faithfulness",)  # 옛 리포트: id의 '#'로 압니다
+
+    async def scorer(sample):
+        return 1.0
+
+    result = score_with_ragas([split, whole], scorers={"faithfulness": scorer, "context_recall": scorer})
+    assert result["scores"] == {"faithfulness": [1.0, 1.0], "context_recall": [None, 1.0]}
+
+
+def test_a_split_item_is_sampled_with_the_split_flag_and_no_reference_metric_scores():
+    base = _state("BLOCKED")
+    parts = [PartResult(question=f"하위{n}?", retrieval=base["retrieval"], draft=base["draft"], verdict=Verdict(status="BLOCKED")) for n in (1, 2)]
+    split_state = {"question": "둘 다?", "parts": parts, "retrieval": None, "draft": None, "verdict": None}
+
+    samples = build_samples([_item(0, "둘 다?")], [split_state])
+
+    assert [(s["id"], s["split"]) for s in samples] == [("i0#1", True), ("i0#2", True)]
+
+
+def test_resummarize_blanks_reference_metrics_of_split_units_and_maps_id_less_items():
+    from eval.summarize_ragas import resummarize
+
+    rows = [
+        {"id": "i0#1", "kind": "basis", "repeat": 0, "scores": {"faithfulness": [1.0], "context_recall": [0.33]}},
+        {"id": "i1", "kind": "basis", "repeat": 0, "scores": {"faithfulness": [1.0], "context_recall": [0.9]}},
+        {"id": "id없음-3", "kind": "status", "repeat": 0, "scores": {"faithfulness": [0.0]}},
+    ]
+    items = [_item(0), _item(1), _none_id(_item(2, "id 없는 문항"))]
+    result = resummarize({"ragas": {"samples": rows, "metrics": {}, "by_kind": {}}}, items)["ragas"]
+
+    assert result["by_kind"]["basis"]["context_recall"]["n"] == 1  # 나눈 질문의 0.33은 빠지고 i1의 0.9만 남음
+    assert result["by_kind"]["basis"]["context_recall"]["mean"] == 0.9
+    assert [r["id"] for r in result["samples"]] == ["i0#1", "i1", "id없음-3"]  # id 없는 문항도 기대 상태를 찾아 남김
+    assert result["should_not_answer"] == []
+
+
+def test_an_old_report_without_the_failed_runs_field_does_not_claim_zero_failures():
+    from eval.run_ragas import format_ragas
+
+    runs = [(0, _item(0), _state("BLOCKED"))]
+    report = _ragas_report(runs, "judge", max_samples=100, judge_repeats=1, scorers=_fake_scorers({"i0": 1.0}))
+    assert "파이프라인 실패 0건" in format_ragas(report)
+    del report["failed_runs"]
+    assert "실패 건수 기록 없음" in format_ragas(report) and "파이프라인 실패 0건" not in format_ragas(report)

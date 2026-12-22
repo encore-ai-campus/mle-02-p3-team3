@@ -88,19 +88,20 @@ def least_overlapping(sample: dict, others: list[dict]) -> dict | None:
 def make_pairs(samples: list[dict], limit: int | None = None) -> list[dict]:
     """표본마다, 그 유형에서 재는 지표별로 짝 하나씩 만듭니다. 좋은 쪽은 원래 표본, 나쁜 쪽은 한 칸만 바꾼 표본입니다.
 
-    다른 질문에서 빌려 오는 칸(답·근거)은 질문이 다른 표본을 차례로 고릅니다. 빌려 올 표본이 없거나, 뒤집어도 순서가 같으면
-    그 짝은 만들지 않습니다.
+    다른 질문에서 빌려 오는 칸(답·근거)은 질문이 다른 표본을 차례로 고릅니다. 답을 빌릴 때는 원래 답과 같은 글인 표본을 건너뜁니다
+    (같은 글이면 나쁜 쪽이 아니라서 짝이 성립하지 않습니다). 빌려 올 표본이 없거나, 뒤집어도 순서가 같으면 그 짝은 만들지 않습니다.
+    나눈 질문은 기준 답 지표의 짝을 만들지 않습니다(`metrics_for`, 기준 답이 원래 질문 전체의 것이라서).
     """
-    from eval.ragas_adapter import METRICS_BY_KIND
+    from eval.ragas_adapter import metrics_for
 
-    chosen = samples[:limit] if limit else samples
     pairs = []
-    for sample in chosen:
-        index = samples.index(sample)
+    for index, sample in enumerate(samples):
+        if limit is not None and index >= limit:
+            break
         good = _base(sample)
         others = [s for s in samples[index + 1:] + samples[:index] if s["question"] != sample["question"]]
-        other = others[0] if others else None
-        for metric in METRICS_BY_KIND.get(sample.get("kind", ""), ("faithfulness", "answer_relevancy")):
+        other = next((s for s in others if s["response"] != good["response"]), None)  # 답을 빌릴 곳: 같은 글이 아닌 표본
+        for metric in metrics_for(sample) or ("faithfulness", "answer_relevancy"):
             bad, source = None, None
             if metric == "faithfulness":
                 bad = {**good, "response": f"{good['response'].rstrip()} {UNSUPPORTED}"}
@@ -164,12 +165,22 @@ def score_pairs(pairs: list[dict], scorers: dict) -> list[dict]:
     return asyncio.run(run())
 
 
+def _positive_int(text: str) -> int:
+    """0이나 음수는 받지 않습니다. 0을 "제한 없음"으로 읽으면 호출을 의도보다 훨씬 많이 쓰게 됩니다."""
+    value = int(text)
+    if value < 1:
+        raise argparse.ArgumentTypeError("1 이상이어야 합니다")
+    return value
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--report", type=Path, required=True, help="run_ragas --ragas 리포트(JSON)")
     ap.add_argument("--judge-model", required=True)
-    ap.add_argument("--limit", type=int, default=None, help="앞에서부터 몇 표본으로 짝을 만들지")
-    ap.add_argument("--per-kind", type=int, default=None, help="답변 유형(status·basis·law)마다 몇 표본씩 뽑을지(--limit보다 먼저 적용)")
+    ap.add_argument("--limit", type=_positive_int, default=None, help="앞에서부터 몇 표본으로 짝을 만들지(1 이상)")
+    ap.add_argument(
+        "--per-kind", type=_positive_int, default=None, help="답변 유형(status·basis·law)마다 몇 표본씩 뽑을지(1 이상, --limit보다 먼저 적용)"
+    )
     ap.add_argument("--metric", action="append", default=None, help="이 지표의 짝만 판정합니다(여러 번 줄 수 있음)")
     ap.add_argument("--out", type=Path, default=None)
     args = ap.parse_args(argv)
