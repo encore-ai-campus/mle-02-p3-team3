@@ -139,12 +139,12 @@ def _ragas_report(
     - 답변 유형별(status·basis·law) 분포: 판정·근거 답은 코드 틀 문장이고 law 답만 LLM 설명이라 같이 평균하지 않습니다
     - 표본별 점수(판정 반복마다): 0점·1점에 몰린 문항과 지표가 엇갈리는 문항을 직접 읽기 위함
     - 응답률을 볼 최종 상태별 개수
+
+    runs는 (회차, 문항, 상태)입니다. 회차는 호출 순서로 적혀 앞선 실행이 실패해도 뒤 실행의 회차가 밀리지 않습니다(#159).
     """
-    seen: dict[str, int] = {}
     repeats: dict[int, list] = {}
-    for item, state in runs:
-        index = seen[item.id] = seen.get(item.id, -1) + 1
-        repeats.setdefault(index, []).append((item, state))
+    for repeat, item, state in runs:
+        repeats.setdefault(repeat, []).append((item, state))
     batches = [build_samples([i for i, _ in rows], [s for _, s in rows]) for _, rows in sorted(repeats.items())]
     statuses: dict[str, int] = {}
     for _, rows in sorted(repeats.items()):
@@ -238,10 +238,15 @@ def main(argv: list[str] | None = None) -> int:
             return 2
 
     runs: list = []
+    calls = 0
 
     def recorded(item):
+        nonlocal calls
+        # evaluate는 문항마다 repeats번 부른다. 실패한 실행도 세어야 뒤 실행의 회차가 밀리지 않는다.
+        repeat = calls % args.repeats
+        calls += 1
         state = pipeline(item)
-        runs.append((item, state))
+        runs.append((repeat, item, state))
         return state
 
     result = evaluate(items, recorded, metric_set, repeats=args.repeats)

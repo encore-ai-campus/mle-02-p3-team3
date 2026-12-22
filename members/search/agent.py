@@ -13,7 +13,12 @@ from neo4j.exceptions import DriverError, Neo4jError
 
 from members.reasoning.tools.interpret_question import name_candidates
 from members.verify import is_law_path
-from shared.contracts.schemas import Evidence, Interpretation, RetrievalResult
+from shared.contracts.schemas import (
+    Evidence,
+    Interpretation,
+    RetrievalResult,
+    SearchMode,
+)
 from shared.graph.law import ARTICLES
 from shared.llm import LLMUnavailable, embed_texts
 
@@ -519,11 +524,42 @@ def _confirm(
     return entities, unmatched, nodes
 
 
+def _rank_path_chunks(
+    retrieval: RetrievalResult, question: str, requested: str | None
+) -> tuple[RetrievalResult, SearchMode]:
+    """(결과, 실제로 쓴 방식). `hybrid`를 요청받으면 경로에 이어진 청크를 질문과 가까운 순으로 다시 늘어놓습니다.
+
+    새 근거는 더하지 않고 순서만 바꿉니다. 경로 밖 조문 청크를 `chunks`에 섞으면 `law_article` 전부를 시행 중인 근거로
+    세는 곳(기간 질문의 기준 변경 판정 등)이 달라질 수 있어, 그 결합은 계약을 정한 뒤로 미룹니다.
+    성분·제품 질문의 `vector`는 범위 밖이라 `graph`로 적어, 요청과 실제가 다르다는 기록을 남깁니다.
+    청크가 없거나 임베딩을 쓸 수 없으면 순서를 바꾸지 않고 `graph`로 적습니다.
+    """
+    if requested != "hybrid" or not retrieval.chunks:
+        return retrieval, "graph"
+    try:
+        vectors = load_vectors(ARTICLES, EMBEDDINGS)
+        [query_vector] = embed_texts([question])
+        ranked = search_law_chunks(
+            question, ARTICLES, k=len(vectors), mode=requested, query_vector=query_vector, vectors=vectors
+        )
+    except (FileNotFoundError, StaleEmbeddings, LLMUnavailable, ValueError) as exc:
+        _LOG.warning("%s 순위를 쓸 수 없어 경로의 청크 순서를 그대로 둡니다: %s", requested, exc)
+        return retrieval, "graph"
+    rank = {chunk.evidence_id: i for i, chunk in enumerate(ranked)}
+    if not any(chunk.evidence_id in rank for chunk in retrieval.chunks):
+        # 경로의 청크가 순위에 하나도 없으면(캐시와 적재 청크의 ID가 어긋남 등) 순서가 바뀐 것이 없다.
+        _LOG.warning("%s 순위에 경로의 청크가 없어 graph로 기록합니다.", requested)
+        return retrieval, "graph"
+    chunks = sorted(retrieval.chunks, key=lambda chunk: rank.get(chunk.evidence_id, len(rank)))
+    return retrieval.model_copy(update={"chunks": chunks}), requested
+
+
 def _with_graph_paths(
     retrieval: RetrievalResult,
     state,
     linked_products: list[dict[str, Any]],
     resolver: EntityResolver,
+    question: str = "",
 ) -> RetrievalResult:
     """확정한 성분의 지정 경로를 Neo4j에서 읽어 붙입니다. NEO4J_URI가 없거나 확정 성분이 없으면 그대로 돌려줍니다."""
     ingredients = [entity for entity in retrieval.entities if entity.startswith("ING-")]
@@ -543,10 +579,11 @@ def _with_graph_paths(
                 ]
             }
         )
-    # 요청받은 방식(decisions의 search_mode)과 상관없이 실제로 쓴 방식을 적습니다. 지금은 그래프뿐입니다.
+    # 요청받은 방식(decisions의 search_mode)이 아니라 실제로 쓴 방식을 적습니다.
     # fallback 여부는 law 경로와 같이 Supervisor의 마지막 검색 결정을 따릅니다.
-    _, fallback = _requested_search(state)
-    return retrieval.model_copy(update={"search_mode": "graph", "fallback_used": fallback})
+    requested, fallback = _requested_search(state)
+    retrieval, used = _rank_path_chunks(retrieval, question, requested)
+    return retrieval.model_copy(update={"search_mode": used, "fallback_used": fallback})
 
 
 def search_node(state) -> dict[str, RetrievalResult]:
@@ -583,4 +620,4 @@ def search_node(state) -> dict[str, RetrievalResult]:
         chunks, used = _law_search(question, requested)
         update = {"chunks": chunks, "search_mode": used, "fallback_used": fallback}
         return {"retrieval": retrieval.model_copy(update=update)}
-    return {"retrieval": _with_graph_paths(retrieval, state, linked_products, resolver)}
+    return {"retrieval": _with_graph_paths(retrieval, state, linked_products, resolver, question)}

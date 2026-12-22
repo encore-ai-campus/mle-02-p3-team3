@@ -83,7 +83,7 @@ def _fake_scorers(values):
 
 
 def test_report_judges_the_same_answers_repeatedly_and_breaks_down_by_kind():
-    runs = [(_item(0), _state("BLOCKED", "status")), (_item(1), _state("ANSWERED", "law")), (_item(2), _state("HOLD"))]
+    runs = [(0, _item(0), _state("BLOCKED", "status")), (0, _item(1), _state("ANSWERED", "law")), (0, _item(2), _state("HOLD"))]
     report = _ragas_report(runs, "judge", max_samples=100, judge_repeats=3, scorers=_fake_scorers({"i0": 1.0, "i1": 0.0}))
 
     assert report["answered"] == 2 and report["answer_rate"] == 2 / 3
@@ -95,7 +95,7 @@ def test_report_judges_the_same_answers_repeatedly_and_breaks_down_by_kind():
 
 
 def test_sample_cap_counts_judge_repeats():
-    runs = [(_item(i), _state("BLOCKED")) for i in range(3)]
+    runs = [(0, _item(i), _state("BLOCKED")) for i in range(3)]
     report = _ragas_report(runs, "judge", max_samples=5, judge_repeats=2, scorers=_fake_scorers({}))
     assert report["metrics"] == {} and "판정 6건" in report["errors"][0]
 
@@ -292,7 +292,7 @@ def test_audit_counts_answerable_units_and_names_the_refusals_that_failed():
 
 
 def test_report_rate_is_answered_over_expected_answerable_and_lists_refusal_failures():
-    runs = [(_item(0), _state("BLOCKED")), (_item(1), _state("HOLD")), (_expect(_item(2), "REFUSED"), _state("BLOCKED"))]
+    runs = [(0, _item(0), _state("BLOCKED")), (0, _item(1), _state("HOLD")), (0, _expect(_item(2), "REFUSED"), _state("BLOCKED"))]
     report = _ragas_report(runs, "judge", max_samples=100, judge_repeats=1, scorers=_fake_scorers({"i0": 1.0}))
 
     assert report["answered"] == 1 and report["expected_answerable"] == 2 and report["answer_rate"] == 0.5
@@ -351,3 +351,12 @@ def test_no_recall_pair_when_every_other_sample_has_the_same_contexts():
     base = _sample(0, "A?")
     same = {**_sample(1, "A2?"), "retrieved_contexts": list(base["retrieved_contexts"])}
     assert "context_recall" not in {p["metric"] for p in make_pairs([base, same])}
+
+
+def test_repeat_numbers_come_from_the_call_order_even_when_an_earlier_run_failed():
+    """#159: 1회차가 실패한 문항의 2회차가 1회차로 밀려 세어지면 안 됩니다. 회차는 호출 순서로 적히고, 리포트의 표본이 그 회차를 그대로 가집니다."""
+    runs = [(1, _item(0), _state("BLOCKED")), (0, _item(1), _state("BLOCKED")), (1, _item(1), _state("BLOCKED"))]
+    report = _ragas_report(runs, "judge", max_samples=100, judge_repeats=1, scorers=_fake_scorers({"i0": 0.0, "i1": 1.0}))
+
+    assert sorted((row["id"], row["repeat"]) for row in report["samples"]) == [("i0", 1), ("i1", 0), ("i1", 1)]
+    assert report["metrics"]["faithfulness"]["per_repeat_mean"] == [1.0, 0.5]  # 0회차 {i1}, 1회차 {i0, i1}

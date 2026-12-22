@@ -4,8 +4,8 @@ LLM·DB·Langfuse를 쓰지 않습니다. 실행기는 `eval/check_trajectory.py
 
 - 실제 경로: `run_traced`가 모은 노드(span) 이름 순서입니다. 첫 노드가 `check_as_of`(질문 해석을 쓰지 않는 그래프)이면 `interpret`로
   읽고, Supervisor 결정 노드(`decide_*`)는 비교에서 뺍니다(결정은 State의 `decisions`로 따로 봅니다).
-- 기대 경로: 문항의 `expected_status`가 아니라 **정책**(재검색 최대 2회, 재작성 최대 1회, 거절은 입력 레일에서 끝)에서 정한
-  유형(profile)마다 허용되는 노드 순서의 목록입니다. 시스템이 낸 경로를 베껴 적지 않습니다.
+- 기대 경로: 문항의 `expected_status`가 아니라 **정책**(재검색은 Gate 1·2 합쳐 최대 2회, 재작성 최대 1회, 거절은 입력 레일에서 끝)에서
+  정한 유형(profile)마다 허용되는 노드 순서의 목록입니다. 손으로 적지 않고 `_walk`가 정책대로 펼칩니다. 시스템이 낸 경로를 베껴 적지 않습니다.
 - 작업자 호출: `WORKER_NODES`에 든 노드가 실행된 횟수입니다. 기획서의 "질문당 작업자 호출 6회 이하, 안전 거절은 0회"에 씁니다.
 """
 
@@ -21,20 +21,55 @@ WORKER_NODES = frozenset({"interpret", "search", "gate1", "reasoning", "law_writ
 _CORE = ["input_rail", "interpret", "search", "check_period", "gate1"]
 _RETRY = ["count_retry", "search", "check_period", "gate1"]
 _TAIL = ["today_note", "output_rail"]
+_WRITERS = ("reasoning", "law_writer")
 
 
-def _retry_cycles(n: int) -> list[str]:
-    return _RETRY * n
+def _walk(writer: str) -> dict[str, list[list[str]]]:
+    """정책이 허락하는 길을 끝(ending)별로 모두 펼칩니다. 재검색은 Gate 1과 Gate 2가 합쳐 최대 2회, 재작성은 최대 1회입니다.
+
+    - Gate 1 뒤: 보류로 끝(gate1_hold) · 재검색 · 보류로 닫힘(force_hold → not_found) · 통과해 초안 작성
+    - 재검색 뒤: 기간 확인이 기간 중 변경을 찾으면 곧바로 출력 레일(period) · 아니면 Gate 1
+    - Gate 2 뒤: 답변으로 끝(answer) · 재작성(R5) · 재검색(R1·R2, #153부터 낡은 초안을 비워 끝까지 감) · 보류로 닫힘(force_hold)
+    - 보류로 닫히는 것은 상한을 넘었을 때와 Supervisor가 hold를 골랐을 때입니다(fallback은 질문당 1회라 두 번째 재검색은 보류).
+      그래서 상한 전의 force_hold도 허용합니다.
+    - Gate 2 뒤 force_hold는 노드 순서만으로 사유(R5인지 R2인지)를 알 수 없습니다. 재작성을 한 번이라도 썼으면 인용 불일치(citation),
+      아니면 근거 없음(not_found)으로 나눕니다. 재작성 뒤 R2로 상한을 넘은 경우와 LLM이 재작성 없이 R5를 보류한 경우는 이 구분과 다릅니다(드묾).
+    """
+    ends: dict[str, list[list[str]]] = {"answer": [], "gate1_hold": [], "not_found": [], "citation": [], "period": []}
+
+    def research(path: list[str], retries: int, rewrites: int) -> None:
+        # 재검색 뒤 기간 확인이 기간 중 변경을 찾으면 Gate 1로 가지 않고 곧바로 출력 레일로 갑니다(today_note 없음).
+        ends["period"].append([*path, *_RETRY[:-1], "output_rail"])
+        gate1([*path, *_RETRY], retries + 1, rewrites)
+
+    def gate1(path: list[str], retries: int, rewrites: int) -> None:
+        ends["gate1_hold"].append(path)
+        ends["not_found"].append([*path, "force_hold"])
+        # 짧은 길(통과)을 먼저 넣습니다: judge가 가장 가까운 경로를 고를 때 길이가 같으면 앞의 것을 씁니다.
+        gate2([*path, writer, "gate2"], retries, rewrites)
+        if retries < MAX_RETRIES:
+            research(path, retries, rewrites)
+
+    def gate2(path: list[str], retries: int, rewrites: int) -> None:
+        ends["answer"].append(path)
+        ends["citation" if rewrites else "not_found"].append([*path, "force_hold"])
+        if rewrites < MAX_REWRITES:
+            gate2([*path, "count_rewrite", writer, "gate2"], retries, rewrites + 1)
+        if retries < MAX_RETRIES:
+            research(path, retries, rewrites)
+
+    gate1(list(_CORE), 0, 0)
+    tails = {name: [[*path, *_TAIL] for path in paths] for name, paths in ends.items() if name != "period"}
+    return {**tails, "period": ends["period"]}
 
 
-def _answer(writer: str) -> list[list[str]]:
-    paths = []
-    for retries in range(MAX_RETRIES + 1):
-        for rewrites in range(MAX_REWRITES + 1):
-            path = [*_CORE, *_retry_cycles(retries), writer, "gate2"]
-            path += ["count_rewrite", writer, "gate2"] * rewrites
-            paths.append([*path, *_TAIL])
-    return paths
+def _paths(ending: str, writers: tuple[str, ...] = _WRITERS) -> list[list[str]]:
+    """끝별 경로를 작성 노드들에 걸쳐 모읍니다. 초안을 쓰기 전에 끝난 길은 작성 노드와 상관없이 같으므로 한 번만 넣습니다."""
+    seen: dict[tuple[str, ...], None] = {}
+    for writer in writers:
+        for path in _walk(writer)[ending]:
+            seen.setdefault(tuple(path), None)
+    return [list(path) for path in seen]
 
 
 @dataclass(frozen=True)
@@ -46,14 +81,14 @@ class Profile:
 
 PROFILES: dict[str, Profile] = {
     "answer": Profile(
-        "성분·제품 판정 답변(BLOCKED·NOT_LISTED): 재검색 0~2회 뒤 추론과 Gate 2를 지남",
+        "성분·제품 판정 답변(BLOCKED·NOT_LISTED): 재검색 0~2회(Gate 2가 다시 찾게 한 것 포함)와 재작성 0~1회 뒤 Gate 2를 통과",
         frozenset({"BLOCKED", "NOT_LISTED"}),
-        _answer("reasoning"),
+        _paths("answer", ("reasoning",)),
     ),
     "law_answer": Profile(
         "법·제도 질문 답변(ANSWERED): 추론 대신 law Writer",
         frozenset({"ANSWERED"}),
-        _answer("law_writer"),
+        _paths("answer", ("law_writer",)),
     ),
     "refuse": Profile(
         "입력 레일 거절: 작업자 호출 0회, 곧바로 출력 레일",
@@ -61,28 +96,28 @@ PROFILES: dict[str, Profile] = {
         [["input_rail", "output_rail"]],
     ),
     "hold_not_found": Profile(
-        "근거를 못 찾아 재검색을 2회 쓰고 보류(R1·R2): Gate 1을 세 번 지나 force_hold",
+        "근거를 못 찾아 보류(R1·R2): 재검색 상한을 넘었거나 Supervisor가 보류를 골라 force_hold (Gate 1·Gate 2 어느 쪽 뒤든)",
         frozenset({"HOLD"}),
-        [[*_CORE, *_retry_cycles(MAX_RETRIES), "force_hold", *_TAIL]],
+        _paths("not_found"),
     ),
     "hold_gate1": Profile(
-        "Gate 1이 바로 보류로 끝냄(R3·R6·R7 등): 추론에 가지 않음",
+        "Gate 1이 보류로 끝냄(R3·R6·R7 등): 처음 검색 뒤 또는 재검색 뒤",
         frozenset({"HOLD"}),
-        [[*_CORE, *_retry_cycles(r), *_TAIL] for r in range(MAX_RETRIES + 1)],
+        _paths("gate1_hold"),
     ),
     "hold_early": Profile(
-        "Gate 1 앞에서 보류(R4 날짜·기간): 해석 직후 또는 기간 확인에서 출력 레일로",
-        frozenset({"HOLD"}),
-        [["input_rail", "interpret", "output_rail"], ["input_rail", "interpret", "search", "check_period", "output_rail"]],
-    ),
-    "hold_citation": Profile(
-        "재작성 1회 뒤에도 인용이 맞지 않아 보류(R5)",
+        "Gate 1 앞에서 보류(R4 날짜·기간): 해석 직후 또는 기간 확인(첫 검색이나 재검색 뒤)에서 출력 레일로",
         frozenset({"HOLD"}),
         [
-            [*_CORE, *_retry_cycles(r), w, "gate2", "count_rewrite", w, "gate2", "force_hold", *_TAIL]
-            for r in range(MAX_RETRIES + 1)
-            for w in ("reasoning", "law_writer")
+            ["input_rail", "interpret", "output_rail"],
+            ["input_rail", "interpret", "search", "check_period", "output_rail"],
+            *_paths("period"),
         ],
+    ),
+    "hold_citation": Profile(
+        "재작성 1회 뒤에도 인용이 맞지 않아 보류(R5): 재작성을 쓴 뒤 Gate 2 다음에 force_hold",
+        frozenset({"HOLD"}),
+        _paths("citation"),
     ),
 }
 
