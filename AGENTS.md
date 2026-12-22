@@ -14,8 +14,11 @@
 | `CITES`가 인용하는 조문은 과거 버전이 있거나 `KNOWN_GAPS`에 이유와 함께 적는다 | 과거 기준일 질문이 현행뿐인 조문 때문에 R4로 보류됨 (`members/verify/DEVLOG.md` 2단계, 6건) | `tests/shared/graph/test_law_coverage.py` | 시험 |
 | manifest의 과거 버전은 조문별로 시작일 순으로 이어지고 현재 버전 시행일에서 끝나야 한다. 어긋나면 적재를 멈춘다 | Aura에만 있는 과거 버전이 DB를 새로 적재하면 빠짐 | `shared/graph/law.py`의 `_past_versions`, `tests/shared/graph/test_law_past_versions.py` | 코드 |
 | Aura에 쓰는 스크립트는 `--write`와 접속 호스트 확인(`--confirm-host`) 없이는 쓰지 않는다 | 적재 승인과 대상 불일치 위험 (12/19, 12/20) | `shared/graph/run_load.py`, `shared/graph/load_contains.py` | 코드 |
-| 지금 상태(PR 병합 여부, 코드의 현재 동작)를 말하기 전에 `git fetch` 후 `origin/main`과 PR 본문을 읽는다. 낡은 작업 폴더를 믿지 않는다 | 같은 세션에서 낡은 폴더로 4번 틀리게 말함(검색 도구 "빈 껍데기", #119 병합 여부, `search.md` 모순, R1·R2 RETRY) | **없음.** 판단 규칙이라 사람이 확인해야 함 | 문서 |
+| 문서·PR·승인 댓글에 적는 연결 건수는 원천 CSV에서 센 값을 쓴다(손으로 세지 않는다) | `PEA` 10건이라 전달됐으나 #141 파일은 19건 (12/22), `-03`에도 9행이라는 #136 정정 | `members/verify/tools/link_counts.py`(`python -m members.verify.tools.link_counts ING-…`), `members/verify/tests/test_link_counts.py` | 코드 |
+| 지금 상태(PR 병합 여부, 코드의 현재 동작)를 말하기 전에 `git fetch` 후 `origin/main`과 PR 본문을 읽는다. 낡은 작업 폴더를 믿지 않는다 | 같은 세션에서 낡은 폴더로 4번 틀리게 말함(검색 도구 "빈 껍데기", #119 병합 여부, `search.md` 모순, R1·R2 RETRY); 12/22 같은 버그를 이미 #159가 고쳤는데 새로 고침 | **없음.** 판단 규칙이라 사람이 확인해야 함 | 문서 |
 
 ## 아직 집행하지 못하는 것
 - 문서 문장이 코드의 현재 동작과 맞는지(예: "Supervisor를 시연하지 않는다"): 경로가 있는지만 확인할 수 있고 문장의 사실은 검사하지 못합니다.
 - `KNOWN_GAPS` 이유(원천 건수 등)의 사실성.
+- 코드 모양(`ruff format --check`): CI는 `ruff check .`만 돌립니다(`.github/workflows/ci.yml`). 12/22 기준 추적 `.py` 162개 중 124개가 형식 검사를 통과하지 못하고, 줄 길이만 120으로 늘려도 104개가 남아 설정만으로는 풀리지 않습니다(`ruff format --check --no-cache $(git ls-files '*.py')`로 확인). 건드린 파일마다 전체가 다시 정리돼 PR끼리 충돌하므로 프리즈(12/23) 뒤에 한 번에 정리합니다. 그때까지는 바꾼 줄만 직접 확인합니다.
+- 검토 결론을 작업 명세·원천과 대조했는지: #156의 S1 미대조, #132·#142 정정처럼 단정이 뒤늦게 고쳐진 사례가 있으나 코드로는 막지 못합니다. 리뷰 댓글에 읽은 것(`파일:줄`)과 읽지 않은 것을 나눠 적습니다.
