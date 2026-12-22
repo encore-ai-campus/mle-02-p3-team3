@@ -367,7 +367,7 @@ class _EmptyDriver:
 
 @pytest.mark.parametrize("requested", ["graph", "vector", "hybrid"])
 def test_retrieval_records_the_method_actually_used(monkeypatch, requested):
-    """벡터 검색이 아직 없으므로, 무엇을 요청받았든 그래프로 찾았으면 graph로 적습니다."""
+    """경로에 이어진 청크가 없으면 벡터 순위로 할 일이 없어, 무엇을 요청받았든 graph로 적습니다."""
     monkeypatch.setattr(agent, "_graph_driver", lambda: _EmptyDriver())
     decision = {"point": "first_search", "action": "search", "search_mode": requested}
     state = {"question": "에보디아민 반입되나요?", "decisions": [Decision(**decision)]}
