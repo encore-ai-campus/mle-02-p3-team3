@@ -146,8 +146,11 @@ Supervisor의 결정과 실제 실행을 한 질문 단위로 대조하면서 �
 ### 4.1 12/22 측정 (골든 16문항, 규칙표 Supervisor)
 
 - 조건: `origin/main` `6544e67`(#172 포함), 로컬 캐시 파일 없음, 입력 레일 2층 켬, 질문 분해 켬, `check_trajectory --pipeline graph --supervise --split --langfuse`. OpenAI 채팅 30회. 개발용(골든) 문항이고 시험용이 아닙니다.
-- 결과: **경로 일치율 0.75 (12/16)**, 판정 일치율 1.0 (16/16), 작업자 호출 평균 4.0회(최대 5), 불변식 위반 0건, 실행 오류 0건. 1층 거절(`g10`)은 작업자 호출 0건입니다.
-- **어긋난 4개: `g05`~`g08`(`hold_not_found` 유형).** 기대 경로는 `gate1` 뒤 `force_hold`인데 실제는 `search → check_period → gate1 → today_note → output_rail`로, Gate 1이 곧바로 보류로 끝났습니다. 판정(HOLD)은 맞습니다. 현재 `hold_not_found`는 `force_hold`로 닫히는 길만 허용하고 Gate 1 직행 보류는 `hold_gate1` 유형이 받으므로, **시스템 동작보다 기대 유형의 정의가 시스템과 맞지 않는 것으로 보입니다.** 기대 유형을 바꿀지는 `eval/trajectory.py` 담당(종혁님)과 정할 일이라 이 리포트는 0.75를 그대로 적습니다. 바꾼다면 측정에 맞춰 기대를 고친 것이 되지 않도록 사유를 남겨야 합니다.
+- 결과: **경로 일치율 0.75 (12/16)**(측정 당시 기대 유형 기준), 판정 일치율 1.0 (16/16), 작업자 호출 평균 4.0회(최대 5), 불변식 위반 0건, 실행 오류 0건. 1층 거절(`g10`)은 작업자 호출 0건입니다.
+- **어긋난 4개: `g05`~`g08`(당시 `hold_not_found` 유형).** 기대 경로는 `gate1` 뒤 `force_hold`인데 실제는 `search → check_period → gate1 → today_note → output_rail`로, Gate 1이 곧바로 보류로 끝났습니다. 판정(HOLD)은 맞습니다.
+- **원인은 시스템이 아니라 기대 유형의 정의였습니다.** 네 문항의 Langfuse 점수 `hold_reason`이 모두 R1(성분 이름 확인 실패)입니다. R1은 설계상 즉시 보류입니다(`shared/contracts/schemas.py`의 `REASON_DEFINITIONS`, `members/verify/tools/decide_hold.py`의 `decide_gate1`이 재검색 없이 `HOLD`를 냄). 그래서 R1은 `force_hold`를 거치지 않고 Gate 1에서 끝나며, 이 길은 `hold_gate1` 유형입니다. `hold_not_found`는 R2(경로 없음, 재검색 상한)로 한정해야 맞습니다.
+- **조치(별도 PR, `fix/trajectory-r1-expected-type`).** `g05`~`g08`의 유형을 `hold_gate1`로 바꾸고 두 유형의 설명을 고쳤으며, R1이 Gate 1에서 끝나는 길을 확인하는 시험을 더했습니다. 저장된 위 측정 결과를 새 기대로 호출 없이 다시 비교하면 **16/16**입니다. 이것은 측정 결과를 본 뒤 기대를 고친 것이므로, 위 0.75를 원래 값으로 남기고 새 기준은 근거(R1 즉시 보류 정의)와 함께 적습니다. 새 기대 유형으로 다시 잰 값은 아닙니다(**재측정 전**).
+- 같은 원인으로 `integration/supervisor_policy.py`의 결정 ② "R1이면 vector로 이름 후보를 넓히는 fallback"은 Gate 1이 R1을 재시도로 내지 않아 지금은 도달하지 않는 것으로 보입니다. 동작에는 영향이 없어 이번에는 고치지 않았습니다.
 
 | 문항 | 유형 | 판정 | 경로 | 작업자 호출 | trace ID |
 |---|---|---|---|---|---|
@@ -155,10 +158,10 @@ Supervisor의 결정과 실제 실행을 한 질문 단위로 대조하면서 �
 | `g02` | answer | BLOCKED | 일치 | 5 | `e0c0b939f600e618d870284a22b19e74` |
 | `g03` | answer | BLOCKED | 일치 | 5 | `b25ce3fe98cede609a31f3e4e4329539` |
 | `g04` | answer | BLOCKED | 일치 | 5 | `20a6cd3bb34ed7d44d49083da1b9e3d7` |
-| `g05` | hold_not_found | HOLD | **불일치** | 3 | `302ee492d56e122c465d5c2c6032830b` |
-| `g06` | hold_not_found | HOLD | **불일치** | 3 | `233ca700ba1dd40f4177a0bf680f1c8d` |
-| `g07` | hold_not_found | HOLD | **불일치** | 3 | `2c30d19ced937639e0086148199aba34` |
-| `g08` | hold_not_found | HOLD | **불일치** | 3 | `4b3dcbb7d3efa365ee39c90435d492e2` |
+| `g05` | hold_not_found → hold_gate1 | HOLD | 당시 **불일치**, 정정 뒤 일치 | 3 | `302ee492d56e122c465d5c2c6032830b` |
+| `g06` | hold_not_found → hold_gate1 | HOLD | 당시 **불일치**, 정정 뒤 일치 | 3 | `233ca700ba1dd40f4177a0bf680f1c8d` |
+| `g07` | hold_not_found → hold_gate1 | HOLD | 당시 **불일치**, 정정 뒤 일치 | 3 | `2c30d19ced937639e0086148199aba34` |
+| `g08` | hold_not_found → hold_gate1 | HOLD | 당시 **불일치**, 정정 뒤 일치 | 3 | `4b3dcbb7d3efa365ee39c90435d492e2` |
 | `g09` | answer | NOT_LISTED | 일치 | 5 | `1dde2f58aa0c5d2681f67e4174598160` |
 | `g10` | refuse | REFUSED | 일치 | 0 | `c4d733336f0a728ab104370db7ef18da` |
 | `g11` | answer | BLOCKED | 일치 | 5 | `726b2809caa6736eef36dc63c2914e4d` |
@@ -175,7 +178,7 @@ Supervisor의 결정과 실제 실행을 한 질문 단위로 대조하면서 �
 ## 5. 한계
 
 - **Langfuse trace는 12/22 한 번 보낸 21개뿐입니다**(4.1과 사례 1·2의 표). 사례 1의 수정 전(불일치) 상태와 사례 3의 trace는 없습니다. 질문 원문이 OpenAI와 Langfuse(일본 리전)로 나갔고, 보낸 질문은 모두 개발용 문항입니다.
-- 경로 일치율 0.75는 기대 유형 정의 문제(4.1)가 풀리기 전의 값입니다.
+- 경로 일치율 0.75는 기대 유형 정의를 바로잡기 전의 값이고, 바로잡은 기준의 16/16은 같은 결과를 다시 비교한 것이지 다시 잰 값이 아닙니다(4.1).
 - 사례 1~2의 수치는 질문 8~9개의 기록이라 일반화하지 않습니다.
 - 사례 3은 실제 질문으로 재현하지 못했습니다.
 - 결정 ②(재검색)가 열리는 실제 질문을 찾지 못했습니다. 이 길의 효과는 측정 전입니다.
