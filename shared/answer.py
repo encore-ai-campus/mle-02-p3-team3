@@ -70,12 +70,33 @@ def article_label(article_version_id: str) -> str | None:
 def article_sentence(rule_id: str, article_version_id: str) -> str:
     """kind="article" 문장 틀입니다. 근거(basis) 답변에서 규칙(호)이 가리키는 상위 법 조문 하나를 말합니다.
 
+    한 규칙이 여러 조문을 가리킬 수 있어("44조의3①-1"은 마약류 관리에 관한 법률 제2조와 제5조의2), 조문 하나가 유일한 근거라고
+    읽히지 않게 "~ 중에는 다음이 있습니다"로 씁니다. 조문마다 한 문장입니다.
     ID만으로 문장이 정해지므로, 검증은 검색 경로의 (rule_id, 조문 버전 ID)로 같은 문장을 다시 만들어 대조할 수 있습니다.
     이름을 만들 수 없으면 버전 ID만 씁니다.
     """
     label = article_label(article_version_id)
     target = f"{label}({article_version_id})" if label else article_version_id
-    return f"규칙 {rule_id}의 상위 법 근거 조문은 {target}입니다."
+    return f"규칙 {rule_id}의 상위 법 근거 조문 중에는 다음이 있습니다: {target}."
+
+
+# 시행규칙 제44조의3이 인용하지만 근거가 아니라 "제외"나 "면제"의 대상으로 적은 조문입니다(규칙 ID, 법령 키, 조).
+# 원문 대조(2026-09-30 시행본): ①-2는 약사법 제2조제4호·제5호를 근거로 하고 "식품위생법 제2조제1호에 따른 식품 및 건강기능식품에 관한
+# 법률 제3조제1호에 따른 건강기능식품의 원료·성분은 제외한다"고 적었고, ①-6은 "제27조제1항제10호가목에 따른 서류를 제출한 경우는
+# 제외한다"고 적었습니다. 이 조문들은 상위 법 근거 문장으로 말하지 않습니다(`shared/graph/law.py`의 CITES에는 그대로 있습니다).
+NOT_BASIS_ARTICLES: frozenset[tuple[str, str, str]] = frozenset(
+    {
+        ("44조의3①-2", "FOOD_SANIT", "제2조"),
+        ("44조의3①-2", "HEALTH_FOOD", "제3조"),
+        ("44조의3①-6", "IMPORT_RULE", "제27조"),
+    }
+)
+
+
+def is_basis_article(rule_id: str, article_version_id: str) -> bool:
+    """규칙이 인용한 조문이 근거 조문인지 봅니다. 제외·면제로만 인용된 조문이면 False입니다. 형식을 모르는 ID는 True로 둡니다."""
+    match = _ARTICLE_VERSION_ID.match(article_version_id)
+    return match is None or (rule_id, match.group(1), match.group(2)) not in NOT_BASIS_ARTICLES
 
 
 def _sentence_key(text: str) -> str:
