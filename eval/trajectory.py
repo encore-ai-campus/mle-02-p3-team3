@@ -82,6 +82,7 @@ class Profile:
     description: str
     statuses: frozenset[str]  # 이 유형 문항의 expected_status로 허용하는 값(유형 표 점검용)
     paths: list[list[str]] = field(default_factory=list)
+    excluded_reasons: frozenset[str] = frozenset()  # 이 유형으로 적으면 안 되는 대표 사유(유형 표 점검용)
 
 
 PROFILES: dict[str, Profile] = {
@@ -106,12 +107,15 @@ PROFILES: dict[str, Profile] = {
         [[*_ENTRIES[1], "output_rail"]],
     ),
     "hold_not_found": Profile(
-        "근거를 못 찾아 보류(R1·R2): 재검색 상한을 넘었거나 Supervisor가 보류를 골라 force_hold (Gate 1·Gate 2 어느 쪽 뒤든)",
+        "근거를 못 찾아 보류(R2, 또는 Gate 2가 다시 찾게 한 뒤의 R1): 재검색 상한을 넘었거나 Supervisor가 보류를 골라 force_hold"
+        " (Gate 1·Gate 2 어느 쪽 뒤든)",
         frozenset({"HOLD"}),
         _paths("not_found"),
+        # 처음 검색에서 성분을 확정하지 못한 R1은 decide_gate1이 재검색 없이 곧바로 보류합니다(R1 "즉시 보류") → hold_gate1
+        excluded_reasons=frozenset({"R1"}),
     ),
     "hold_gate1": Profile(
-        "Gate 1이 보류로 끝냄(R3·R6·R7 등): 처음 검색 뒤 또는 재검색 뒤",
+        "Gate 1이 보류로 끝냄(R1·R3·R6·R7 등): 처음 검색 뒤 또는 재검색 뒤",
         frozenset({"HOLD"}),
         _paths("gate1_hold"),
     ),

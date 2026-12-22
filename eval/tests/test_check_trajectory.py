@@ -50,6 +50,14 @@ def test_profile_must_fit_the_expected_status():
         paired_items([item("g1", "NOT_LISTED")], {"g1": "refuse"})
 
 
+def test_r1_hold_must_not_be_a_not_found_profile():
+    # R1(성분 미확인)은 Gate 1이 재검색 없이 곧바로 보류합니다(decide_gate1). force_hold로 닫히는 hold_not_found가 아니라 hold_gate1입니다.
+    r1 = item("g1", "HOLD", expected_reasons=["R1"])
+    with pytest.raises(TrajectorySetError, match="g1.*hold_not_found.*R1"):
+        paired_items([r1], {"g1": "hold_not_found"})
+    assert paired_items([r1], {"g1": "hold_gate1"}) == [(r1, "hold_gate1")]
+
+
 def test_unknown_profile_unknown_id_and_missing_item_are_all_reported():
     with pytest.raises(TrajectorySetError) as error:
         paired_items([item("g1"), item("g2")], {"g1": "nope", "zz": "answer"})
