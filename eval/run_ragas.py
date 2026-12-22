@@ -93,6 +93,7 @@ def _reproduction_meta(judge_model: str, judge_repeats: int) -> dict:
         "embedding_model": EMBEDDING_MODEL,
         "commit": commit,
         "judge_repeats": judge_repeats,
+        "judged_text": "화면 답에서 주장 표시 [cN]·원문 인용 줄·출처 줄·법률 고지문을 뺀 본문(eval.ragas_adapter.judged_response)",
     }
 
 
@@ -140,7 +141,7 @@ def _ragas_report(
     for batch_index, samples in enumerate(batches):
         rows = {
             sample["id"]: {"id": sample["id"], "kind": sample["kind"], "status": sample["status"], "repeat": batch_index,
-                           "question": sample["user_input"], "response": sample["response"],
+                           "question": sample["user_input"], "response": sample["response"], "shown_answer": sample["shown_answer"],
                            "retrieved_contexts": sample["retrieved_contexts"], "scores": {}}
             for sample in samples
         }

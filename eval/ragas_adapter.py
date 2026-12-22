@@ -5,6 +5,7 @@
 """
 
 import asyncio
+import re
 from collections import Counter
 from collections.abc import Mapping
 from typing import Any
@@ -20,13 +21,49 @@ class RagasUnavailable(RuntimeError):
 
 
 def _contexts(retrieval: RetrievalResult) -> list[str]:
-    """답변이 ID로 가리키므로 근거에도 ID를 붙이고, 판정에 쓴 지정 경로를 문장으로 더합니다."""
-    paths = [
-        f"지정 이력: 성분 {path.edge.ingredient_id}은(는) 반입차단 성분으로 지정되었고 지정 근거 규칙은 {path.edge.rule_id}입니다. "
-        f"지정일 {path.edge.valid_from or '미상'}, 해제일 {path.edge.valid_to or '없음'}."
-        for path in retrieval.paths
-    ]
+    """답변이 ID로 가리키므로 근거에도 ID를 붙이고, 판정에 쓴 지정 경로를 문장으로 더합니다.
+
+    경로 문장에는 규칙이 BASED_ON으로 이어진 조문 버전도 적습니다. 근거(basis) 답의 조문 문장은 이 그래프 관계로 만든 것이라,
+    빼면 답을 만든 쪽이 받은 근거보다 좁은 근거로 판정하게 됩니다(Day 29 59-2: 실제로 받은 근거로 평가).
+    """
+    from shared.answer import article_label
+
+    versions = {e.evidence_id for e in retrieval.nodes if e.source == "law_article"}
+    paths = []
+    for path in retrieval.paths:
+        edge = path.edge
+        linked = [i for i in dict.fromkeys(path.node_ids) if i in versions and i != edge.rule_id]
+        sentence = (
+            f"지정 이력: 성분 {edge.ingredient_id}은(는) 반입차단 성분으로 지정되었고 지정 근거 규칙은 {edge.rule_id}입니다. "
+            f"지정일 {edge.valid_from or '미상'}, 해제일 {edge.valid_to or '없음'}."
+        )
+        if linked:
+            names = ", ".join(f"{article_label(i)}({i})" if article_label(i) else i for i in linked)
+            sentence += f" 그래프 경로에서 규칙 {edge.rule_id}은(는) 근거 관계(BASED_ON)로 다음 상위 법 조문 버전에 이어져 있습니다: {names}."
+        paths.append(sentence)
     return paths + [f"[{e.evidence_id}] {e.text}" for e in [*retrieval.chunks, *retrieval.nodes]]
+
+
+_CLAIM_MARK = re.compile(r"\s*\[c\d+\]")
+_CODE_LINES = ("원문:", "출처:")
+
+
+def judged_response(answer: str) -> str:
+    """faithfulness·answer relevancy가 판정할 답의 본문입니다. 화면 답에서 코드가 붙인 부분을 뺍니다.
+
+    빼는 것: 주장 표시 [cN], law 답의 원문 인용 줄("원문:", 원문을 코드가 잘라 붙여 늘 근거와 같음), 출처 줄("출처:", 조문·URL·시행일),
+    법률 고지문. 남는 것은 판정·근거 답의 틀 문장과 law 답의 설명 문장입니다. 수업(Day 29 59-2)도 출처 표기를 지우고 내용만 판정하며,
+    출처와 문장의 연결은 코드 관문(Gate 2 인용 ID, law 관문 L1~L3)이 따로 검사합니다.
+    """
+    from shared.answer import LAW_DISCLAIMER
+
+    kept = []
+    for line in answer.splitlines():
+        stripped = line.strip()
+        if not stripped or stripped.startswith(_CODE_LINES) or stripped == LAW_DISCLAIMER:
+            continue
+        kept.append(_CLAIM_MARK.sub("", stripped))
+    return " ".join(kept).strip()
 
 
 # 사용자에게 답이 나간 상태입니다. 보류·거절·재시도로 끝난 문항은 초안이 남아 있어도 사용자가 본 답이 아니라서 재지 않습니다.
@@ -78,7 +115,7 @@ def final_statuses(items: list[GoldenItem], states: list[GraphState]) -> dict[st
 def build_samples(items: list[GoldenItem], states: list[GraphState]) -> list[dict]:
     """사용자에게 답이 나간 채점 단위만 RAGAS 입력(질문, 답변, 검색된 근거 문장, 정답)으로 바꿉니다.
 
-    답은 출력 레일까지 지난 최종 초안입니다. 최종 상태가 BLOCKED·NOT_LISTED·ANSWERED가 아니면 건너뜁니다
+    답은 출력 레일까지 지난 최종 초안이며, 판정에는 코드가 붙인 표시·인용·출처·고지를 뺀 본문(judged_response)을 씁니다. 최종 상태가 BLOCKED·NOT_LISTED·ANSWERED가 아니면 건너뜁니다
     (Gate 2가 반려해 보류된 초안이나 law 근거 없음의 고지문만 있는 초안은 사용자에게 보인 답이 아닙니다).
     필드 이름은 RAGAS 단일 턴 표본(user_input, response, retrieved_contexts, reference) 기준입니다.
     """
@@ -90,14 +127,15 @@ def build_samples(items: list[GoldenItem], states: list[GraphState]) -> list[dic
             retrieval = _as(RetrievalResult, _get(unit, "retrieval"))
             if verdict is None or verdict.status not in ANSWER_STATUSES:
                 continue
-            if draft is None or not draft.answer.strip() or retrieval is None:
+            if draft is None or retrieval is None or not judged_response(draft.answer):
                 continue
             samples.append({
                 "id": unit_id,
                 "kind": answer_kind(unit),
                 "status": verdict.status,
                 "user_input": question,
-                "response": draft.answer,
+                "response": judged_response(draft.answer),
+                "shown_answer": draft.answer,
                 "retrieved_contexts": _contexts(retrieval),
                 "reference": item.ground_truth,
             })

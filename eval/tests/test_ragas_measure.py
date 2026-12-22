@@ -170,3 +170,48 @@ def test_score_pairs_judges_good_and_bad_with_the_same_metric():
     by_metric = {row["metric"]: row for row in rows}
     assert (by_metric["faithfulness"]["good_score"], by_metric["faithfulness"]["bad_score"]) == (1.0, 0.5)
     assert by_metric["answer_relevancy"]["good_score"] is None and by_metric["answer_relevancy"]["errors"]
+
+
+# --- 판정할 본문과 근거: 코드가 붙인 부분은 빼고, 답을 만든 그래프 관계는 넣는다 -----------------------------------
+
+
+def test_judged_text_drops_claim_marks_quote_source_lines_and_disclaimer():
+    from eval.ragas_adapter import judged_response
+    from shared.answer import LAW_DISCLAIMER
+
+    law = (
+        "지정 기준은 총리령으로 정합니다 [c1].\n"
+        '  원문: "④ … 총리령으로 정한다."\n'
+        "  출처: 제25조의3 (DOC-1) (https://www.law.go.kr/x), 시행일 2026-10-08\n"
+        f"{LAW_DISCLAIMER}"
+    )
+    assert judged_response(law) == "지정 기준은 총리령으로 정합니다."
+    template = "2026-12-15 기준 성분 ING-1은 지정되어 있습니다 [c1]. 성분 ING-1의 지정 근거 규칙은 R입니다 [c2]."
+    assert judged_response(template) == "2026-12-15 기준 성분 ING-1은 지정되어 있습니다. 성분 ING-1의 지정 근거 규칙은 R입니다."
+
+
+def test_sample_keeps_the_shown_answer_and_judges_the_body():
+    state = _state("BLOCKED")
+    [sample] = build_samples([_item(0)], [state])
+    assert sample["shown_answer"] == state["draft"].answer
+    assert "[c" not in sample["response"]
+
+
+def test_contexts_state_the_rule_to_article_relation_the_answer_used():
+    """근거 답의 조문 문장은 규칙 → 조문 버전(BASED_ON) 관계로 만든 것이라, 그 관계도 판정 근거에 들어가야 합니다."""
+    from datetime import date
+
+    from eval.ragas_adapter import _contexts
+    from shared.contracts.schemas import Evidence
+
+    retrieval = _state()["retrieval"]
+    version = "LAW-PHARM-제2조-ALL-20261112"
+    path = retrieval.paths[0]
+    retrieval = retrieval.model_copy(update={
+        "nodes": [*retrieval.nodes, Evidence(evidence_id=version, source="law_article", text="약사법 제2조", effective_date=date(2024, 1, 1))],
+        "paths": [path.model_copy(update={"node_ids": [*path.node_ids, version]})],
+    })
+
+    sentence = _contexts(retrieval)[0]
+    assert f"규칙 {path.edge.rule_id}" in sentence and f"약사법 제2조({version})" in sentence
+    assert "DOC-MOLEG" not in sentence.split("BASED_ON")[1]  # 경로 위의 조문 청크는 조문 버전으로 적지 않습니다

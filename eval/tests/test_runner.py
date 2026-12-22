@@ -153,7 +153,8 @@ def test_ragas_samples_skip_items_without_a_draft():
     assert samples[0]["user_input"] == "q" and samples[0]["retrieved_contexts"]
     edge = answered["retrieval"].paths[0].edge
     assert any(edge.ingredient_id in c and edge.rule_id in c for c in samples[0]["retrieved_contexts"])
-    assert samples[0]["response"] == answered["draft"].answer
+    assert samples[0]["shown_answer"] == answered["draft"].answer  # 화면 답은 그대로 남기고
+    assert "[c" not in samples[0]["response"]  # 판정에는 주장 표시를 뺀 본문을 씁니다
 
 
 def test_exclude_holdout_drops_test_items_before_running(tmp_path):
