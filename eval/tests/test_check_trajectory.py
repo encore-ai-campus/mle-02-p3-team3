@@ -196,3 +196,79 @@ def test_split_state_is_read_from_parts_and_counts_as_a_status_mismatch():
     assert not row["status_ok"]
     assert (row["retries"], row["rewrites"]) == (2, 1)  # 하위 질문 중 가장 큰 값으로 상한을 봅니다
     assert row["decisions"] == ["split:split:None:rule", "part1/first_search:search:graph:rule"]
+
+
+# --- 작업자 호출을 노드 호출 수로 세기 (분해한 질문의 하위 질문 포함) -------------------------------------------------
+
+
+def _split_nodes():
+    from datetime import date
+
+    from shared.contracts.schemas import Interpretation
+
+    two = Interpretation(included=["에보디아민", "실데나필"], question_type="status")
+    return {
+        "interpret": lambda s: {"interpretation": two, "as_of": date(2026, 1, 15), "verdict": None},
+        "search": lambda s: {"retrieval": None},
+        "gate1": lambda s: {"verdict": None},
+        "reasoning": lambda s: {"draft": None},  # 하위 질문 결과(PartResult)에 담기므로 초안은 비웁니다
+        "gate2": lambda s: {"verdict": Verdict(status="NOT_LISTED")},
+    }
+
+
+def _graph_run(split):
+    from eval.check_trajectory import counting_nodes, graph_run
+    from integration.supervisor import build_graph
+
+    nodes, calls = counting_nodes(_split_nodes())
+    graph = build_graph(nodes, supervise=True, split=split, decompose=lambda q: ["에보디아민은?", "실데나필은?"])
+    return graph_run(graph, calls, uses_interpret=True)
+
+
+def test_worker_calls_add_up_the_sub_questions_that_the_trace_does_not_show():
+    state, tokens, trace_id, workers = _graph_run(split=True)(item("a", "BLOCKED"))
+    assert len(state["parts"]) == 2 and "run_parts" in tokens and trace_id is None
+    # 부모: interpret 1. 하위 질문마다 interpret·search·gate1·reasoning·gate2 5회 → 1 + 2×5
+    assert workers == 11
+    row = evaluate([(item("a", "BLOCKED"), "answer")], _graph_run(split=True))["rows"][0]
+    assert row["workers"] == 11 and row["parts"] == 2
+
+
+def test_counted_workers_equal_the_trace_count_when_nothing_is_split():
+    run = _graph_run(split=False)
+    state, tokens, _, workers = run(item("a", "NOT_LISTED"))
+    from eval.trajectory import normalize, worker_calls
+
+    assert "parts" not in state or not state["parts"]
+    assert workers == worker_calls(normalize(tokens)) == 5
+
+
+def test_a_run_without_counts_falls_back_to_the_trace():
+    row = evaluate([(item("a"), "answer")], runner({"a": ("NOT_LISTED", ANSWER)}))["rows"][0]
+    assert row["workers"] == 5 and row["parts"] == 0
+
+
+def test_split_option_turns_on_the_supervisor(tmp_path, monkeypatch):
+    import eval.check_trajectory as ct
+
+    seen = {}
+
+    def fake_make_run(kind, supervise, langfuse=False, split=False):
+        seen.update(kind=kind, supervise=supervise, split=split)
+        return runner({"a": ("NOT_LISTED", ANSWER)})
+
+    monkeypatch.setattr(ct, "make_run", fake_make_run)
+    golden = tmp_path / "golden.jsonl"
+    golden.write_text(json.dumps({"id": "a", "question": "q", "ground_truth": "x", "expected_status": "NOT_LISTED"}) + "\n", encoding="utf-8")
+    profiles = tmp_path / "set.jsonl"
+    profiles.write_text('{"id":"a","profile":"answer"}\n', encoding="utf-8")
+    out = tmp_path / "out.json"
+    assert ct.main(["--golden", str(golden), "--set", str(profiles), "--out", str(out), "--split"]) == 0
+    assert seen == {"kind": "graph", "supervise": True, "split": True}
+    meta = json.loads(out.read_text(encoding="utf-8"))["meta"]
+    assert meta["split"] is True and meta["supervise"] is True
+
+
+def test_report_line_names_the_sub_questions():
+    report = evaluate([(item("a", "BLOCKED"), "answer")], _graph_run(split=True))
+    assert "하위 질문 2개(작업자 호출 11회는 하위 질문 포함)" in format_report(report)

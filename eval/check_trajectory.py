@@ -1,6 +1,6 @@
 """그래프를 실제로 돌려 질문이 거친 노드 순서(trajectory)를 질문 유형별 기대 경로와 비교합니다.
 
-    uv run python -m eval.check_trajectory [--pipeline graph|fake_path] [--supervise] [--langfuse] [--out eval/reports/trajectory_<시각>.json]
+    uv run python -m eval.check_trajectory [--pipeline graph|fake_path] [--supervise] [--split] [--langfuse] [--out eval/reports/trajectory_<시각>.json]
 
 - 문항은 골든셋(`shared/data/golden_set.jsonl`)이고, 문항마다 어떤 유형의 경로를 기대하는지는 `eval/trajectory_set.jsonl`에 적습니다.
   유형과 허용 경로는 `eval/trajectory.py`의 PROFILES입니다(정책에서 정한 값이며 시스템이 낸 경로를 베끼지 않습니다).
@@ -11,8 +11,9 @@
   Aura를 읽기 전용으로 조회합니다. `fake_path`는 검색 경로만 검수 완료 4개 성분의 가짜 경로로 바꾸고(배선 확인용) 나머지는 같습니다.
 - 결과 JSON 옆에 같은 이름의 `.md` 디버깅 리포트 틀이 생깁니다. 어긋난 문항마다 재현 질문·trace·갈라진 지점이 채워지고 원인과 수정은 비워 둡니다.
 
-주의: `make_run`은 `build_graph(split=...)`를 켜지 않으므로 이 측정에서는 질문 분해(결정 ④)가 일어나지 않습니다. `parts`를 읽는 코드는
-가짜 State 시험으로만 확인했고, 나뉜 질문의 작업자 호출은 부모 노드만 셉니다(`--split` 옵션과 하위 질문 합산은 후속).
+질문 분해(결정 ④)는 `--split`을 줄 때만 켭니다(Supervisor도 함께 켜짐, `fake_path`는 질문 해석이 없어 나누지 않음). 나뉜 질문은
+하위 질문이 `run_parts` 안에서 돌아 노드 순서에는 부모 노드만 남으므로, 작업자 호출은 노드 호출을 직접 세어 하위 질문까지 합칩니다
+(`counting_nodes`). 나눈 문항은 한 판정을 기대하는 유형과 경로·판정이 모두 어긋난 것으로 셉니다(분해 유형은 아직 없음).
 
 시험용 문항은 이 스크립트가 읽지 않습니다. 12/22 측정 전까지 시험용(`*_test_*`)은 열지 않는 약속을 지키기 위해, 문항 파일은 인자로만 받습니다.
 """
@@ -28,6 +29,7 @@ from typing import Any
 from eval.golden import DEFAULT_PATH, GoldenItem, load_golden
 from eval.trajectory import (
     PROFILES,
+    WORKER_NODES,
     invariant_problems,
     judge,
     normalize,
@@ -36,7 +38,8 @@ from eval.trajectory import (
 )
 
 DEFAULT_SET = Path(__file__).resolve().parent / "trajectory_set.jsonl"
-Run = Callable[[GoldenItem], tuple[dict, list[str], str | None]]
+# (State, 노드 순서, trace_id[, 작업자 호출 수]). 넷째 값이 없으면 노드 순서로 작업자 호출을 셉니다.
+Run = Callable[[GoldenItem], tuple]
 
 
 class TrajectorySetError(ValueError):
@@ -111,19 +114,22 @@ def evaluate(pairs: list[tuple[GoldenItem, str]], run: Run) -> dict:
         row: dict[str, Any] = {
             "id": item.id, "question": item.question, "profile": profile, "expected_status": item.expected_status,
             "actual_status": None, "status_ok": False, "tokens": [], "matched": False, "workers": None,
-            "retries": 0, "rewrites": 0, "decisions": [], "problems": [], "error": None, "trace_id": None,
+            "retries": 0, "rewrites": 0, "parts": 0, "decisions": [], "problems": [], "error": None, "trace_id": None,
             "diverged_at": None, "expected_node": None, "actual_node": None,
         }
         try:
-            state, raw_tokens, trace_id = run(item)
+            state, raw_tokens, trace_id, *counted = run(item)
         except Exception as error:  # noqa: BLE001 — 한 문항의 실패가 측정 전체를 막지 않게 합니다.
             row["error"] = f"실행 실패: {type(error).__name__}"
             rows.append(row)
             continue
         tokens = normalize(raw_tokens)
         verdict = judge(profile, tokens)
+        # 실행 함수가 작업자 노드 호출 수를 세어 줬으면 그 값을 씁니다(하위 질문 포함). 아니면 기록된 노드 순서로 셉니다.
+        workers = counted[0] if counted else worker_calls(tokens)
         row.update(
-            actual_status=_status(state), tokens=tokens, matched=verdict.matched, workers=worker_calls(tokens),
+            actual_status=_status(state), tokens=tokens, matched=verdict.matched, workers=workers,
+            parts=len(state.get("parts") or []),
             retries=_count(state, "retries"), rewrites=_count(state, "rewrites"), decisions=_decision_rows(state),
             problems=invariant_problems(tokens), trace_id=trace_id, diverged_at=verdict.diverged_at,
             expected_node=verdict.expected_node, actual_node=verdict.actual_node,
@@ -162,7 +168,8 @@ def format_report(report: dict) -> str:
             continue
         where = f"{row['diverged_at']}번째 노드: 기대 {row['expected_node']} / 실제 {row['actual_node']}" if row["diverged_at"] is not None else ""
         status = _status_mismatch(row) if not row["status_ok"] else ""
-        details = " · ".join(filter(None, [where, status, *row["problems"]]))
+        parts = f"하위 질문 {row['parts']}개(작업자 호출 {row['workers']}회는 하위 질문 포함)" if row.get("parts") else ""
+        details = " · ".join(filter(None, [where, status, parts, *row["problems"]]))
         lines.append(f"  {row['id']} [{row['profile']}] {details}")
         lines.append(f"      실제: {' > '.join(row['tokens']) or '-'}")
     return "\n".join(lines)
@@ -198,22 +205,28 @@ def debug_report(report: dict) -> str:
     return "\n".join(out)
 
 
-def make_run(kind: str, supervise: bool, langfuse: bool = False) -> Run:
-    """실제 그래프를 `run_traced`로 돌려 State와 노드 순서와 trace_id를 돌려주는 실행 함수를 만듭니다."""
-    from functools import partial
+def counting_nodes(nodes: dict[str, Callable]) -> tuple[dict[str, Callable], list[int]]:
+    """작업자 노드(WORKER_NODES)를 호출 수를 세는 함수로 감쌉니다. 돌려준 목록의 [0]이 지금까지의 호출 수입니다.
 
-    from integration.supervisor import build_graph, default_nodes, initial_state
+    질문을 나누면 하위 질문은 `run_parts` 안에서 하위 그래프로 돌아 추적 기록(span)에 노드가 남지 않습니다. 같은 노드 함수를
+    하위 그래프도 쓰므로, 노드 호출을 직접 세면 하위 질문의 작업자 호출까지 합쳐집니다.
+    """
+    calls = [0]
+
+    def counted(fn: Callable) -> Callable:
+        def node(state):
+            calls[0] += 1
+            return fn(state)
+
+        return node
+
+    return {name: counted(fn) if name in WORKER_NODES else fn for name, fn in nodes.items()}, calls
+
+
+def graph_run(graph: Any, calls: list[int], uses_interpret: bool, langfuse: bool = False) -> Run:
+    """그래프를 `run_traced`로 돌려 (State, 노드 순서, trace_id, 작업자 호출 수)를 돌려주는 실행 함수를 만듭니다."""
+    from integration.supervisor import initial_state
     from integration.tracing import default_sink, run_traced
-
-    nodes = None
-    if kind == "fake_path":
-        from eval.fake_paths import with_fake_paths
-        from eval.pipelines import _without_graph
-
-        nodes = default_nodes()
-        nodes["search"] = with_fake_paths(partial(_without_graph, nodes["search"]))
-    graph = build_graph(nodes, supervise=supervise)
-    uses_interpret = nodes is None or "interpret" in nodes
 
     class Tee:
         def __init__(self):
@@ -227,12 +240,37 @@ def make_run(kind: str, supervise: bool, langfuse: bool = False) -> Run:
 
     def run(item: GoldenItem):
         sink = Tee()
+        before = calls[0]
         start = initial_state(item.question, item.as_of, read_question=not uses_interpret)
         state = run_traced(graph, start, sink=sink)
         record = sink.records[-1]
-        return state, [span.name for span in record.spans], record.trace_id if sink.langfuse else None
+        trace_id = record.trace_id if sink.langfuse else None
+        return state, [span.name for span in record.spans], trace_id, calls[0] - before
 
     return run
+
+
+def make_run(kind: str, supervise: bool, langfuse: bool = False, split: bool = False) -> Run:
+    """실제 그래프를 돌리는 실행 함수를 만듭니다. split=True면 결정 ④(질문 분해)를 켭니다(supervise가 필요합니다)."""
+    from functools import partial
+
+    from integration.supervisor import build_graph, default_law_writer, default_nodes
+
+    nodes = default_nodes()
+    nodes["law_writer"] = default_law_writer()
+    if kind == "fake_path":
+        from eval.fake_paths import with_fake_paths
+        from eval.pipelines import _without_graph
+
+        # 가짜 경로는 질문 해석(LLM) 없이 단어 규칙 시점 확인을 씁니다. 해석이 없으면 결정 ④도 생기지 않습니다.
+        nodes["search"] = with_fake_paths(partial(_without_graph, nodes["search"]))
+    else:
+        from members.reasoning.agent import interpret_node
+
+        nodes["interpret"] = interpret_node
+    nodes, calls = counting_nodes(nodes)
+    graph = build_graph(nodes, supervise=supervise or split, split=split)
+    return graph_run(graph, calls, uses_interpret="interpret" in nodes, langfuse=langfuse)
 
 
 def main(argv: list[str] | None = None, run: Run | None = None) -> int:
@@ -242,12 +280,17 @@ def main(argv: list[str] | None = None, run: Run | None = None) -> int:
     ap.add_argument("--pipeline", choices=("graph", "fake_path"), default="graph")
     ap.add_argument("--supervise", action="store_true", help="결정 지점에서 Supervisor(규칙표)가 고르게 합니다")
     ap.add_argument("--langfuse", action="store_true", help="같은 기록을 Langfuse에도 보냅니다(키가 있을 때)")
+    ap.add_argument("--split", action="store_true", help="결정 ④(질문 분해)를 켭니다. Supervisor도 함께 켜집니다")
     ap.add_argument("--out", type=Path, default=None)
     args = ap.parse_args(argv)
+    supervise = args.supervise or args.split
 
     pairs = paired_items(load_golden(args.golden), load_profiles(args.set))
-    report = evaluate(pairs, run or make_run(args.pipeline, args.supervise, args.langfuse))
-    report["meta"] = {"pipeline": args.pipeline, "supervise": args.supervise, "at": datetime.now().isoformat(timespec="seconds")}
+    report = evaluate(pairs, run or make_run(args.pipeline, supervise, args.langfuse, args.split))
+    report["meta"] = {
+        "pipeline": args.pipeline, "supervise": supervise, "split": args.split,
+        "at": datetime.now().isoformat(timespec="seconds"),
+    }
     sys.stdout.reconfigure(encoding="utf-8")
     print(format_report(report))
     out = args.out or Path("eval/reports") / f"trajectory_{datetime.now():%Y%m%d_%H%M%S}.json"
