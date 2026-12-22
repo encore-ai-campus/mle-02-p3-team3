@@ -3,7 +3,7 @@
     uv run python -m eval.check_question_type [--repeat 3] [--out eval/reports/question_type_<시각>.json]
 
 문장 세트(eval/interpretation_set.jsonl)는 구현자가 쓴 것이라 지시문을 맞춰 가며 점수가 오르기 쉽습니다.
-구현자가 아닌 사람이 쓴 문장으로 다시 확인하기 전에는 최종 성능으로 쓰지 않습니다(12/21 종혁 님 30문장).
+구현자가 아닌 사람이 쓴 문장(eval/question_type_independent.jsonl, `--set`으로 지정)으로 다시 확인하기 전에는 최종 성능으로 쓰지 않습니다.
 
 실제 OpenAI를 부르며(키는 shared/llm.py가 .env에서 읽음) 질문 문장이 전송됩니다. 키가 없으면 해석 실패로 셉니다.
 """
@@ -24,6 +24,8 @@ from members.reasoning.tools.interpret_question import (
 )
 
 DEFAULT_SET = Path(__file__).resolve().parent / "interpretation_set.jsonl"
+# 구현자가 아닌 사람(종혁)이 지시문을 보지 않고 쓴 문장입니다. 지시문을 고치는 쪽은 이 파일을 열어 보지 않습니다.
+INDEPENDENT_SET = Path(__file__).resolve().parent / "question_type_independent.jsonl"
 TYPES = ("status", "basis", "law", "unclear")
 TODAY = date(2026, 12, 19)  # 시점 해석이 날짜에 흔들리지 않도록 고정합니다. 이 도구는 질문 유형만 잽니다.
 

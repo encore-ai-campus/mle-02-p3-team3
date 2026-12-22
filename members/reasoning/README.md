@@ -51,6 +51,21 @@ LLM이 하는 일은 **질문 속 이름과 시점을 옮기는 것까지**입�
 - 실제 호출을 확인하려면 `.env`에 `OPENAI_API_KEY`가 필요합니다(`uv run python -m shared.llm`, 사용법은 `shared/llm.py` 참고). 질문 원문이 OpenAI로 전달되니 실제 사용자 입력에는 쓰기 전에 확인하세요.
 - Windows에서 `PermissionError`가 나면 `--basetemp`와 `-p no:cacheprovider`를 붙입니다.
 
+## 측정 기록
+
+질문 유형(`question_type`) 분류 정확도입니다. 도구는 `eval/check_question_type.py`입니다. 기준일은 2026-12-21입니다.
+
+| 문장 세트 | 쓴 사람 | 표본·호출 | 정확도 | 비고 |
+|---|---|---|---|---|
+| 독립 문장(`eval/question_type_independent.jsonl`, #124) | 유종혁 | 35문장 x 3회, 호출 105회 | 99.0% (104/105) | 지시문을 고치지 않은 상태의 **독립 측정** |
+
+- 유형별 정답: status 30/30, basis 29/30, law 30/30, unclear 15/15. 판정 질문(status·basis)을 law로 본 횟수는 0입니다.
+- 틀린 것은 `jh-ba-09` 하나로, basis 기대인데 3회 중 1회 status로 나온 흔들림입니다. 이 문장은 측정 출력에 노출돼 더 이상 독립 문장이 아닙니다.
+- `jh-ba-09`는 문장을 쓴 종혁이 #124에서 **라벨이 경계라고 표시한 문항**입니다(제품 이름이 들어 있어 status로도 읽힙니다). 틀림이 지시문 탓인지 라벨 탓인지는 이 한 문장으로 판단할 수 없고, 지시문을 이 문장에 맞춰 고치지 않았습니다.
+- 재현: `uv run python -m eval.check_question_type --set eval/question_type_independent.jsonl --repeat 3` (호출 105회, 질문 원문이 OpenAI로 나갑니다). 측정 원본(`eval/reports/question_type_independent_r3.json`)은 커밋하지 않습니다. 리포트에 측정 당시의 커밋과 모델이 남지 않아, 이 숫자를 낸 정확한 상태는 기록되어 있지 않습니다. 다시 잴 때는 `git rev-parse --short HEAD`와 모델 이름(`OPENAI_MODEL`, 없으면 `shared/llm.py`의 기본값 `gpt-6-luna`)을 함께 적습니다.
+- 표본이 35개라 유형별 수치는 오차가 큽니다. 라벨은 문장을 쓴 사람의 판단입니다.
+- 승우가 쓴 72문장(`eval/interpretation_set.jsonl`)은 지시문을 맞춘 개발용이라 최종 성능으로 쓰지 않습니다.
+
 ## 더 읽을 것
 
 - 흐름과 노드 연결: [`integration/README.md`](../../integration/README.md)

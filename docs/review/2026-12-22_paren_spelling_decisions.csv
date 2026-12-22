@@ -1,9 +1,9 @@
 ﻿no,spelling,candidate_canonical_id,name_ko,name_en,how,products,decision,memo,reviewer
 1,은(Silver),ING-000218,은,Silver,std,135,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
-2,5-HTP(5-Hydroxytrytophan),ING-000011,5-하이드록시트립토판,5-Hydroxytryptophan,alias,44,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
+2,5-HTP(5-Hydroxytrytophan),ING-000011,5-하이드록시트립토판,5-Hydroxytryptophan,alias,44,MATCH,원문 철자 오류(Hydroxytrytophan)로 보고 5-하이드록시트립토판과 같은 성분으로 판정,주승우
 3,Diindolylmethane(DIM),ING-000084,디인돌리메탄,Diindolylmethane,alias,36,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
 4,PABA(Para-aminobenzoic acid),ING-000272,파바,Para-aminobenzoic acid,alias,29,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
-5,Cannabidiol(CBD),ING-000063,대마(「마약류 관리에 관한 법률」제2조제4호에 해당되는 것),Cannabis sativa L,alias,23,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
+5,Cannabidiol(CBD),ING-000063,대마(「마약류 관리에 관한 법률」제2조제4호에 해당되는 것),Cannabis sativa L,alias,23,MATCH,원천 별칭 목록에서 대마(ING-000063)의 별칭으로 괄호 안 약어 CBD가 등록되어 있어 같은 성분으로 판정,주승우
 6,NAC(N-Acetyl-L-Cysteine),ING-000203,엔아세틸시스테인,N-acetyl-cysteine,alias,20,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
 7,NAC(N-Acetyl-Cysteine),ING-000203,엔아세틸시스테인,N-acetyl-cysteine,alias,19,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
 8,L-Dopa(Levodopa),ING-000204,엘-도파,L-dopa,std,19,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
@@ -16,17 +16,17 @@
 15,Sennoside(Senna),ING-000167,센노사이드,Sennoside,alias,13,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
 16,Yohimbine(Yohimbe),ING-000213,요힘빈,Yohimbine,alias,13,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
 17,DHEA(Dehydroepiandrosterone),ING-000091,디하이드로에피안드로스테론,Dehydroepiandrosterone,alias,12,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
-18,Delta-9-tetrahydrocannabinol(THC),ING-000063,대마(「마약류 관리에 관한 법률」제2조제4호에 해당되는 것),Cannabis sativa L,alias,11,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
+18,Delta-9-tetrahydrocannabinol(THC),ING-000063,대마(「마약류 관리에 관한 법률」제2조제4호에 해당되는 것),Cannabis sativa L,alias,11,MATCH,원천 별칭 목록에서 대마의 별칭으로 THC가 등록되어 있어 같은 성분으로 판정,주승우
 19,PEA(Phenylethylamine),ING-000277,페닐에틸아민,Phenylethylamine,alias,11,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
 20,L-citrulline(Citrulline Malate),ING-000175,시트룰린,L-citrulline,alias,10,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
 21,Echinacea spp.(Echinacea purpurea),ING-000201,에키네시아속,Echinacea spp.,std,9,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
-22,Cannabinol(CBN),ING-000063,대마(「마약류 관리에 관한 법률」제2조제4호에 해당되는 것),Cannabis sativa L,alias,9,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
+22,Cannabinol(CBN),ING-000063,대마(「마약류 관리에 관한 법률」제2조제4호에 해당되는 것),Cannabis sativa L,alias,9,MATCH,원천 별칭 목록에서 대마의 별칭으로 CBN이 등록되어 있어 같은 성분으로 판정,주승우
 23,Deanol(DMAE),ING-000083,디아놀,Deanol,alias,8,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
-24,CBGs(CBG),ING-000063,대마(「마약류 관리에 관한 법률」제2조제4호에 해당되는 것),Cannabis sativa L,alias,8,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
-25,Cannabis sativa L(Delta-8-THC),ING-000063,대마(「마약류 관리에 관한 법률」제2조제4호에 해당되는 것),Cannabis sativa L,alias,7,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
+24,CBGs(CBG),ING-000063,대마(「마약류 관리에 관한 법률」제2조제4호에 해당되는 것),Cannabis sativa L,alias,8,MATCH,원천 별칭 목록에서 대마의 별칭으로 CBG가 등록되어 있어 같은 성분으로 판정(CBGs는 복수형 표기),주승우
+25,Cannabis sativa L(Delta-8-THC),ING-000063,대마(「마약류 관리에 관한 법률」제2조제4호에 해당되는 것),Cannabis sativa L,alias,7,MATCH,"앞부분 Cannabis sativa L이 대마의 학명이고, 괄호 안 Delta-8-THC도 원천 별칭에 등록되어 있어 같은 성분으로 판정",주승우
 26,N-acetyl-cysteine(N-acetyl-L-cysteine),ING-000203,엔아세틸시스테인,N-acetyl-cysteine,alias,6,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
 27,Gymnema sylvestre(Gymnema sylvestre Leaf Powder),ING-000062,당살초,Gymnema Sylvestre,std,6,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
-28,CBDs(CBDA),ING-000063,대마(「마약류 관리에 관한 법률」제2조제4호에 해당되는 것),Cannabis sativa L,alias,6,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
+28,CBDs(CBDA),ING-000063,대마(「마약류 관리에 관한 법률」제2조제4호에 해당되는 것),Cannabis sativa L,alias,6,MATCH,원천 별칭 목록에서 대마의 별칭으로 CBDA가 등록되어 있어 같은 성분으로 판정(CBDs는 복수형 표기),주승우
 29,L-dopa(Mucuna Pruriens),ING-000204,엘-도파,L-dopa,std,5,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
 30,Echinacea spp.(Echinacea Purpurea Extract),ING-000201,에키네시아속,Echinacea spp.,std,5,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
 31,Deanol(DMAE Bitartrate),ING-000083,디아놀,Deanol,std,5,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
@@ -75,9 +75,9 @@
 74,"3,17-keto-etiocholetriene(Androst-3,5-diene-7,17-dione)",ING-000005,"3,17-케토-에티오콜레트리엔, 아로마타제 억제제","3,17-keto-etiocholetriene",alias,2,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
 75,Testolone(RAD-140),ING-000259,테스토론,Testolone,alias,2,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
 76,Phenylethylamine(PEA),ING-000277,페닐에틸아민,Phenylethylamine,alias,2,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
-77,HHCs(HHC),ING-000063,대마(「마약류 관리에 관한 법률」제2조제4호에 해당되는 것),Cannabis sativa L,alias,2,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
+77,HHCs(HHC),ING-000063,대마(「마약류 관리에 관한 법률」제2조제4호에 해당되는 것),Cannabis sativa L,alias,2,MATCH,원천 별칭 목록에서 대마의 별칭으로 HHC가 등록되어 있어 같은 성분으로 판정(HHCs는 복수형 표기),주승우
 78,Hexahydrocannabiphorol(HHCP),ING-000018,HHCP,HHCP,alias,2,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
-79,THCs(THCA),ING-000063,대마(「마약류 관리에 관한 법률」제2조제4호에 해당되는 것),Cannabis sativa L,alias,2,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
+79,THCs(THCA),ING-000063,대마(「마약류 관리에 관한 법률」제2조제4호에 해당되는 것),Cannabis sativa L,alias,2,MATCH,원천 별칭 목록에서 대마의 별칭으로 THCA가 등록되어 있어 같은 성분으로 판정(THCs는 복수형 표기),주승우
 80,Cat's Claw(キャッツクロー),ING-000243,캣츠클로,Cat's Claw,std,2,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
 81,Catuaba(カツアバ),ING-000240,카투아바,Catuaba,std,2,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
 82,Gymnema Sylvestre(ギムネマシルベスタエキス末),ING-000062,당살초,Gymnema Sylvestre,std,2,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
@@ -94,9 +94,9 @@
 93,Prickly Chaff(Achyranthes root),ING-000214,우슬(꽃),Prickly Chaff,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
 94,Gymnema Sylvestre(武靴葉萃取物),ING-000062,당살초,Gymnema Sylvestre,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
 95,N-acetyl-cysteine(NAC),ING-000203,엔아세틸시스테인,N-acetyl-cysteine,alias,1,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
-96,Cannabis sativa L(Cannabidiol; CBD),ING-000063,대마(「마약류 관리에 관한 법률」제2조제4호에 해당되는 것),Cannabis sativa L,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
-97,"Cannabis sativa L(Cannabidiol; CBD, Tetrahydrocannabinol;9-THC)",ING-000063,대마(「마약류 관리에 관한 법률」제2조제4호에 해당되는 것),Cannabis sativa L,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
-98,Cannabis sativa L(CBD),ING-000063,대마(「마약류 관리에 관한 법률」제2조제4호에 해당되는 것),Cannabis sativa L,alias,1,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
+96,Cannabis sativa L(Cannabidiol; CBD),ING-000063,대마(「마약류 관리에 관한 법률」제2조제4호에 해당되는 것),Cannabis sativa L,std,1,MATCH,"앞부분 Cannabis sativa L이 대마의 학명이고, 괄호 안은 같은 대마 유래 성분(CBD)을 덧붙인 표기",주승우
+97,"Cannabis sativa L(Cannabidiol; CBD, Tetrahydrocannabinol;9-THC)",ING-000063,대마(「마약류 관리에 관한 법률」제2조제4호에 해당되는 것),Cannabis sativa L,std,1,MATCH,"앞부분 Cannabis sativa L이 대마의 학명이고, 괄호 안은 같은 대마 유래 성분(CBD, THC)을 덧붙인 표기",주승우
+98,Cannabis sativa L(CBD),ING-000063,대마(「마약류 관리에 관한 법률」제2조제4호에 해당되는 것),Cannabis sativa L,alias,1,MATCH,"앞부분 Cannabis sativa L이 대마의 학명이고, 괄호 안 CBD도 원천 별칭에 등록되어 있어 같은 성분으로 판정",주승우
 99,Forsythia suspensa(Forsythia Fructus),ING-000205,연교(열매),Forsythia suspensa,alias,1,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
 100,Chanca Piedra(Bhumi Amla(Phyllanthus niruri)),ING-000231,찬카 피에드라,Chanca Piedra,alias,1,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
 101,Icarine(Epimedium sagittatum),ING-000222,이카린,Icarine,alias,1,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
@@ -104,7 +104,7 @@
 103,"Pinellia Tuber(Pinellia Rhizome, processed)",ING-000133,반하,Pinellia Tuber,alias,1,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
 104,Gymnema Sylvestre(ギムネマ抽出物),ING-000062,당살초,Gymnema Sylvestre,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
 105,L-dopa(ムクナエキス末),ING-000204,엘-도파,L-dopa,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
-106,Cannabis sativa L(カンナビノイド),ING-000063,대마(「마약류 관리에 관한 법률」제2조제4호에 해당되는 것),Cannabis sativa L,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+106,Cannabis sativa L(カンナビノイド),ING-000063,대마(「마약류 관리에 관한 법률」제2조제4호에 해당되는 것),Cannabis sativa L,std,1,MATCH,"앞부분 Cannabis sativa L이 대마의 학명이고, 괄호 안은 일본어 '카나비노이드'(대마 유래 성분군)를 덧붙인 표기",주승우
 107,Butterfly Pea(バタフライピーシロップ),ING-000137,버터플라이 피,Butterfly Pea,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
 108,Hemp(Hanfsamenöl),ING-000161,삼씨 * 식품의 기준 및 규격에 적합한 제품은 제외,Hemp,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
 109,Melatonin(Phytomelatonin),ING-000119,멜라토닌,Melatonin,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
@@ -170,7 +170,7 @@
 169,Bacopa(Bacopa monnieri whole herb),ING-000132,바코파,Bacopa,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
 170,7-Hydroxymitragynine(7-OH),ING-000013,7-히드록시미트라지닌,7-Hydroxymitragynine,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
 171,Stenabolic(SR-9009),ING-000171,스테나볼릭,Stenabolic,alias,1,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
-172,"Cannabis sativa L(CBC, Delta-8-THC)",ING-000063,대마(「마약류 관리에 관한 법률」제2조제4호에 해당되는 것),Cannabis sativa L,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+172,"Cannabis sativa L(CBC, Delta-8-THC)",ING-000063,대마(「마약류 관리에 관한 법률」제2조제4호에 해당되는 것),Cannabis sativa L,std,1,MATCH,"앞부분 Cannabis sativa L이 대마의 학명이고, 괄호 안은 같은 대마 유래 성분(CBC, Delta-8-THC)을 덧붙인 표기",주승우
 173,L-Citrulline(L-Citrulline HCL),ING-000175,시트룰린,L-citrulline,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
 174,Gymnema sylvestre(Gymnema leaf extract),ING-000062,당살초,Gymnema Sylvestre,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
 175,White willow(White willow Bark Powder),ING-000316,흰버드나무,White willow,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우

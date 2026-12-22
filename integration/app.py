@@ -20,6 +20,7 @@ import streamlit as st
 from integration.decomposed import run_decomposed
 from integration.display import cited_sources, decision_rows, search_label
 from integration.supervisor import build_graph, default_nodes, initial_state
+from integration.supervisor_policy import llm_ask
 from members.search.tools.suggest_names import suggest_for_question
 
 EXAMPLES = (
@@ -61,7 +62,11 @@ def label(node_id: str, names: dict[str, str]) -> str:
 
 
 def ask(question: str, as_of: date | None, use_llm: bool) -> dict:
-    """그래프를 한 번 실행합니다. LLM을 끄면 단어 규칙만 쓰고 법령 질문은 분류하지 않습니다."""
+    """그래프를 한 번 실행합니다. Supervisor는 항상 켜 두고 결정을 `decisions`에 남깁니다.
+
+    LLM을 켜면 Supervisor도 LLM이 고르고(실패하면 규칙표), 끄면 규칙표만 씁니다. 끈 실행은 단어 규칙만 쓰고
+    법령 질문은 분류하지 않으며, LLM 호출이 나가지 않습니다(`NEO4J_URI`가 있으면 Neo4j는 조회합니다).
+    """
     if use_llm:
         # 지연 import: LLM을 끈 실행은 Writer를 읽지 않습니다.
         from members.reasoning.agent import interpret_node
@@ -72,10 +77,12 @@ def ask(question: str, as_of: date | None, use_llm: bool) -> dict:
                 **default_nodes(),
                 "interpret": interpret_node,
                 "law_writer": llm_law_writer_node,
-            }
+            },
+            supervise=True,
+            ask=llm_ask,
         )
     else:
-        graph = build_graph(default_nodes())
+        graph = build_graph(default_nodes(), supervise=True)
     return graph.invoke(initial_state(question, as_of, read_question=not use_llm))
 
 
@@ -113,17 +120,31 @@ def show(state: dict) -> None:
     verdict = state.get("verdict")
     status = _get(verdict, "status")
     answered = status in ("BLOCKED", "NOT_LISTED", "ANSWERED")
+    reasons = [str(r) for r in _get(verdict, "hold_reasons") or []]
+    multiple_ingredients = False
+    if status == "HOLD" and "R1" in reasons:
+        from members.search.agent import has_multiple_ingredient_mentions
+
+        interpretation = state.get("interpretation")
+        included = _get(interpretation, "included", []) or []
+        multiple_ingredients = has_multiple_ingredient_mentions(state.get("question") or "", included)
     # 확정하지 않은 판정에서는 초안 문장을 보여 주지 않습니다.
     text = _get(state.get("draft"), "answer") if answered else _get(verdict, "message")
+    if multiple_ingredients:
+        text = "여러 성분이 함께 입력되어 성분별 판정을 보류했습니다. 한 번에 한 성분씩 질문해 주세요."
 
     box = {"BLOCKED": st.error, "NOT_LISTED": st.success, "ANSWERED": st.info}.get(status, st.warning)
     box(STATUS_LABELS.get(status, f"알 수 없는 상태: {status}"))
     if text:
         st.text(text)
-    reasons = [str(r) for r in _get(verdict, "hold_reasons") or []]
     if reasons:
         st.caption(f"보류 사유: {', '.join(reasons)}")
-    if status == "HOLD" and "R1" in reasons and (names_hint := suggest_for_question(state.get("question") or "")):
+    if (
+        not multiple_ingredients
+        and status == "HOLD"
+        and "R1" in reasons
+        and (names_hint := suggest_for_question(state.get("question") or ""))
+    ):
         # 안내만 합니다. 후보를 확정하거나 판정에 쓰지 않고, 다시 질문하면 새 질문으로 처음부터 확인합니다.
         st.info(
             "혹시 이 중 하나인가요? 정확한 이름으로 다시 질문해 주세요: " + ", ".join(names_hint)
