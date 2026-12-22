@@ -16,7 +16,9 @@ uv run --no-project --python 3.12 --with-requirements requirements.txt python -m
 | `--limit` | 앞에서부터 몇 문항 (기본 10). 평소에는 10문항만 돕니다 |
 | `--full` | 전체 문항. **CP에서만** 사용 (60문항 전체는 시간·비용이 큼) |
 | `--repeats` | 반복 횟수 (기본 1). RAGAS 측정은 3회로 평균과 편차를 봅니다 |
-| `--ragas` | RAGAS 지표도 측정. **연결 전이라 안내만 하고 종료(코드 2)** |
+| `--ragas` | 답변이 있는 문항의 faithfulness·answer relevancy도 측정. **OpenAI 호출 비용이 듭니다** |
+| `--judge-model` | RAGAS 판정 모델. `--ragas`에 필요합니다(팀 결정 전이라 기본값 없음) |
+| `--ragas-max-samples` | 판정할 답변 수 상한(기본 200). 넘으면 판정하지 않습니다 |
 | `--out` | 리포트 경로. 기본 `eval/reports/ragas_<시각>.json` |
 
 종료 코드: 0 정상, 2 입력 문제(골든셋 없음·비어 있음·잘못된 줄, 파이프라인 오류, RAGAS 미연결).
@@ -69,6 +71,5 @@ uv run python -m eval.check_question_type --set eval/question_type_independent.j
 ## 남은 일
 
 - 골든셋 60문항 작성과 `expected_path`의 뜻 확정 (정답 근거 경로의 ID로 가정함) [12/15 CP1]
-- 판정 모델 확정(`shared/llm.py`) 뒤 `eval/ragas_adapter.py`의 `score_with_ragas` 구현. RAGAS는 판정 모델과 프롬프트를 3주 고정하고 3회 평균·편차를 보고합니다(수정본 6장)
 - 실제 그래프가 생기면 `--pipeline 모듈:함수` 연결 (`integration/`)
 - 검색·추론의 지표 함수(근거 적중률 Hit@k, answer relevancy, 근거 경로 정확도)를 각자 `eval.py`에 추가

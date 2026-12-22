@@ -13,11 +13,17 @@ import json
 import sys
 from datetime import datetime
 from pathlib import Path
+from statistics import mean, stdev
 
 from eval.golden import DEFAULT_PATH, GoldenSetError, load_golden
 from eval.metrics import discover_metrics, evaluate
 from eval.pipelines import resolve_pipeline
-from eval.ragas_adapter import RagasUnavailable, score_with_ragas
+from eval.ragas_adapter import (
+    RagasUnavailable,
+    build_samples,
+    check_ragas,
+    score_with_ragas,
+)
 
 REPORT_DIR = Path(__file__).resolve().parent / "reports"
 DEFAULT_LIMIT = 10
@@ -31,7 +37,9 @@ def _parse(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument("--full", action="store_true", help="전체 문항을 돌립니다 (CP에서만)")
     parser.add_argument("--exclude-holdout", action="store_true", help="holdout 표시가 있는 시험용 문항을 뺍니다")
     parser.add_argument("--repeats", type=int, default=1, help="반복 횟수 (RAGAS 측정은 3회)")
-    parser.add_argument("--ragas", action="store_true", help="RAGAS 지표도 잽니다 (연결 전)")
+    parser.add_argument("--ragas", action="store_true", help="RAGAS 지표도 잽니다 (OpenAI 호출 비용 발생)")
+    parser.add_argument("--judge-model", default=None, help="RAGAS 판정 모델 (--ragas에 필요)")
+    parser.add_argument("--ragas-max-samples", type=int, default=200, help="판정할 답변 수 상한. 넘으면 판정하지 않습니다")
     parser.add_argument("--out", type=Path, default=None, help="리포트 JSON 경로")
     return parser.parse_args(argv)
 
@@ -48,6 +56,33 @@ def _print_summary(report: dict) -> None:
     print(f"{'지표':<24}{'문항수':>6}{'평균':>9}{'편차':>9}{'합계':>9}")
     for name, row in report["summary"].items():
         print(f"{name:<24}{row['n']:>6}{_format(row['mean']):>9}{_format(row['std']):>9}{_format(row['total']):>9}")
+
+
+def _ragas_report(runs: list, judge_model: str, max_samples: int) -> dict:
+    """반복별로 답변이 있는 문항만 판정하고, 평균·편차와 답변 수를 함께 돌려줍니다."""
+    seen: dict[str, int] = {}
+    repeats: dict[int, list] = {}
+    for item, state in runs:
+        index = seen[item.id] = seen.get(item.id, -1) + 1
+        repeats.setdefault(index, []).append((item, state))
+    batches = [build_samples([i for i, _ in rows], [s for _, s in rows]) for _, rows in sorted(repeats.items())]
+    total = sum(map(len, batches))
+    report = {"judge_model": judge_model, "runs": len(runs), "answered": total, "metrics": {}, "errors": []}
+    if total > max_samples:
+        report["errors"].append(f"답변 {total}개가 상한 {max_samples}개를 넘어 판정하지 않았습니다")
+        return report
+    per_repeat: dict[str, list[float]] = {}
+    for samples in batches:
+        result = score_with_ragas(samples, judge_model)
+        report["errors"].extend(result["errors"])
+        for name, values in result["scores"].items():
+            if scored := [value for value in values if value is not None]:
+                per_repeat.setdefault(name, []).append(mean(scored))
+    report["metrics"] = {
+        name: {"per_repeat_mean": means, "mean": mean(means), "std": stdev(means) if len(means) > 1 else None}
+        for name, means in per_repeat.items()
+    }
+    return report
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -86,12 +121,19 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.ragas:
         try:
-            score_with_ragas([], judge_model=None)
+            check_ragas(args.judge_model)
         except RagasUnavailable as error:
             print(f"RAGAS를 쓸 수 없습니다: {error}")
             return 2
 
-    result = evaluate(items, pipeline, metric_set, repeats=args.repeats)
+    runs: list = []
+
+    def recorded(item):
+        state = pipeline(item)
+        runs.append((item, state))
+        return state
+
+    result = evaluate(items, recorded, metric_set, repeats=args.repeats)
     report = {
         "meta": {
             "golden": str(args.golden), "n_items": len(items), "repeats": args.repeats,
@@ -99,10 +141,17 @@ def main(argv: list[str] | None = None) -> int:
         },
         **result,
     }
+    if args.ragas:
+        report["ragas"] = _ragas_report(runs, args.judge_model, args.ragas_max_samples)
     out = args.out or REPORT_DIR / f"ragas_{datetime.now():%Y%m%d_%H%M%S}.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     _print_summary(report)
+    if args.ragas:
+        ragas = report["ragas"]
+        print(f"RAGAS 판정 {ragas['judge_model']}: 실행 {ragas['runs']}건 중 답변 {ragas['answered']}건, 실패 {len(ragas['errors'])}건")
+        for name, row in ragas["metrics"].items():
+            print(f"  {name:<22}평균 {_format(row['mean'])} 편차 {_format(row['std'])}")
     print(f"리포트: {out}")
     return 0
 
