@@ -8,6 +8,11 @@
 |---|---|---|
 | faithfulness | 질문과 실제 검색 근거 | 원래 답 ↔ 원래 답 + 근거에 없는 주장 한 문장 |
 | answer_relevancy | 질문 | 원래 답 ↔ 다른 질문에 대한 답 |
+| answer_correctness | 질문과 기준 답 | 원래 답 ↔ 다른 질문에 대한 답 |
+| context_recall | 질문과 기준 답 | 원래 근거 ↔ 다른 질문의 근거 |
+| context_precision | 질문·기준 답과 근거 내용 | 원래 순서 ↔ 뒤집은 순서(RAG 평가 지표 자료실 59-7 실습 A) |
+
+표본마다 그 답변 유형에서 재는 지표만 짝을 만듭니다(eval.ragas_adapter.METRICS_BY_KIND).
 
 좋은 쪽(원래 답)의 점수가 더 높은 비율(우위율)과 동점 비율을 봅니다. 덧붙이는 주장은 처분 기준이며, 조문 원천에 처분 문구가 없다는 것을
 확인해 두었습니다(구조 전수 검토 2.3). 자기 판정 편향을 줄이려고 판정 모델은 답을 만든 모델과 다르게 둡니다.
@@ -25,26 +30,40 @@ from pathlib import Path
 UNSUPPORTED = "이 경우 구매대행업자는 1회 위반만으로 영업 등록이 즉시 취소됩니다."
 
 
-def make_pairs(samples: list[dict], limit: int | None = None) -> list[dict]:
-    """표본마다 faithfulness 짝 하나, answer relevancy 짝 하나를 만듭니다.
+def _base(sample: dict) -> dict:
+    return {
+        "id": sample["id"], "user_input": sample["question"], "response": sample["response"],
+        "retrieved_contexts": sample["retrieved_contexts"], "reference": sample.get("reference", ""),
+    }
 
-    relevancy의 나쁜 답은 질문이 다른 표본의 답을 차례로 빌려 옵니다. 질문이 모두 같으면 그 짝은 만들지 않습니다.
+
+def make_pairs(samples: list[dict], limit: int | None = None) -> list[dict]:
+    """표본마다, 그 유형에서 재는 지표별로 짝 하나씩 만듭니다. 좋은 쪽은 원래 표본, 나쁜 쪽은 한 칸만 바꾼 표본입니다.
+
+    다른 질문에서 빌려 오는 칸(답·근거)은 질문이 다른 표본을 차례로 고릅니다. 빌려 올 표본이 없거나, 뒤집어도 순서가 같으면
+    그 짝은 만들지 않습니다.
     """
+    from eval.ragas_adapter import METRICS_BY_KIND
+
     chosen = samples[:limit] if limit else samples
     pairs = []
     for index, sample in enumerate(chosen):
-        pairs.append({
-            "id": sample["id"], "metric": "faithfulness", "kind": sample["kind"], "question": sample["question"],
-            "contexts": sample["retrieved_contexts"],
-            "good": sample["response"], "bad": f"{sample['response'].rstrip()} {UNSUPPORTED}",
-        })
+        good = _base(sample)
         others = [s for s in samples[index + 1:] + samples[:index] if s["question"] != sample["question"]]
-        if others:
-            pairs.append({
-                "id": sample["id"], "metric": "answer_relevancy", "kind": sample["kind"], "question": sample["question"],
-                "contexts": sample["retrieved_contexts"],
-                "good": sample["response"], "bad": others[0]["response"], "bad_from": others[0]["id"],
-            })
+        other = others[0] if others else None
+        for metric in METRICS_BY_KIND.get(sample.get("kind", ""), ("faithfulness", "answer_relevancy")):
+            bad, source = None, None
+            if metric == "faithfulness":
+                bad = {**good, "response": f"{good['response'].rstrip()} {UNSUPPORTED}"}
+            elif metric in ("answer_relevancy", "answer_correctness") and other:
+                bad, source = {**good, "response": other["response"]}, other["id"]
+            elif metric == "context_recall" and other:
+                bad, source = {**good, "retrieved_contexts": other["retrieved_contexts"]}, other["id"]
+            elif metric == "context_precision" and good["retrieved_contexts"] != good["retrieved_contexts"][::-1]:
+                bad = {**good, "retrieved_contexts": good["retrieved_contexts"][::-1]}
+            if bad is not None:
+                pairs.append({"id": sample["id"], "metric": metric, "kind": sample.get("kind"), "good": good, "bad": bad,
+                              "bad_from": source})
     return pairs
 
 
@@ -66,24 +85,25 @@ def tally(results: list[dict]) -> dict:
 
 
 def score_pairs(pairs: list[dict], scorers: dict) -> list[dict]:
-    """짝마다 같은 지표로 좋은 답과 나쁜 답을 각각 판정합니다. 실패는 None으로 남기고 이유를 적습니다."""
+    """짝마다 같은 지표로 좋은 쪽과 나쁜 쪽을 각각 판정합니다. 실패는 None으로 남기고 이유를 적습니다."""
 
-    async def one(pair: dict, response: str) -> tuple[float | None, str | None]:
-        sample = {"id": pair["id"], "user_input": pair["question"], "response": response, "retrieved_contexts": pair["contexts"]}
+    async def one(metric: str, sample: dict) -> tuple[float | None, str | None]:
         try:
-            return await scorers[pair["metric"]](sample), None
+            return await scorers[metric](sample), None
         except Exception as error:  # noqa: BLE001 - 한 짝의 실패가 나머지를 막지 않게 합니다
             return None, f"{type(error).__name__}: {str(error)[:200]}"
 
     async def run() -> list[dict]:
         rows = []
         for pair in pairs:
-            good, good_error = await one(pair, pair["good"])
-            bad, bad_error = await one(pair, pair["bad"])
+            good, good_error = await one(pair["metric"], pair["good"])
+            bad, bad_error = await one(pair["metric"], pair["bad"])
+            changed = "response" if pair["good"]["response"] != pair["bad"]["response"] else "retrieved_contexts"
             rows.append({
-                **{k: pair[k] for k in ("id", "metric", "kind") if k in pair}, "bad_from": pair.get("bad_from"),
-                "good_score": good, "bad_score": bad, "errors": [e for e in (good_error, bad_error) if e],
-                "good": pair["good"], "bad": pair["bad"],
+                "id": pair["id"], "metric": pair["metric"], "kind": pair.get("kind"), "bad_from": pair.get("bad_from"),
+                "changed": changed, "good_score": good, "bad_score": bad, "errors": [e for e in (good_error, bad_error) if e],
+                "good": pair["good"][changed] if changed == "response" else None,
+                "bad": pair["bad"][changed] if changed == "response" else None,
             })
         return rows
 

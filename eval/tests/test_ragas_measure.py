@@ -124,25 +124,46 @@ def test_app_pipeline_runs_the_screen_configuration_with_llm_on(monkeypatch):
     assert calls == [("에보디아민은?", None, True)]
 
 
-# --- 지표 검증(WikiEval식 짝 비교) ----------------------------------------------------------------------------------
+# --- 유형별 지표와 지표 검증(WikiEval식 짝 비교) -----------------------------------------------------------------
 
 
-def _sample(i, question):
-    return {"id": f"i{i}", "kind": "status", "question": question, "response": f"답{i}.", "retrieved_contexts": ["근거"]}
+def test_each_kind_is_scored_only_with_its_metrics():
+    """판정·근거 답은 근거와 비교하는 지표만, law 답은 다섯 지표를 모두 잽니다. 재지 않은 칸은 오류가 아닙니다."""
+    from eval.ragas_adapter import METRICS_BY_KIND, score_with_ragas
+
+    async def scorer(sample):
+        return 1.0
+
+    names = ("faithfulness", "context_recall", "context_precision", "answer_correctness", "answer_relevancy")
+    samples = [{"id": "s", "kind": "status"}, {"id": "l", "kind": "law"}]
+    result = score_with_ragas(samples, scorers={name: scorer for name in names})
+
+    assert result["errors"] == []
+    for name in names:
+        assert result["scores"][name] == [1.0 if name in METRICS_BY_KIND["status"] else None, 1.0]
 
 
-def test_pairs_add_an_unsupported_claim_and_borrow_another_questions_answer():
-    pairs = make_pairs([_sample(0, "A?"), _sample(1, "B?")])
-
-    faith = [p for p in pairs if p["metric"] == "faithfulness"]
-    relevancy = [p for p in pairs if p["metric"] == "answer_relevancy"]
-    assert faith[0]["bad"] == f"답0. {UNSUPPORTED}" and faith[0]["good"] == "답0."
-    assert (relevancy[0]["bad"], relevancy[0]["bad_from"]) == ("답1.", "i1")
+def _sample(i, question, kind="status"):
+    return {"id": f"i{i}", "kind": kind, "question": question, "response": f"답{i}.",
+            "retrieved_contexts": [f"근거{i}-1", f"근거{i}-2"], "reference": f"기준{i}"}
 
 
-def test_no_relevancy_pair_when_every_question_is_the_same():
-    pairs = make_pairs([_sample(0, "A?"), _sample(1, "A?")])
-    assert {p["metric"] for p in pairs} == {"faithfulness"}
+def test_pairs_change_one_field_per_metric():
+    pairs = make_pairs([_sample(0, "A?", "law"), _sample(1, "B?")])
+    law = {p["metric"]: p for p in pairs if p["id"] == "i0"}
+
+    assert set(law) == {"faithfulness", "context_recall", "context_precision", "answer_correctness", "answer_relevancy"}
+    assert law["faithfulness"]["bad"]["response"] == f"답0. {UNSUPPORTED}"
+    assert law["answer_correctness"]["bad"]["response"] == "답1." and law["answer_correctness"]["bad_from"] == "i1"
+    assert law["context_recall"]["bad"]["retrieved_contexts"] == ["근거1-1", "근거1-2"]
+    assert law["context_precision"]["bad"]["retrieved_contexts"] == ["근거0-2", "근거0-1"]
+    assert all(p["good"]["reference"] == "기준0" for p in law.values())
+    assert {p["metric"] for p in pairs if p["id"] == "i1"} == {"faithfulness", "context_recall"}  # 판정 답은 두 지표만
+
+
+def test_no_borrowed_pair_when_every_question_is_the_same():
+    pairs = make_pairs([_sample(0, "A?", "law"), _sample(1, "A?", "law")])
+    assert {p["metric"] for p in pairs} == {"faithfulness", "context_precision"}
 
 
 def test_tally_counts_wins_ties_reversals_and_failures():
@@ -161,15 +182,16 @@ def test_score_pairs_judges_good_and_bad_with_the_same_metric():
     async def faithfulness(sample):
         return 0.5 if UNSUPPORTED in sample["response"] else 1.0
 
-    async def relevancy(sample):
+    async def recall(sample):
         raise RuntimeError("판정 실패")
 
     rows = score_pairs(make_pairs([_sample(0, "A?"), _sample(1, "B?")], limit=1),
-                       {"faithfulness": faithfulness, "answer_relevancy": relevancy})
+                       {"faithfulness": faithfulness, "context_recall": recall})
 
     by_metric = {row["metric"]: row for row in rows}
     assert (by_metric["faithfulness"]["good_score"], by_metric["faithfulness"]["bad_score"]) == (1.0, 0.5)
-    assert by_metric["answer_relevancy"]["good_score"] is None and by_metric["answer_relevancy"]["errors"]
+    assert by_metric["context_recall"]["changed"] == "retrieved_contexts"
+    assert by_metric["context_recall"]["good_score"] is None and by_metric["context_recall"]["errors"]
 
 
 # --- 판정할 본문과 근거: 코드가 붙인 부분은 빼고, 답을 만든 그래프 관계는 넣는다 -----------------------------------

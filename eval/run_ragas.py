@@ -19,6 +19,7 @@ from eval.golden import DEFAULT_PATH, GoldenSetError, load_golden
 from eval.metrics import discover_metrics, evaluate
 from eval.pipelines import resolve_pipeline
 from eval.ragas_adapter import (
+    METRICS_BY_KIND,
     CallCounter,
     RagasUnavailable,
     build_samples,
@@ -93,6 +94,7 @@ def _reproduction_meta(judge_model: str, judge_repeats: int) -> dict:
         "embedding_model": EMBEDDING_MODEL,
         "commit": commit,
         "judge_repeats": judge_repeats,
+        "metrics_by_kind": {kind: list(names) for kind, names in METRICS_BY_KIND.items()},
         "judged_text": "화면 답에서 주장 표시 [cN]·원문 인용 줄·출처 줄·법률 고지문을 뺀 본문(eval.ragas_adapter.judged_response)",
     }
 
@@ -141,7 +143,7 @@ def _ragas_report(
     for batch_index, samples in enumerate(batches):
         rows = {
             sample["id"]: {"id": sample["id"], "kind": sample["kind"], "status": sample["status"], "repeat": batch_index,
-                           "question": sample["user_input"], "response": sample["response"], "shown_answer": sample["shown_answer"],
+                           "question": sample["user_input"], "response": sample["response"], "shown_answer": sample["shown_answer"], "reference": sample["reference"],
                            "retrieved_contexts": sample["retrieved_contexts"], "scores": {}}
             for sample in samples
         }

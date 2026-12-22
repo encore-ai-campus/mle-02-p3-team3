@@ -1,4 +1,4 @@
-"""RAGAS 연결부: faithfulness와 answer relevancy를 잽니다.
+"""RAGAS 연결부: 답변 유형마다 맞는 지표(faithfulness, context recall, law 답의 context precision·answer correctness·answer relevancy)를 잽니다.
 
 수정본 6장: RAGAS는 보조 지표이고, 판정 모델과 프롬프트를 고정해 같은 평가셋을 3회 돌려 평균과 편차를 보고합니다.
 판정 모델은 팀이 정하기 전이라 코드에 두지 않고 실행할 때 받습니다. 프롬프트는 고정한 ragas 버전의 것을 씁니다.
@@ -160,13 +160,33 @@ class CallCounter:
         return client
 
 
+# 답변 유형마다 재는 지표입니다(수업 Day 29~30과 RAG 평가 지표 자료실의 "어떤 실패를 어느 지표가 잡는가" 기준).
+# - 판정·근거 답은 성분을 ID로 말하는 코드 틀 문장이라, 답을 질문·기준 답(이름으로 씀)과 비교하는 answer relevancy·answer correctness는
+#   ID 표기 때문에 점수가 흔들립니다(지표 검증에서 ID 틀 문장끼리 구분하지 못함). 정답 여부는 코드 지표(status_accuracy,
+#   evidence_path_accuracy)가 정확 대조로 봅니다(Day 33: 규칙으로 먼저 검증).
+# - 근거와 비교하는 faithfulness·context recall은 근거에 ID와 이름이 함께 있어 모든 유형에서 잽니다.
+# - context precision은 근거 조각마다 판정을 부릅니다. law 답의 근거는 순위가 있는 5개 안팎이고, 성분 경로의 근거는 순위 없이
+#   수십 개라(S1 전) law만 잽니다.
+METRICS_BY_KIND: dict[str, tuple[str, ...]] = {
+    "status": ("faithfulness", "context_recall"),
+    "basis": ("faithfulness", "context_recall"),
+    "law": ("faithfulness", "context_recall", "context_precision", "answer_correctness", "answer_relevancy"),
+}
+
+
 def _scorers(judge_model: str, counter: CallCounter | None = None) -> dict:
     """지표 이름 → 표본 하나를 받아 점수를 돌려주는 코루틴. counter가 있으면 판정 호출 수를 셉니다."""
     try:
         from openai import AsyncOpenAI
         from ragas.embeddings.base import embedding_factory
         from ragas.llms import llm_factory
-        from ragas.metrics.collections import AnswerRelevancy, Faithfulness
+        from ragas.metrics.collections import (
+            AnswerCorrectness,
+            AnswerRelevancy,
+            ContextPrecision,
+            ContextRecall,
+            Faithfulness,
+        )
     except ImportError as error:
         raise RagasUnavailable("ragas가 설치되어 있지 않습니다 (pip install -r requirements.txt)") from error
     try:
@@ -176,14 +196,16 @@ def _scorers(judge_model: str, counter: CallCounter | None = None) -> dict:
     if counter is not None:
         counter.wrap(client)
     llm = llm_factory(judge_model, client=client, temperature=0)
+    embeddings = embedding_factory("openai", model=EMBEDDING_MODEL, client=client)
     faithfulness = Faithfulness(llm=llm)
-    relevancy = AnswerRelevancy(llm=llm, embeddings=embedding_factory("openai", model=EMBEDDING_MODEL, client=client))
+    relevancy = AnswerRelevancy(llm=llm, embeddings=embeddings)
+    correctness = AnswerCorrectness(llm=llm, embeddings=embeddings)
+    recall = ContextRecall(llm=llm)
+    precision = ContextPrecision(llm=llm)
 
     async def score_faithfulness(sample: dict) -> float:
         result = await faithfulness.ascore(
-            user_input=sample["user_input"],
-            response=sample["response"],
-            retrieved_contexts=sample["retrieved_contexts"],
+            user_input=sample["user_input"], response=sample["response"], retrieved_contexts=sample["retrieved_contexts"],
         )
         return float(result.value)
 
@@ -191,7 +213,31 @@ def _scorers(judge_model: str, counter: CallCounter | None = None) -> dict:
         result = await relevancy.ascore(user_input=sample["user_input"], response=sample["response"])
         return float(result.value)
 
-    return {"faithfulness": score_faithfulness, "answer_relevancy": score_relevancy}
+    async def score_correctness(sample: dict) -> float:
+        result = await correctness.ascore(
+            user_input=sample["user_input"], response=sample["response"], reference=sample["reference"],
+        )
+        return float(result.value)
+
+    async def score_recall(sample: dict) -> float:
+        result = await recall.ascore(
+            user_input=sample["user_input"], retrieved_contexts=sample["retrieved_contexts"], reference=sample["reference"],
+        )
+        return float(result.value)
+
+    async def score_precision(sample: dict) -> float:
+        result = await precision.ascore(
+            user_input=sample["user_input"], reference=sample["reference"], retrieved_contexts=sample["retrieved_contexts"],
+        )
+        return float(result.value)
+
+    return {
+        "faithfulness": score_faithfulness,
+        "answer_relevancy": score_relevancy,
+        "answer_correctness": score_correctness,
+        "context_recall": score_recall,
+        "context_precision": score_precision,
+    }
 
 
 def check_ragas(judge_model: str | None) -> None:
@@ -206,6 +252,8 @@ def score_with_ragas(
 ) -> dict:
     """표본 순서대로 지표별 점수를 돌려줍니다. 판정에 실패한 표본은 None이고 이유를 errors에 남깁니다.
 
+    표본마다 그 유형(kind)의 지표만 잽니다(METRICS_BY_KIND). 재지 않은 칸도 None이지만 errors에는 남기지 않습니다.
+
     scorers는 시험에서 가짜를 넣기 위한 자리입니다.
     """
     if scorers is None:
@@ -216,7 +264,11 @@ def score_with_ragas(
     async def run() -> dict[str, list[float | None]]:
         scores: dict[str, list[float | None]] = {name: [] for name in scorers}
         for sample in samples:
+            wanted = METRICS_BY_KIND.get(sample.get("kind", ""), tuple(scorers))
             for name, scorer in scorers.items():
+                if name not in wanted:
+                    scores[name].append(None)  # 이 유형에서는 재지 않는 지표(오류가 아님)
+                    continue
                 try:
                     scores[name].append(await scorer(sample))
                 except Exception as error:  # noqa: BLE001 - 한 표본의 실패가 나머지 측정을 막지 않게 합니다
