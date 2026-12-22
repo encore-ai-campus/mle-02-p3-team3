@@ -5,10 +5,14 @@
 값은 환경 변수에서 먼저 찾고, 없으면 저장소 루트의 `.env`에서 읽습니다(환경 변수가 우선). Langfuse 쪽 오류는 경고 로그만 남기고 답변에는 영향을 주지 않습니다.
 
 남기는 것
-- 루트 스팬: 질문·기준일 → 판정과 사용자에게 보인 문장, 노드 순서(trajectory), 재검색·재작성 횟수
-- 노드 스팬: 노드 이름과 시간, 노드가 쓴 값의 요약(검색 doc_id, 판정과 사유 코드, 레일 ID 등). 근거 원문은 보내지 않음
+- 루트 스팬: 질문·기준일 → 판정과 사용자에게 보인 문장, 노드 순서(trajectory), 재검색·재작성 횟수,
+  Supervisor를 켰으면 결정 목록(decisions, "지점:행동:방식:출처")과 요청·실제 검색 방식(search_mode_requested·search_mode_used)
+- 노드 스팬: 노드 이름과 시간, 노드가 쓴 값의 요약(검색 doc_id와 검색 방식·fallback 여부, 결정 노드가 고른 결정, 판정과 사유 코드, 레일 ID 등).
+  근거 원문은 보내지 않음
 - 점수: verdict_status, hold_reason(대표 사유), rail(거절한 레일), output_rail_llm·input_rail_llm(출력·입력 레일 LLM 점검 호출 결과: ok / failed, 점검을 켰을 때만),
-  input_rail_layer(입력 레일 LLM 점검이 거절했을 때만 "llm")
+  input_rail_layer(입력 레일 LLM 점검이 거절했을 때만 "llm"),
+  search_mode_match(Supervisor가 요청한 검색 방식과 실제로 쓴 방식: match / mismatch / unrecorded, 검색을 요청한 결정이 있을 때만.
+  비교는 supervisor_policy.search_modes. 질문을 나눴으면 하위 질문마다 part_N_search_mode_match)
 - 노드 오류: 예외 종류 이름만. 메시지에는 접속 정보가 들어 있을 수 있음
 
 연결 확인: python -m integration.tracing
@@ -98,7 +102,33 @@ def _retrieval_summary(retrieval: Any) -> dict:
         "unmatched_mentions": list(_get(retrieval, "unmatched_mentions") or []),
         "doc_ids": sorted({_get(e, "evidence_id") for e in evidence}),
         "path_count": len(_get(retrieval, "paths") or []),
+        "search_mode": _get(retrieval, "search_mode"),
+        "fallback_used": bool(_get(retrieval, "fallback_used", False)),
     }
+
+
+def _decision_row(decision: Any) -> str:
+    return ":".join(str(_get(decision, k)) for k in ("point", "action", "search_mode", "source"))
+
+
+def _decision_summary(decision: Any) -> dict:
+    """결정 노드가 고른 결정입니다. 이유(reason)는 LLM이 쓴 한 줄이고 200자로 잘려 있습니다."""
+    return {k: _get(decision, k) for k in ("point", "action", "search_mode", "source", "reason")}
+
+
+def _mode_match(state: Any) -> tuple[str, str | None, str] | None:
+    """(요청 방식, 실제 방식, match / mismatch / unrecorded). 비교는 `supervisor_policy.search_modes`가 정합니다(#148).
+
+    실제 방식이 None이면(law 질문의 글자 겹침 검색처럼 계약 밖의 방식) "요청이 무시됨"과 구분해 unrecorded로 둡니다.
+    """
+    # 지연 import: 추적을 읽기만 하는 도구(trace_reader)는 그래프를 불러오지 않습니다.
+    from integration.supervisor_policy import search_modes
+
+    modes = search_modes(state)
+    if modes is None:
+        return None
+    requested, used = modes
+    return requested, used, "unrecorded" if used is None else "match" if used == requested else "mismatch"
 
 
 def _draft_summary(draft: Any) -> dict:
@@ -120,6 +150,9 @@ def _node_output(update: Any) -> dict:
         summary.update(_draft_summary(update["draft"]))
     if "verdict" in update:
         summary.update(_verdict_summary(update["verdict"]))
+    if update.get("decisions"):
+        # 결정 노드는 목록 전체를 다시 씁니다. 이 노드가 더한 것은 마지막 하나입니다.
+        summary["decision"] = _decision_summary(update["decisions"][-1])
     for counter in ("retries", "rewrites"):
         if counter in update:
             summary[counter] = update[counter]
@@ -160,6 +193,18 @@ def _finish(record: TraceRecord, state: Mapping, error: BaseException | None) ->
     if _get(verdict, "rail"):
         record.scores["rail"] = _get(verdict, "rail")
     _law_scores(record, state, verdict)
+    _decision_scores(record, state)
+
+
+def _decision_scores(record: TraceRecord, state: Mapping) -> None:
+    """결정 목록과, 요청한 검색 방식이 실제로 쓰였는지를 남깁니다. 기록만 하고 동작은 바꾸지 않습니다."""
+    decisions = list(state.get("decisions") or [])
+    if not decisions:
+        return
+    record.metadata["decisions"] = [_decision_row(d) for d in decisions]
+    if (match := _mode_match(state)) is None:
+        return
+    record.metadata["search_mode_requested"], record.metadata["search_mode_used"], record.scores["search_mode_match"] = match
 
 
 def _finish_split(record: TraceRecord, state: Mapping) -> None:
@@ -177,11 +222,19 @@ def _finish_split(record: TraceRecord, state: Mapping) -> None:
             record.scores[f"part_{number}_status"] = status
         if _get(verdict, "rail"):
             record.scores[f"part_{number}_rail"] = _get(verdict, "rail")
+        if (match := _mode_match(part)) is not None:
+            record.scores[f"part_{number}_search_mode_match"] = match[2]
     record.output = {"status": "SPLIT", "parts": outputs}
     record.scores["verdict_status"] = "SPLIT"
     record.scores["split_parts"] = str(len(parts))
     record.metadata["part_retries"] = [_get(part, "retries", 0) for part in parts]
     record.metadata["part_rewrites"] = [_get(part, "rewrites", 0) for part in parts]
+    # 결정 목록: 부모의 결정(④ split)과 하위 질문별 결정을 check_trajectory와 같은 모양("part1/지점:행동:방식:출처")으로 남깁니다.
+    rows = [_decision_row(d) for d in state.get("decisions") or []]
+    for number, part in enumerate(parts, start=1):
+        rows += [f"part{number}/{_decision_row(d)}" for d in _get(part, "decisions") or []]
+    if rows:
+        record.metadata["decisions"] = rows
 
 
 _LAW_CODE = re.compile(r"\bL[1-8]\b")

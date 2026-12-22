@@ -115,9 +115,9 @@ flowchart TD
 
 | 남는 것 | 내용 |
 |---|---|
-| 루트 스팬 | 질문·기준일, 판정과 사용자에게 보인 문장, 노드 순서(`trajectory`), 재검색·재작성 횟수 |
-| 노드 스팬 | 시간, 검색 doc_id, 판정과 사유 코드, 초안과 인용 ID, 레일 ID. 근거 원문은 안 보냄 |
-| 점수 | `verdict_status`, `hold_reason`(대표 사유), `rail` |
+| 루트 스팬 | 질문·기준일, 판정과 사용자에게 보인 문장, 노드 순서(`trajectory`), 재검색·재작성 횟수. Supervisor를 켰으면 결정 목록(`decisions`, "지점:행동:방식:출처")과 요청·실제 검색 방식(`search_mode_requested`·`search_mode_used`) |
+| 노드 스팬 | 시간, 검색 doc_id와 검색 방식(`search_mode`)·`fallback_used`, 결정 노드가 고른 결정(지점·행동·방식·출처·이유), 판정과 사유 코드, 초안과 인용 ID, 레일 ID. 근거 원문은 안 보냄 |
+| 점수 | `verdict_status`, `hold_reason`(대표 사유), `rail`, `search_mode_match`(Supervisor가 요청한 검색 방식과 실제로 쓴 방식: `match`/`mismatch`/`unrecorded`, 검색을 요청한 결정이 있을 때만, 비교는 `supervisor_policy.search_modes`(#148). 질문을 나눴으면 하위 질문마다 `part_N_search_mode_match`. 기록만 하고 동작은 바꾸지 않음) |
 | 노드 오류 | 예외 종류 이름만. 메시지는 안 보냄 |
 
 연결 확인: `python -m integration.tracing` (보낸 뒤 Langfuse에서 되읽습니다).
