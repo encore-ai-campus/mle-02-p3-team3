@@ -2,7 +2,7 @@
 
 Aura의 CONTAINS 간선은 검수 당시 원재료 문자열을 저장하지 않습니다(shared/graph/load_contains.py _MERGE). 그 문자열이 있어야
 원천이 바뀐 승인을 걸러 내므로(resolve_entity.py approved) Aura 값으로 연결을 교체하지 않습니다. 교체하면 변경 검사가 무력화되고,
-일부만 적재된 Aura가 CSV 연결을 조용히 줄입니다.
+일부만 적재된 Aura가 CSV 연결을 줄입니다.
 
 PRODUCT_LINKS_AURA_CHECK=1은 쌍(제품 ID, 성분 ID) 집합이 같은지 로그에만 남깁니다. PRODUCT_LINKS_AURA=1은 CSV 연결 중 Aura에도
 있는 쌍만 검색에 씁니다. 원재료 문자열은 CSV의 것을 그대로 써서 변경 검사가 유지되고, Aura에만 있는 연결은 더하지 않습니다.
@@ -132,4 +132,3 @@ def links_in_aura(
     level = logging.INFO if used == total else logging.WARNING
     _LOG.log(level, "Aura의 CONTAINS에서 확인한 연결 %d건을 씁니다(CSV %d건 중 Aura에 없는 %d건 제외)", used, total, total - used)
     return kept
-

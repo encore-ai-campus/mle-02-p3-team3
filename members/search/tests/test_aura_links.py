@@ -150,11 +150,10 @@ def test_with_the_switch_the_resolver_is_checked_but_its_links_never_change(
     wired, monkeypatch
 ):
     monkeypatch.setenv(aura_links.CHECK_ENV, "1")
-    monkeypatch.setattr(
-        agent, "_graph_driver", lambda: FakeDriver([])
-    )  # Aura가 비어 있어도
+    monkeypatch.setattr(EntityResolver, "from_files", classmethod(lambda cls, *a, **k: _resolver_with_two_links()))
+    monkeypatch.setattr(agent, "_graph_driver", lambda: FakeDriver(SAME[:1]))  # Aura에 한쪽만 있어도
 
-    assert agent._resolver().approved_links == {"MFDS-PRD-1": [("ING-000005", RAW)]}
+    assert agent._resolver().approved_links == CSV
 
 
 def test_with_the_switch_but_no_driver_it_warns_and_goes_on(wired, monkeypatch, caplog):
@@ -216,3 +215,53 @@ def _resolver_with_two_links():
     resolver = _resolver()
     resolver.approved_links = dict(CSV)
     return resolver
+
+
+TWO = {"MFDS-PRD-1": [("ING-000005", RAW), ("ING-000006", "y")]}
+
+
+@pytest.mark.parametrize(
+    "rows",
+    [SAME[:1], SAME[:1] + [{**SAME[0], "canonical_id": "ING-000006", "source_record_id": "9"}]],
+)
+def test_a_product_keeps_only_the_ingredients_aura_has_under_the_same_source_record(rows):
+    assert aura_links.links_in_aura(FakeDriver(rows), TWO) == {"MFDS-PRD-1": [("ING-000005", RAW)]}
+
+
+def test_the_switched_read_uses_the_configured_database(wired, monkeypatch):
+    driver = FakeDriver(SAME)
+    monkeypatch.setenv(aura_links.USE_ENV, "1")
+    monkeypatch.setenv("NEO4J_DATABASE", "team")
+    monkeypatch.setattr(agent, "_graph_driver", lambda: driver)
+
+    agent._resolver()
+
+    assert driver.databases == ["team"]
+
+
+def test_the_use_switch_without_a_driver_keeps_the_csv_links(wired, monkeypatch):
+    monkeypatch.setenv(aura_links.USE_ENV, "1")
+    monkeypatch.setattr(agent, "_graph_driver", lambda: None)
+
+    assert agent._resolver().approved_links == {"MFDS-PRD-1": [("ING-000005", RAW)]}
+
+
+def test_the_resolver_is_not_published_before_its_links_are_narrowed(wired, monkeypatch):
+    seen = []
+    monkeypatch.setenv(aura_links.USE_ENV, "1")
+    monkeypatch.setattr(agent, "_graph_driver", lambda: seen.append(agent._RESOLVER) or FakeDriver(SAME))
+
+    agent._resolver()
+
+    assert seen == [None]
+
+
+def test_both_switches_log_the_comparison_and_narrow_the_links(wired, monkeypatch, caplog):
+    monkeypatch.setenv(aura_links.CHECK_ENV, "1")
+    monkeypatch.setenv(aura_links.USE_ENV, "1")
+    monkeypatch.setattr(agent, "_graph_driver", lambda: FakeDriver(SAME))
+
+    with caplog.at_level(logging.INFO):
+        agent._resolver()
+    assert "CSV 연결과 다릅니다" in caplog.text
+    assert "확인한 연결 1건" in caplog.text
