@@ -25,6 +25,11 @@ def _no_real_supervisor_llm(monkeypatch):
         raise LLMUnavailable("시험에서는 호출하지 않습니다")
 
     monkeypatch.setattr(screen, "llm_ask", unavailable)
+    from integration import supervisor_policy
+
+    monkeypatch.setattr(supervisor_policy, "llm_ask", unavailable)  # AppTest 스크립트는 이 모듈에서 가져옵니다
+    # 질문 분해기(LLM)도 같습니다. 호출이 실패하면 원문 한 개로 진행합니다.
+    monkeypatch.setattr("shared.llm.complete_json", lambda *args, **kwargs: unavailable("", {}))
 
 
 def _run(monkeypatch, search):
@@ -162,7 +167,10 @@ def test_law_writer_is_connected_only_with_llm(monkeypatch, use_llm, status):
 
     assert result["verdict"].status == status, result["verdict"]
     # Supervisor는 LLM 사용 여부와 상관없이 켜져 있고, LLM을 켰을 때만 LLM이 고릅니다(끄면 규칙표, 외부 호출 없음).
-    [first] = result["decisions"][:1]
+    first = next(d for d in result["decisions"] if d.point == "first_search")
+    # 결정 ④(질문 분해)는 LLM을 켠 실행에만 있습니다. 이 가짜 LLM은 ④에서 search를 골라 허용 목록 밖이므로 규칙표(keep)가 대신합니다.
+    splits = [(d.action, d.source) for d in result["decisions"] if d.point == "split"]
+    assert splits == ([("keep", "rule")] if use_llm else [])
     assert (first.point, first.source) == ("first_search", "llm" if use_llm else "rule")
     if use_llm:
         assert (first.action, first.search_mode, first.reason) == ("search", "hybrid", "시험용 선택")
@@ -356,15 +364,36 @@ def test_screen_says_when_there_are_no_decisions_and_no_cited_sources_for_a_hold
 
 
 def test_split_questions_are_shown_separately_without_a_combined_verdict(monkeypatch):
-    from integration import decomposed
+    """LLM을 켠 화면에서 Supervisor가 나누면 하위 질문마다 따로 보이고 합친 판정은 없습니다. 분해기·해석·Supervisor는 가짜입니다."""
+    from integration import supervisor_policy
+    from members.reasoning import agent as reasoning_agent
+    from members.reasoning.tools import decompose_question as decompose_module
 
     parts = ["해제 기준이 뭔가요?", "에보디아민은 지금 차단인가요?"]
-    monkeypatch.setattr(decomposed, "decompose_question", lambda q: parts)
+    monkeypatch.setattr(decompose_module, "decompose_question", lambda q: parts)
+    monkeypatch.setattr(
+        reasoning_agent,
+        "interpret_node",
+        lambda state: {
+            "interpretation": Interpretation(question_type="status", included=["에보디아민"]),
+            "as_of": date(2026, 12, 22),
+            "verdict": None,
+        },
+    )
+    monkeypatch.setattr(
+        supervisor_policy,
+        "llm_ask",
+        lambda system, summary: {
+            "action": "split" if summary["point"] == "split" else "search",
+            "search_mode": "none" if summary["point"] == "split" else "graph",
+            "reason": "시험",
+        },
+    )
     real = supervisor.default_nodes()
     empty = {"entities": [], "match_tier": 0, "chunks": [], "paths": []}
     monkeypatch.setattr(supervisor, "default_nodes", lambda: {**real, "search": lambda state: {"retrieval": empty}})
     app = AppTest.from_file(APP, default_timeout=30).run()
-    next(t for t in app.sidebar.toggle if "질문 분해" in t.label).set_value(True)
+    app.toggle[0].set_value(True).run()  # LLM 사용
     app.text_input[0].set_value("해제 기준이 뭔지, 그리고 에보디아민은 지금 차단인가요?")
     next(b for b in app.button if b.label == "확인").click().run()
 
@@ -374,6 +403,7 @@ def test_split_questions_are_shown_separately_without_a_combined_verdict(monkeyp
     assert len(app.warning) == 2  # 하위 질문마다 판정 한 개, 합친 판정은 없습니다
 
 
-def test_split_toggle_is_off_by_default():
+def test_screen_has_no_split_toggle_any_more():
+    """분해는 화면 토글이 아니라 Supervisor의 결정입니다."""
     app = AppTest.from_file(APP, default_timeout=30).run()
-    assert next(t for t in app.sidebar.toggle if "질문 분해" in t.label).value is False
+    assert not [t for t in app.sidebar.toggle if "질문 분해" in t.label]

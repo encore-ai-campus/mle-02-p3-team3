@@ -528,3 +528,40 @@ def test_non_law_question_has_no_law_scores():
     state = {"interpretation": Interpretation(question_type="status"), "verdict": Verdict(status="HOLD")}
     assert "law_gate" not in _finished(state).scores
     assert "law_gate" not in _finished({"verdict": Verdict(status="HOLD")}).scores
+
+
+# --- 질문을 나눈 State(parts) -------------------------------------------------------------------------------------
+
+
+def test_split_state_is_recorded_per_part_without_a_merged_verdict():
+    from shared.contracts.schemas import Draft, PartResult
+
+    draft = Draft(answer="A 답변", claims=[], evidence_path=[], as_of_used=None)
+    state = {
+        "verdict": None,
+        "retries": 0,
+        "rewrites": 0,
+        "parts": [
+            PartResult(question="a1", verdict=Verdict(status="BLOCKED"), draft=draft, retries=1),
+            PartResult(question="a2", verdict=Verdict(status="HOLD", message="근거를 확인하지 못했습니다.", rail="O1"), rewrites=1),
+        ],
+    }
+    record = tracing.TraceRecord(name="ask", trace_id="t", start_ns=0)
+    tracing._finish(record, state, None)
+
+    assert record.output["status"] == "SPLIT"
+    assert [(p["question"], p["status"], p["text"]) for p in record.output["parts"]] == [
+        ("a1", "BLOCKED", "A 답변"),
+        ("a2", "HOLD", "근거를 확인하지 못했습니다."),
+    ]
+    assert record.scores["verdict_status"] == "SPLIT"
+    assert record.scores["split_parts"] == "2"
+    assert (record.scores["part_1_status"], record.scores["part_2_status"], record.scores["part_2_rail"]) == ("BLOCKED", "HOLD", "O1")
+    assert record.metadata["part_retries"] == [1, 0] and record.metadata["part_rewrites"] == [0, 1]
+
+
+def test_run_parts_node_output_lists_the_part_statuses():
+    from shared.contracts.schemas import PartResult
+
+    update = {"parts": [PartResult(question="a1", verdict=Verdict(status="BLOCKED"))]}
+    assert tracing._node_output(update) == {"parts": [{"question": "a1", "status": "BLOCKED"}]}

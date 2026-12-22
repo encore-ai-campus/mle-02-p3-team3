@@ -117,6 +117,11 @@ def _dates(text: str) -> set[tuple[str, ...]]:
     return {tuple(_DIGITS.findall(found)) for found in _DATE_EXPRESSION.findall(_norm(text))}
 
 
+def has_several_dates(question: str) -> bool:
+    """질문에 서로 다른 날짜가 둘 이상 적혀 있는지 봅니다. 그러면 어느 성분이 어느 날짜인지 코드가 확인하지 못해 나누지 않습니다."""
+    return len(_dates(question)) >= 2
+
+
 def _has_subject(part: str) -> bool:
     """성분·제품 이름처럼 말투 낱말이 아닌 어간이 있는 하위 질문인지 봅니다(법·제도만 묻는 질문은 제외)."""
     return any(not _is_question_word(stem) for stem in _stems(part))
@@ -131,7 +136,7 @@ def parts_stay_within_question(question: str, parts: list[str]) -> bool:
     original_latin = set(_LATIN.findall(_norm(question).casefold()))
     original_dates = _dates(question)
     # 서로 다른 날짜가 둘 이상이면 어느 성분이 어느 날짜인지 코드가 확인하지 못합니다. 맞바꿔도 통과하므로 나누지 않고 원문 한 개로 둡니다.
-    if len(original_dates) >= 2:
+    if has_several_dates(question):
         return False
     kept_dates: set[tuple[str, ...]] = set()
     seen: set[str] = set()
