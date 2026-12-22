@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from eval import run_ragas
 from eval.golden import GoldenItem
 from eval.metrics import MetricSet, discover_metrics, evaluate
 from eval.ragas_adapter import RagasUnavailable, build_samples, score_with_ragas
@@ -161,3 +162,30 @@ def test_exclude_holdout_drops_test_items_before_running(tmp_path):
 
     assert main(["--golden", str(golden), "--exclude-holdout", "--full", "--out", str(out)]) == 0
     assert [item["id"] for item in json.loads(out.read_text(encoding="utf-8"))["items"]] == ["i0"]
+
+
+def test_ragas_repeats_keep_their_number_when_an_earlier_run_fails(tmp_path, monkeypatch):
+    calls = []
+
+    def pipeline(item):
+        calls.append(item.id)
+        if len(calls) == 1:  # 첫 문항의 1회차만 실패
+            raise RuntimeError("실행 실패")
+        return _state()
+
+    def score(samples, judge_model):
+        return {"scores": {"faithfulness": [float(len(samples))] * len(samples)}, "errors": []}
+
+    monkeypatch.setattr(run_ragas, "resolve_pipeline", lambda name: pipeline)
+    monkeypatch.setattr(run_ragas, "check_ragas", lambda judge_model: None)
+    monkeypatch.setattr(run_ragas, "score_with_ragas", score)
+    golden = tmp_path / "set.jsonl"
+    golden.write_text("\n".join(_item(i).model_dump_json() for i in range(2)), encoding="utf-8")
+    out = tmp_path / "report.json"
+
+    args = ["--golden", str(golden), "--repeats", "2", "--ragas", "--judge-model", "m", "--out", str(out)]
+    assert main(args) == 0
+
+    # 판정 묶음 크기: 1회차는 성공한 문항 1개, 2회차는 2개
+    report = json.loads(out.read_text(encoding="utf-8"))["ragas"]
+    assert report["metrics"]["faithfulness"]["per_repeat_mean"] == [1.0, 2.0]

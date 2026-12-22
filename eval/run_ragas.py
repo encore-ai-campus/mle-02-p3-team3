@@ -60,11 +60,9 @@ def _print_summary(report: dict) -> None:
 
 def _ragas_report(runs: list, judge_model: str, max_samples: int) -> dict:
     """반복별로 답변이 있는 문항만 판정하고, 평균·편차와 답변 수를 함께 돌려줍니다."""
-    seen: dict[str, int] = {}
     repeats: dict[int, list] = {}
-    for item, state in runs:
-        index = seen[item.id] = seen.get(item.id, -1) + 1
-        repeats.setdefault(index, []).append((item, state))
+    for repeat, item, state in runs:
+        repeats.setdefault(repeat, []).append((item, state))
     batches = [build_samples([i for i, _ in rows], [s for _, s in rows]) for _, rows in sorted(repeats.items())]
     total = sum(map(len, batches))
     report = {"judge_model": judge_model, "runs": len(runs), "answered": total, "metrics": {}, "errors": []}
@@ -127,10 +125,15 @@ def main(argv: list[str] | None = None) -> int:
             return 2
 
     runs: list = []
+    calls = 0
 
     def recorded(item):
+        nonlocal calls
+        # evaluate는 문항마다 repeats번 부른다. 실패한 실행도 세어야 뒤 실행의 회차가 밀리지 않는다.
+        repeat = calls % args.repeats
+        calls += 1
         state = pipeline(item)
-        runs.append((item, state))
+        runs.append((repeat, item, state))
         return state
 
     result = evaluate(items, recorded, metric_set, repeats=args.repeats)
