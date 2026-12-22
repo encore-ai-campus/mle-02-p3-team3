@@ -49,7 +49,7 @@
 | `tools/timeline.py` | 기준일에 성분이 지정 중인지·해제인지·지정 전인지 계산 |
 | `tools/decide_hold.py` | Gate 1 규칙과 최종 `Verdict` 조립, 사용자에게 보일 문장 |
 | `tools/check_claims.py` | Gate 2 주장 대조 |
-| `tools/input_rail.py` | 입력 레일 I1~I5와 노드 |
+| `tools/input_rail.py` | 입력 레일 I1~I5, 너무 긴 질문 I7, 보이지 않는 글자 제거와 노드 |
 | `tools/output_rail.py` | 출력 레일 O1·O3·O4·O5와 노드 |
 | `tools/output_rail_llm.py` | 출력 레일 LLM 점검 층 (`shared/llm.py`로 호출, `OUTPUT_RAIL_LLM=1`일 때만 켜짐) |
 | `tools/freshness.py` | 출처 최종 갱신일이 180일을 넘으면 경고 |

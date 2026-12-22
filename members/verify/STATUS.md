@@ -9,7 +9,7 @@
 | 항목 | 상태 |
 |---|---|
 | 판정 기준 | 기획서 **수정본** 4장 보류 규칙 (R1~R7) |
-| 구현 | Gate 1(R1·R2·R3·R4·R6·R7, **초안 전 호출 가능**), Gate 2(R5, 주장↔근거 대조), 입력 레일 I1~I5 규칙 v0와 LLM 점검 층(I1~I6, 기본 꺼짐), 출력 레일 O1·O3·O4·O5 규칙 v0와 LLM 점검 층(기본 꺼짐), Langfuse 추적(`integration/tracing.py`)과 읽기 도구(`integration/trace_reader.py`), 180일 자료 기준일 경고, `verify_node` 단독 실행 |
+| 구현 | Gate 1(R1·R2·R3·R4·R6·R7, **초안 전 호출 가능**), Gate 2(R5, 주장↔근거 대조), 입력 레일 I1~I5 규칙 v0와 너무 긴 질문(I7, 1층), LLM 점검 층(I1~I6, 기본 꺼짐), 출력 레일 O1·O3·O4·O5 규칙 v0와 LLM 점검 층(기본 꺼짐), Langfuse 추적(`integration/tracing.py`)과 읽기 도구(`integration/trace_reader.py`), 180일 자료 기준일 경고, `verify_node` 단독 실행 |
 | 테스트 | `uv run pytest members/verify integration` 405개 통과 (2026-12-18), `ruff check .` 통과. 저장소 전체 통과 여부는 CI에서 확인 |
 | 다음 체크포인트 | CP1 12/15 공통 기반, CP2 12/17 에이전트 단독 실행 |
 | 브랜치 | `verify/claims`, `shared/state-v1` (푸시함). PR은 공통 계약 → 검증 순서 |
@@ -186,7 +186,7 @@ flowchart TD
 | `tools/check_claims.py` | Gate 2 주장 대조 |
 | `tools/check_law.py` | `law` 질문 관문: `is_law_path`, L1~L8 검사(`check_law`), 판정(`decide_law_gate1`·`decide_law`) |
 | `shared/answer.py`(law 부분) | `law` 답변 틀(원문 인용·출처·고지문), `cut_quote`, 출력 레일이 쓰는 `rebuild_law_answer` (원래 `tools/law_answer.py`였고 PR 96에서 옮김) |
-| `tools/input_rail.py` | 입력 레일 I1~I5 규칙(1층), I6 정의, `input_rail_node`, `after_input_rail` |
+| `tools/input_rail.py` | 입력 레일 I1~I5 규칙(1층), I6 정의, I7(너무 긴 질문, 1층), 보이지 않는 글자 제거, `input_rail_node`, `after_input_rail` |
 | `tools/input_rail_llm.py` | 입력 레일 LLM 점검 층(2층): `judge_question`, `INPUT_RAIL_LLM` 스위치, 호출 결과 기록 |
 | `tools/output_rail.py` | 출력 레일 O1·O3·O4·O5 규칙, `apply_output_rail`, `output_rail_node` |
 | `tools/freshness.py` | 출처 최종 갱신일 180일 초과 경고 (`Evidence.source_updated_at`) |
@@ -244,6 +244,8 @@ flowchart TD
 - [ ] 독립 문장 20개·현근님 정상 30·무관 15로 재측정, 한국어 품질 확인
 - [x] 질문 유형 독립 문장 35개 작성(`eval/question_type_independent.jsonl`, 판정 10·근거 10·법제도 10·분류 못 함 5, 12/21): 지시문을 보지 않고 써서 승우님의 72문장과 겹치지 않음(두 글자 겹침 최대 0.5). 형식 시험만 했고 **정확도 측정은 승우님 몫으로 남음**(`--set eval/question_type_independent.jsonl`). 라벨은 제 판단이라 경계 문항(제품명 질문=basis 등)은 이견이 있을 수 있음
 - [x] 출력 레일 O1·O3·O4·O5 키워드 규칙 v0 + Supervisor 고정 노드 연결 (O2는 Gate 2의 R5)
+- [x] 보이지 않는 글자 우회 막기: 폭 없는 공백·결합자·BOM·소프트 하이픈(Unicode Cf)을 끼우면 입력 I5·I2와 출력 O4 키워드를 피해 가던 것을 재현하고, 규칙을 보기 전에 지움(입력·출력, 12/22, #170 리뷰 전)
+- [x] 너무 긴 질문 거절(I7, 1층): 2층은 앞 500자만 보는데 질의 분석·law Writer는 질문 전체를 받아, 500자 뒤에 숨긴 지시가 2층을 피할 수 있었음. 500자 초과는 작업자 0회로 거절. 저장소의 개발용 문항 233개 중 가장 긴 것 84자(12/22, #170 리뷰 전). 팀 문서·발표의 레일 표에 I7 추가 필요
 - [x] 출력 레일 LLM 점검 층(`output_rail_llm.py`): 키워드 위에 더 엄격하게만 얹고 기본은 꺼짐(`OUTPUT_RAIL_LLM=1`), 실패하면 키워드 결과 유지
 - [x] 출력 레일 LLM 지시문 O1/O5 분리(차단 대상인데도 괜찮다 → O1), law 관문 L3에 '제N항·제N호' 원문 표시 확인 추가 (12/21, #110 출력 개발용 d01·d05). 실제 청크 125개 전체 오거절 점검은 남음
 - [x] Gate 2 `link` 주장 문장 틀 대조 (현근님 #117, 12/21 제 리뷰 승인 뒤 main 병합). 아직 link 주장을 만드는 코드는 없어서, Writer가 link 문장을 쓰기 시작하면 실제 제품 질문으로 다시 확인

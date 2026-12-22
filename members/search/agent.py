@@ -364,10 +364,33 @@ def _law_search(question: str, requested: str | None) -> tuple[list[Evidence], s
     return search_law_chunks(question, ARTICLES), None
 
 
-def _index_search(question: str, mode: str) -> list[Evidence] | None:
-    """Aura 벡터 인덱스의 순위로 조문 청크를 찾고 그래프의 조문 버전을 붙입니다. 쓸 수 없으면 None입니다.
+class _QueryVector:
+    """질문 임베딩을 최대 한 번만 부릅니다(호출 상한에 합산). 실패도 기억해 다시 부르지 않습니다."""
 
-    인덱스가 원천 청크를 모두 돌려주지 않으면 쓰지 않습니다. 빠진 청크는 그래프의 종료일 없이 결과에 섞일 수 있습니다.
+    def __init__(self, question: str) -> None:
+        self._question = question
+        self._result: list[float] | LLMUnavailable | None = None
+
+    def get(self) -> list[float]:
+        """질문 벡터입니다. 임베딩을 쓸 수 없으면 LLMUnavailable입니다."""
+        if self._result is None:
+            try:
+                [self._result] = embed_texts([self._question])
+            except LLMUnavailable as exc:
+                self._result = exc
+            except ValueError as exc:  # 결과 모양이 틀린 임베딩은 쓸 수 없는 것으로 봅니다
+                self._result = LLMUnavailable("임베딩 결과를 쓸 수 없습니다")
+                self._result.__cause__ = exc
+        if isinstance(self._result, LLMUnavailable):
+            raise self._result
+        return self._result
+
+
+def _index_hits(query: _QueryVector) -> dict[str, Evidence] | None:
+    """Aura 벡터 인덱스가 돌려준 청크 순위(청크 ID -> 그래프의 조문 버전 정보)입니다. 쓸 수 없으면 None입니다.
+
+    그래프에 접속할 수 없으면 질문을 임베딩하지 않습니다. 인덱스가 원천 청크를 모두 돌려주지 않으면 쓰지 않습니다.
+    빠진 청크는 그래프의 종료일 없이 결과에 섞일 수 있습니다.
     같은 청크가 조문 버전 둘에 이어진 데이터 오류(ValueError)는 숨기지 않고 올립니다.
     """
     try:
@@ -375,11 +398,10 @@ def _index_search(question: str, mode: str) -> list[Evidence] | None:
         if driver is None:
             return None
         ids = {chunk.doc_id for chunk in build_chunks(ARTICLES)}
-        [query_vector] = embed_texts([question])
         hits = {
             hit.evidence_id: hit
             for hit in vector_graph_search(
-                driver, query_vector, database=os.environ.get("NEO4J_DATABASE") or None, k=len(ids)
+                driver, query.get(), database=os.environ.get("NEO4J_DATABASE") or None, k=len(ids)
             )
         }
     except (FileNotFoundError, LLMUnavailable, DriverError, Neo4jError) as exc:
@@ -388,6 +410,13 @@ def _index_search(question: str, mode: str) -> list[Evidence] | None:
         return None
     if missing := len(ids - set(hits)):
         _LOG.warning("벡터 인덱스에서 청크 %d개가 빠져 로컬 검색으로 찾습니다", missing)
+        return None
+    return hits
+
+
+def _index_search(question: str, mode: str) -> list[Evidence] | None:
+    """Aura 벡터 인덱스의 순위로 조문 청크를 찾고 그래프의 조문 버전을 붙입니다. 쓸 수 없으면 None입니다."""
+    if (hits := _index_hits(_QueryVector(question))) is None:
         return None
     chunks = search_law_chunks(question, ARTICLES, mode=mode, semantic=list(hits))
     return [
@@ -529,6 +558,8 @@ def _rank_path_chunks(
 ) -> tuple[RetrievalResult, SearchMode]:
     """(결과, 실제로 쓴 방식). `hybrid`를 요청받으면 경로에 이어진 청크를 질문과 가까운 순으로 다시 늘어놓습니다.
 
+    순위는 law 경로와 같은 순서로 얻습니다: Aura 벡터 인덱스, 안 되면 로컬 캐시, 둘 다 안 되면 순서를 바꾸지 않고 `graph`.
+    질문 임베딩은 한 번만 합니다(호출 상한에 합산됩니다). 인덱스가 조문 버전 중복 같은 데이터 오류(ValueError)를 내면 숨기지 않습니다.
     새 근거는 더하지 않고 순서만 바꿉니다. 경로 밖 조문 청크를 `chunks`에 섞으면 `law_article` 전부를 시행 중인 근거로
     세는 곳(기간 질문의 기준 변경 판정 등)이 달라질 수 있어, 그 결합은 계약을 정한 뒤로 미룹니다.
     성분·제품 질문의 `vector`는 범위 밖이라 `graph`로 적어, 요청과 실제가 다르다는 기록을 남깁니다.
@@ -536,20 +567,26 @@ def _rank_path_chunks(
     """
     if requested != "hybrid" or not retrieval.chunks:
         return retrieval, "graph"
-    try:
-        vectors = load_vectors(ARTICLES, EMBEDDINGS)
-        [query_vector] = embed_texts([question])
-        ranked = search_law_chunks(
-            question, ARTICLES, k=len(vectors), mode=requested, query_vector=query_vector, vectors=vectors
+    query = _QueryVector(question)
+    if (hits := _index_hits(query)) is not None:
+        source, ranked = "벡터 인덱스", search_law_chunks(
+            question, ARTICLES, k=len(hits), mode=requested, semantic=list(hits)
         )
-    except (FileNotFoundError, StaleEmbeddings, LLMUnavailable, ValueError) as exc:
-        _LOG.warning("%s 순위를 쓸 수 없어 경로의 청크 순서를 그대로 둡니다: %s", requested, exc)
-        return retrieval, "graph"
+    else:
+        try:
+            vectors = load_vectors(ARTICLES, EMBEDDINGS)
+            source, ranked = "로컬 캐시", search_law_chunks(
+                question, ARTICLES, k=len(vectors), mode=requested, query_vector=query.get(), vectors=vectors
+            )
+        except (FileNotFoundError, StaleEmbeddings, LLMUnavailable, ValueError) as exc:
+            _LOG.warning("%s 순위를 쓸 수 없어 경로의 청크 순서를 그대로 둡니다: %s", requested, exc)
+            return retrieval, "graph"
     rank = {chunk.evidence_id: i for i, chunk in enumerate(ranked)}
     if not any(chunk.evidence_id in rank for chunk in retrieval.chunks):
         # 경로의 청크가 순위에 하나도 없으면(캐시와 적재 청크의 ID가 어긋남 등) 순서가 바뀐 것이 없다.
         _LOG.warning("%s 순위에 경로의 청크가 없어 graph로 기록합니다.", requested)
         return retrieval, "graph"
+    _LOG.info("경로의 청크 순위 원천: %s", source)
     chunks = sorted(retrieval.chunks, key=lambda chunk: rank.get(chunk.evidence_id, len(rank)))
     return retrieval.model_copy(update={"chunks": chunks}), requested
 
