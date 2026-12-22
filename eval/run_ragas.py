@@ -15,6 +15,8 @@ from datetime import datetime
 from pathlib import Path
 from statistics import mean, stdev
 
+from eval.call_budget import DEFAULT_LIMIT as DEFAULT_MAX_CALLS
+from eval.call_budget import CallBudget, CallLimit, check_consistency, counting
 from eval.golden import DEFAULT_PATH, GoldenSetError, load_golden
 from eval.metrics import discover_metrics, evaluate
 from eval.pipelines import resolve_pipeline
@@ -50,8 +52,18 @@ def _parse(argv: list[str] | None) -> argparse.Namespace:
         "--judge-repeats", type=int, default=1,
         help="같은 답을 판정만 다시 하는 횟수(권장 3). 파이프라인 반복(--repeats)과 따로 셉니다",
     )
+    parser.add_argument(
+        "--max-calls", type=int, default=DEFAULT_MAX_CALLS,
+        help="OpenAI 논리 호출 상한(재시도 제외, 파이프라인+판정+레일 합산). 닿으면 지금까지의 결과를 저장하고 멈춥니다(종료 코드 3). 재시도 포함 실제 요청 수는 리포트 call_budget에 따로 남습니다",
+    )
     parser.add_argument("--out", type=Path, default=None, help="리포트 JSON 경로")
     return parser.parse_args(argv)
+
+
+def _status_of(state) -> str | None:
+    """실행 결과 State의 최종 상태. 파이프라인이 실패한 실행(상태 없음)이나 판정 전이면 None."""
+    verdict = state.get("verdict") if isinstance(state, dict) else getattr(state, "verdict", None)
+    return getattr(verdict, "status", None)
 
 
 def _format(value: float | None) -> str:
@@ -222,6 +234,7 @@ def _ragas_report(
         "samples": [],
         "errors": [],
         "calls": {},
+        "stopped": False,
     }
     if total > max_samples:
         report["errors"].append(f"판정 {total}건(답변 {answered} x 판정 {judge_repeats}회)이 상한 {max_samples}건을 넘어 판정하지 않았습니다")
@@ -236,12 +249,19 @@ def _ragas_report(
             for sample in samples
         ]
         for _ in range(judge_repeats):
-            result = score_with_ragas(samples, judge_model, scorers=scorers, counter=counter)
+            try:
+                result = score_with_ragas(samples, judge_model, scorers=scorers, counter=counter)
+            except CallLimit as limit:  # 호출 상한: 이미 끝난 판정 반복의 점수는 남기고 멈춥니다
+                report["stopped"] = True
+                report["errors"].append(f"{limit}. 이 판정 반복부터는 하지 않았습니다")
+                break
             report["errors"].extend(result["errors"])
             for name, values in result["scores"].items():
                 for row, value in zip(rows, values, strict=True):
                     row["scores"].setdefault(name, []).append(value)
         report["samples"].extend(rows)
+        if report["stopped"]:
+            break
     report["metrics"], report["by_kind"] = aggregate(report["samples"])
     report["calls"] = dict(counter.calls)
     return report
@@ -288,8 +308,16 @@ def main(argv: list[str] | None = None) -> int:
             print(f"RAGAS를 쓸 수 없습니다: {error}")
             return 2
 
+    if args.max_calls < 1:
+        print("--max-calls는 1 이상이어야 합니다")
+        return 2
+    if args.ragas or args.pipeline != "fixture":
+        print(f"※ 질문 원문과 근거가 OpenAI로 전송됩니다. 논리 호출 상한 {args.max_calls}회(재시도 제외)에 닿으면 지금까지의 결과를 저장하고 멈춥니다.")
+
     runs: list = []
     calls = 0
+    budget = CallBudget(limit=args.max_calls)
+    stopped = False
 
     def recorded(item):
         nonlocal calls
@@ -304,24 +332,45 @@ def main(argv: list[str] | None = None) -> int:
         runs.append((repeat, item, state))
         return state
 
-    result = evaluate(items, recorded, metric_set, repeats=args.repeats)
-    report = {
-        "meta": {
-            "golden": str(args.golden), "n_items": len(items), "repeats": args.repeats,
-            "pipeline": args.pipeline, "started_at": datetime.now().isoformat(timespec="seconds"),
-        },
-        **result,
-    }
-    if args.ragas:
-        report["ragas"] = _ragas_report(runs, args.judge_model, args.ragas_max_samples, args.judge_repeats)
+    problem = None
+    with counting(budget):
+        try:
+            result = evaluate(items, recorded, metric_set, repeats=args.repeats)
+        except CallLimit as limit:
+            stopped = True
+            print(f"{limit}. 파이프라인 실행 중 멈췄습니다(실행 {len(runs)}건).")
+            result = {"items": [], "summary": {}, "errors": 0}
+        report = {
+            "meta": {
+                "golden": str(args.golden), "n_items": len(items), "repeats": args.repeats,
+                "pipeline": args.pipeline, "started_at": datetime.now().isoformat(timespec="seconds"),
+            },
+            **result,
+        }
+        if args.ragas and not stopped:
+            report["ragas"] = _ragas_report(runs, args.judge_model, args.ragas_max_samples, args.judge_repeats)
+            stopped = report["ragas"].get("stopped", False)
+            if stopped:
+                print(f"논리 호출 상한 {args.max_calls}회에 닿아 판정 중 멈췄습니다. 끝난 판정 반복의 점수만 남깁니다.")
+    if not stopped:
+        problem = check_consistency(budget, report.get("ragas", {}).get("calls", {}))
+    report["call_budget"] = {**budget.as_dict(), "stopped": stopped}
+    if stopped:  # 멈추기 전에 끝난 실행은 버리지 않고 남깁니다(지표 계산은 하지 않습니다)
+        report["completed_runs"] = [
+            {"id": item_key(item, n), "repeat": repeat, "status": _status_of(state)} for n, (repeat, item, state) in enumerate(runs)
+        ]
     out = args.out or REPORT_DIR / f"ragas_{datetime.now():%Y%m%d_%H%M%S}.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     _print_summary(report)
-    if args.ragas:
+    if args.ragas and "ragas" in report:
         print(format_ragas(report["ragas"]))
+    print(f"호출: 논리 {budget.logical}회(상한 {budget.limit}), 재시도 포함 실제 요청 {budget.requests}회")
     print(f"리포트: {out}")
-    return 0
+    if problem:
+        print(problem)
+        return 1
+    return 3 if stopped else 0
 
 
 if __name__ == "__main__":
