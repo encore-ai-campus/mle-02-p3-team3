@@ -171,7 +171,8 @@ flowchart TD
 | `status` 문장이 `status_sentence(기준일, 인용 성분, 기준일 상태)`와 같은가 (공백·끝 마침표 차이만 허용) | R5 |
 | `rule` 문장이 `rule_sentence(성분, rule_id)`와 같은가. 성분과 rule_id를 함께 인용하고, 기준일에 유효한 지정 경로의 짝이어야 함 | R5 |
 | `link` 문장(제품-성분 연결)이 `product_link_sentence(제품, 성분)`와 같은가. 제품·성분 근거를 함께 인용하고, 그 성분이 제품 근거 `text` 끝의 `검수 승인 성분:` 표기에 있어야 함 (현근님 #117, 12/21 병합) | R5 |
-| 문장 틀이 없는 유형(`date`·`article`·`condition`)인가 | R5 |
+| `article` 문장(근거 질문의 상위 법 조문)이 `article_sentence(rule_id, 조문 버전 ID)`와 같은가. rule_id와 조문 버전을 함께 인용하고, 둘이 기준일에 유효한 지정 경로 하나에 함께 있어야 함. 조문 버전은 검색 `nodes`의 `law_article`이고 같은 경로의 조문 청크와 규칙 자신은 뺌. 규칙이 제외·면제로만 인용한 조문(`is_basis_article`가 거짓)은 경로에 있어도 반려. 조문 시행 여부는 Gate 1(R4)이 봄 | R5 |
+| 문장 틀이 없는 유형(`date`·`condition`)인가 | R5 |
 | 기준일에 **지정 중인 성분마다** 그 성분을 인용한 `status` 주장이 있는가 (해제·지정 전 성분은 생략 가능). 없으면 `answer`로 표시하고 빠진 문장을 비고에 적음 | R5 |
 | `draft.evidence_path`의 ID가 모두 검색 결과 안에 있는가 | R5 |
 

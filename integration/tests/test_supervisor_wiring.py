@@ -84,6 +84,55 @@ def test_gate2_r5_rewrites_once_then_holds():
     assert result["verdict"].status == "HOLD"
 
 
+def test_gate2_retrieval_retry_goes_through_the_supervisor_and_searches_again():
+    """Gate 2가 근거 부족(R2)으로 RETRY하면 바로 재검색하지 않고 결정 ③을 거칩니다. 기록과 재검색 횟수가 남습니다."""
+    rec = Recorder(gate1=[None, None], gate2=[_verdict("RETRY", R2), _verdict("NOT_LISTED")])
+    result = _run(rec)
+    assert rec.calls == ["search", "gate1", "reasoning", "gate2", "search", "gate1", "reasoning", "gate2"]
+    assert _points(result)[1:] == [("gate2", "fallback", "hybrid", "rule")]
+    assert result["retries"] == 1
+    assert result["verdict"].status == "NOT_LISTED"
+
+
+def test_gate2_retrieval_retry_holds_after_a_fallback_was_used():
+    rec = Recorder(gate1=[None, None, None], gate2=[_verdict("RETRY", R2)] * 3)
+    result = _run(rec)
+    assert _points(result)[1:] == [("gate2", "fallback", "hybrid", "rule"), ("gate2", "hold", None, "rule")]
+    assert result["retries"] == 1
+    assert result["verdict"].status == "HOLD"
+
+
+def test_gate2_retrieval_retry_ignores_a_fake_llm_that_asks_to_rewrite():
+    def ask(system, summary):
+        return {"action": "rewrite", "search_mode": "none", "reason": "문장을 다시 쓴다"}
+
+    rec = Recorder(gate1=[None, None], gate2=[_verdict("RETRY", R1), _verdict("NOT_LISTED")])
+    result = _run(rec, ask=ask)
+    assert _points(result)[1] == ("gate2", "fallback", "vector", "rule")  # 허용 목록 밖이라 규칙표가 대신합니다
+    assert result["rewrites"] == 0
+
+
+def test_gate2_retrieval_retry_without_supervisor_also_answers_after_searching_again():
+    rec = Recorder(gate1=[None, None], gate2=[_verdict("RETRY", R2), _verdict("NOT_LISTED")])
+    result = build_graph(rec.nodes()).invoke(initial_state("질문"))
+    assert rec.calls == ["search", "gate1", "reasoning", "gate2", "search", "gate1", "reasoning", "gate2"]
+    assert result["retries"] == 1 and not result.get("decisions")
+    assert result["verdict"].status == "NOT_LISTED"
+
+
+def test_gate2_r5_fallback_searches_again_and_can_end_in_an_answer():
+    """R5에서 Supervisor가 fallback을 골라 다시 찾은 뒤에도 답변까지 갑니다(낡은 초안 때문에 항상 보류되지 않습니다)."""
+
+    def ask(system, summary):
+        return {"action": "fallback", "search_mode": "hybrid", "reason": "근거가 모자란다"}
+
+    rec = Recorder(gate1=[None, None], gate2=[_verdict("RETRY", R5), _verdict("BLOCKED")])
+    result = _run(rec, ask=ask)
+    assert _points(result)[1] == ("gate2", "fallback", "hybrid", "llm")
+    assert rec.calls == ["search", "gate1", "reasoning", "gate2", "search", "gate1", "reasoning", "gate2"]
+    assert result["verdict"].status == "BLOCKED"
+
+
 def test_fake_llm_choice_is_used_when_allowed():
     def ask(system, summary):
         return {"action": "fallback", "search_mode": "vector", "reason": "이름 후보를 넓힌다"}

@@ -47,6 +47,8 @@ search_mode:
   status(판정) → graph. basis(근거) → hybrid. law(법·제도) → hybrid. unclear → 이름이 있으면 graph, 없으면 hold.
   retry_reasons가 R1(성분을 확정하지 못함)이면 vector로 이름 후보를 넓히고, R2(근거 경로 없음)이면 hybrid로 원문을 더한다.
   R5(답변 문장의 인용이 근거와 맞지 않음)이면 같은 근거로 문장만 다시 쓰는 rewrite가 기본이다. 근거가 아예 모자라서 문장이 안 맞는 것으로 보일 때만 fallback을 고르고, 그 이유를 reason에 적는다.
+  last_verdict.retry_kind가 draft면 문장 문제, retrieval이면 근거 부족이다. point가 gate2여도 retrieval이면 다시 쓸 문장이 없으니 gate1처럼 fallback이나 hold만 고른다.
+  retrieval.chunks_on_path는 규칙·조문 경로에 이어진 조문 청크 수다. 0이면 문장을 다시 써도 인용할 원문이 없으니 rewrite보다 fallback이 낫다.
   더 찾아도 나아질 것이 없으면 hold를 고른다.
 
 point가 split이면 질문을 서로 독립적인 질문으로 나눌지만 고른다. search_mode는 none이다.
@@ -95,6 +97,28 @@ def _retry_reasons(state: Mapping[str, Any]) -> set[str]:
     return {str(r) for r in _get(state.get("verdict"), "hold_reasons", [])}
 
 
+def retry_kind(state: Mapping[str, Any]) -> str | None:
+    """직전 RETRY의 종류. R5(인용 불일치)면 "draft"(문장 문제), 그 밖의 사유(R1·R2: 근거 부족)면 "retrieval", 사유가 없으면 None입니다."""
+    reasons = _retry_reasons(state)
+    if not reasons:
+        return None
+    return "draft" if str(ReasonCode.R5) in reasons else "retrieval"
+
+
+def _gate2_lacks_evidence(state: Mapping[str, Any]) -> bool:
+    """Gate 2가 문장이 아니라 근거 부족으로 RETRY했는가. 이때 다시 쓸 문장은 없으므로 다시 찾는 길만 엽니다(Gate 1과 같습니다)."""
+    return retry_kind(state) == "retrieval"
+
+
+def chunks_on_path(retrieval: Any) -> int:
+    """규칙·조문 경로에 이어진 조문 청크 수입니다. 0이면 경로는 있어도 인용할 원문이 없다는 뜻입니다(State 사전과 객체를 같이 읽습니다)."""
+    on_path = {i for path in _get(retrieval, "paths", []) or [] for i in _get(path, "node_ids", []) or []}
+    return sum(
+        1 for chunk in _get(retrieval, "chunks", []) or []
+        if _get(chunk, "node_id") in on_path or _get(chunk, "evidence_id") in on_path
+    )
+
+
 def _can_fallback(state: Mapping[str, Any]) -> bool:
     """다른 방식으로 다시 찾을 여유가 있는가: 재검색 상한 안이고, fallback을 아직 하지 않았다."""
     return state.get("retries", 0) < MAX_RETRIES and not _fallback_used(state)
@@ -134,7 +158,7 @@ def allowed_choices(point: Point, state: Mapping[str, Any]) -> list[Choice]:
         return _first_search_choices(state)
     if point == "split":
         return [("split", None), ("keep", None)] if _can_split(state) else [("keep", None)]
-    if point == "gate1":
+    if point == "gate1" or (point == "gate2" and _gate2_lacks_evidence(state)):
         return [("fallback", "vector"), ("fallback", "hybrid"), ("hold", None)] if _can_fallback(state) else [("hold", None)]
     if point == "gate2":
         choices: list[Choice] = []
@@ -162,7 +186,7 @@ def rule_choice(point: Point, state: Mapping[str, Any]) -> Choice:
         interpretation = state.get("interpretation")
         several = len(set(_get(interpretation, "included", []))) >= 2 and not _get(interpretation, "products", [])
         wanted = ("split", None) if several else ("keep", None)
-    elif point == "gate1":
+    elif point == "gate1" or (point == "gate2" and _gate2_lacks_evidence(state)):
         wanted = ("fallback", "vector" if str(ReasonCode.R1) in _retry_reasons(state) else "hybrid")
     else:
         wanted = ("rewrite", None)
@@ -193,10 +217,12 @@ def situation(point: Point, state: Mapping[str, Any], allowed: list[Choice]) -> 
             "entities": len(_get(retrieval, "entities", [])),
             "paths": len(_get(retrieval, "paths", [])),
             "chunks": len(_get(retrieval, "chunks", [])),
+            "chunks_on_path": chunks_on_path(retrieval),
             "unmatched_mentions": len(_get(retrieval, "unmatched_mentions", [])),
         },
         "last_verdict": None if verdict is None else {
             "status": _get(verdict, "status"),
+            "retry_kind": retry_kind(state),
             "retry_reasons": sorted(_retry_reasons(state)),
         },
         "retries": state.get("retries", 0),

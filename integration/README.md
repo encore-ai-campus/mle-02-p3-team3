@@ -31,7 +31,7 @@
 
 ## 규칙
 
-- **State는 각자 자기 칸만 씁니다.** 이 폴더의 Supervisor가 쓰는 칸은 `retries`, `rewrites`(카운터 노드)뿐입니다. 예외는 `force_hold`로, 상한을 넘은 RETRY가 새어 나왔을 때만 `verdict`를 HOLD로 바꾸는 안전망입니다.
+- **State는 각자 자기 칸만 씁니다.** 이 폴더의 Supervisor가 쓰는 칸은 `retries`, `rewrites`(카운터 노드)와 `decisions`(결정 노드)입니다. 재검색 카운터는 이전 검색 결과로 쓴 `draft`도 비웁니다(남기면 재검색 뒤 Gate 1 통과가 비정상으로 읽혀 보류됩니다). 예외는 `force_hold`로, 상한을 넘은 RETRY가 새어 나왔을 때만 `verdict`를 HOLD로 바꾸는 안전망입니다.
 - **`route`는 부작용 없는 순수 함수**입니다. 조건부 엣지는 State를 바꿀 수 없어서 횟수 증가는 카운터 노드가 맡습니다.
 - **시작 State는 `initial_state(question, as_of, read_question=...)`로 만듭니다.** 질문 해석 노드를 쓰는 그래프는 `read_question=False`로 시작합니다. 그러면 `as_of`에는 화면에서 입력한 날짜만 담기고(없으면 `None`), 질문 속 날짜는 해석 노드가 읽습니다. 입력하지 않았는데 오늘 날짜를 넣으면 질문 속 날짜가 무시됩니다.
 
