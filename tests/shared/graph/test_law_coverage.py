@@ -18,9 +18,6 @@ MANIFEST = ROOT / "docs/review/2026-12-19_aura_조문_과거버전_manifest.json
 
 # 인용 조문 -> 과거 버전을 넣지 않은 이유. 2026-12-13 원천 318건 기준이며 Aura는 확인하지 않았습니다.
 KNOWN_GAPS: dict[str, str] = {
-    "LAW-NARCOTICS-제2조-ALL": "①-1 마약류 25개 성분(최초 지정 2023-06-12)이 쓴다. 현재 버전은 2026-11-12뿐이라 그 전 기준일은 R4 보류다. "
-    "eval mhi-05가 이 보류를 기대하고 v12(크라톰 2024-08-23)는 BLOCKED를 기대해 서로 어긋나므로, 적재 전에 팀이 정한다.",
-    "LAW-NARCOTICS-제5조의2-ALL": "위 제2조와 같은 호(①-1)가 함께 인용한다.",
     "LAW-HEALTH_FOOD-제15조-ALL": "①-4·②-2가 인용하지만 원천 318건 중 이 호를 쓰는 성분이 없다.",
     "LAW-IMPORT_RULE-제27조-ALL": "①-6이 인용하지만 원천 318건 중 이 호를 쓰는 성분이 없다.",
 }
@@ -53,8 +50,10 @@ def test_every_known_gap_is_still_cited_and_explained():
     assert all(reason.strip() for reason in KNOWN_GAPS.values())
 
 
-def test_the_four_articles_loaded_on_12_19_are_covered():
+def test_the_articles_loaded_with_a_past_version_are_covered():
     loaded = {
+        "LAW-NARCOTICS-제2조-ALL",
+        "LAW-NARCOTICS-제5조의2-ALL",
         "LAW-PHARM-제2조-ALL",
         "LAW-FOOD_SANIT-제2조-ALL",
         "LAW-FOOD_SANIT-제7조-ALL",
@@ -65,7 +64,7 @@ def test_the_four_articles_loaded_on_12_19_are_covered():
 
 
 def test_the_check_reports_the_gap_that_existed_before_the_past_versions_were_loaded():
-    """12/19 이전에는 과거 버전이 없어 인용 조문 8개가 모두 빈틈이었습니다. 같은 상태에서 검사가 전부 잡아야 합니다."""
+    """12/19 이전에는 과거 버전이 없어 인용 조문 8개가 모두 빈틈이었습니다(마약류 2개는 12/22에 채움). 같은 상태에서 검사가 전부 잡아야 합니다."""
     assert uncovered(cited_articles(), set()) == cited_articles()
     assert len(cited_articles()) == 8
     assert uncovered(cited_articles(), with_past_version()) == set(KNOWN_GAPS)
