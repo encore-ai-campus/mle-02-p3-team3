@@ -31,7 +31,9 @@
 - [x] M3 법령 질문의 조문 청크 검색, 첫 검색 hybrid | 12/21
 - [x] M3 검색 방식 fallback 기록과 제품 시작 Multi-hop(제품-성분 연결 주장 포함) | 12/22
 - [x] M3 성분·제품 질문의 vector·hybrid 요청에 경로 청크 정렬과 실제 방식 기록 (#156) | 12/22
-- [ ] M3 경로 테스트 표(기대·실제 경로) | 12/22
+- [x] M3 hybrid 순위를 Aura 벡터 인덱스 먼저, 로컬 캐시 다음으로 얻음(캐시 파일 없는 PC에서도 hybrid 유지, #172) | 12/22
+- [x] M3 근거 경로에 규칙 원문·법 제25조의3 청크를 더하고 제외 조문 청크를 뺌(개발용 근거 답 recall 0.649 → 0.924, #171) | 12/22
+- [ ] M3 경로 테스트 표(기대·실제 경로): 골든 16문항 초안은 `docs/trajectory.md` 4.1절(#177), 최종 코드 재측정은 12/23 | 12/23
 
 ### M4 근거 검증 · 보류
 
@@ -45,7 +47,7 @@
 - [x] M5 평가 실행기 뼈대(RAGAS 연결 전) | 12/14
 - [x] M5 RAGAS 연결(의존성·측정 실행기) (#137) | 12/22
 - [x] M5 RAGAS 측정 설계 보강: 답변 유형별 지표, 거절·보류 실패 분리, 판정 반복, 지표 검증 (#164) | 12/22
-- [ ] M5 RAGAS 시험용 문항 측정과 `docs/ragas_report.md` 작성 | 12/23
+- [ ] M5 RAGAS 시험용 문항 측정과 `docs/ragas_report.md` 작성: 개발용 결과 초안은 #177, 시험용은 프리즈 뒤 한 번 | 12/23
 
 ### M6 Guardrails
 
@@ -61,8 +63,9 @@
 - [x] M7 Supervisor 그래프(재검색 2회·재작성 1회 상한)와 Langfuse 추적 | 12/17
 - [x] M7 화면에서 Supervisor 항상 켜기(LLM 사용 시 LLM이 고름), 질문 분해 결정·검색 방식 불일치 trace 기록 | 12/22
 - [x] M7 결정 ③을 Gate 2 근거 부족 재검색까지 넓힘(#153), 결정 실행 여부 trace 점수(#152), trajectory 기대 경로 확장(#157) | 12/22
-- [ ] M7 실제 trace로 일치율 2차 측정 | 12/22
-- [ ] M7 trajectory 리포트 `docs/trajectory.md` (선택, 가산점) | 12/22
+- [x] M7 R1 보류 문항(g05~g08)의 trajectory 기대 유형을 `hold_gate1`로 바로잡음(#180) | 12/22
+- [ ] M7 실제 trace로 일치율 2차 측정: 규칙표 Supervisor 1차(골든 16문항, trace 21개)는 `docs/trajectory.md`(#177), LLM Supervisor 2차와 최종 코드 재측정은 12/23 | 12/23
+- [ ] M7 trajectory 리포트 `docs/trajectory.md` (선택, 가산점): 초안 #177, 최종본은 12/23 | 12/23
 
 ### M8 Streamlit · README
 
@@ -79,8 +82,12 @@
 - 추론 보고서: docs/sections/reasoning.md
 - 검색 보고서: docs/sections/search.md
 - 검증 보고서: docs/sections/verify.md
+- Guardrails 명세서: docs/guardrails.md
+- 보류 사유 R1~R7 시험 표: docs/hold_reasons_tests.md
+- RAGAS 품질 평가 리포트(초안): docs/ragas_report.md
+- Trajectory 디버깅 리포트(초안): docs/trajectory.md
 
-> RAGAS 리포트, Guardrails 명세서, trajectory(선택)는 파일을 만든 뒤 이 목록에 경로를 추가합니다.
+> RAGAS 리포트와 trajectory는 12/22 개발용 결과만 담은 초안이고, 시험용 측정은 프리즈 뒤에 채웁니다.
 
 ## 일지
 
@@ -94,7 +101,9 @@
 - 입력 레일에 너무 긴 질문(I7, 500자 초과)을 더하고 보이지 않는 글자로 키워드를 피하는 길을 막았습니다(#170).
 - 일괄 승인 제품-성분 연결을 읽는 스위치(`PRODUCT_LINKS_BULK`, 기본 꺼짐)를 병합했습니다(#132).
 - RAGAS 측정 설계 보강(#164), 입력·출력 레일 2층 NeMo 이관(#166, 기본은 코드 경로)을 병합했습니다.
-- 열린 PR: 법 질문 LLM 설명 문장 fail-closed(#169).
+- 법 질문 LLM 설명 문장 fail-closed(#169), 성분·제품 질문의 hybrid 순위를 Aura 벡터 인덱스 먼저 쓰기(#172), 근거 경로에 규칙 원문·법 제25조의3 청크 추가(#171), R1 보류 문항 기대 유형 정정(#180)을 병합했습니다.
+- 개발용 문항으로 RAGAS를 재고(54문항, 판정 3회), 병합본 근거 답 recall을 다시 쟀습니다(0.649 → 0.924, 같은 8단위, 시험용 아님). 거절 실패 4건은 입력 레일 2층을 켜면 6/6 거절됩니다. 골든 16문항 경로 일치율은 0.75(기대 유형 정정 전, 정정 뒤 재비교 16/16, 다시 잰 값 아님)이고 Langfuse trace 21개를 남겼습니다. 결과와 한계는 `docs/ragas_report.md`·`docs/trajectory.md` 초안(#177)에 있습니다.
+- 열린 PR: 평가·trajectory 리포트 초안(#177).
 
 ### 12/21
 
