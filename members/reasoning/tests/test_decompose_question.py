@@ -133,11 +133,17 @@ def test_words_that_only_contain_an_are_not_negations(word):
     assert decompose_question(question, _fake(parts)) == parts
 
 
-def test_each_part_keeps_its_own_date_when_the_question_has_several():
+def test_question_with_several_different_dates_is_not_decomposed():
+    """날짜를 질문끼리 맞바꿔도 코드가 알아채지 못하므로, 서로 다른 날짜가 둘 이상이면 원문 한 개로 둡니다(#120 리뷰)."""
     question = "라즈베리 케톤은 2024년 4월 14일 기준, 석류씨는 2024년 5월 1일 기준 차단이었나요?"
-    parts = ["라즈베리 케톤은 2024년 4월 14일 기준 차단이었나요?", "석류씨는 2024년 5월 1일 기준 차단이었나요?"]
-    assert decompose_question(question, _fake(parts)) == parts
+    correct = ["라즈베리 케톤은 2024년 4월 14일 기준 차단이었나요?", "석류씨는 2024년 5월 1일 기준 차단이었나요?"]
+    swapped = ["라즈베리 케톤은 2024년 5월 1일 기준 차단이었나요?", "석류씨는 2024년 4월 14일 기준 차단이었나요?"]
     lost = ["라즈베리 케톤은 2024년 4월 14일 기준 차단이었나요?", "석류씨는 지금 차단이었나요?"]
-    assert decompose_question(question, _fake(lost)) == [question]
-    one_date_lost = ["라즈베리 케톤은 2024년 4월 14일 기준 차단이었나요?", "석류씨는 2024년 4월 14일 기준 차단이었나요?"]
-    assert decompose_question(question, _fake(one_date_lost)) == [question]
+    for parts in (correct, swapped, lost):
+        assert decompose_question(question, _fake(parts)) == [question]
+
+
+def test_same_date_written_twice_still_decomposes():
+    question = "2024년 4월 14일 기준 에보디아민은 차단이었나요? 2024년 4월 14일 기준 실데나필은요?"
+    parts = ["2024년 4월 14일 기준 에보디아민은 차단이었나요?", "2024년 4월 14일 기준 실데나필은 차단이었나요?"]
+    assert decompose_question(question, _fake(parts)) == parts

@@ -130,6 +130,9 @@ def parts_stay_within_question(question: str, parts: list[str]) -> bool:
     original_digits = set(_DIGITS.findall(_norm(question)))
     original_latin = set(_LATIN.findall(_norm(question).casefold()))
     original_dates = _dates(question)
+    # 서로 다른 날짜가 둘 이상이면 어느 성분이 어느 날짜인지 코드가 확인하지 못합니다. 맞바꿔도 통과하므로 나누지 않고 원문 한 개로 둡니다.
+    if len(original_dates) >= 2:
+        return False
     kept_dates: set[tuple[str, ...]] = set()
     seen: set[str] = set()
     for part in parts:
@@ -147,10 +150,10 @@ def parts_stay_within_question(question: str, parts: list[str]) -> bool:
             if stem not in original and not _is_question_word(stem):
                 return False
         # 원문의 날짜는 성분·제품을 묻는 하위 질문에 남아 있어야 합니다(빠지면 화면 기준일로 판정될 수 있습니다).
-        # 날짜가 하나뿐이면 모든 하위 질문이 그것을 갖고, 여러 개면 하위 질문마다 원문의 날짜를 하나 이상 가져야 합니다.
+        # 날짜가 하나뿐이면 모든 하위 질문이 그것을 가져야 합니다(날짜가 둘 이상인 원문은 위에서 이미 나누지 않습니다).
         part_dates = _dates(part)
         kept_dates |= part_dates
-        if original_dates and _has_subject(part) and (not part_dates or (len(original_dates) == 1 and part_dates != original_dates)):
+        if original_dates and _has_subject(part) and (not part_dates or part_dates != original_dates):
             return False
     if not original_dates <= kept_dates:
         return False
