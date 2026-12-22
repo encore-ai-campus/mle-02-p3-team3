@@ -5,6 +5,7 @@ import asyncio
 from eval import pipelines
 from eval.check_ragas_metrics import (
     UNSUPPORTED,
+    least_overlapping,
     make_pairs,
     pick_per_kind,
     score_pairs,
@@ -162,7 +163,7 @@ def test_pairs_change_one_field_per_metric():
     assert set(law) == {"faithfulness", "context_recall", "context_precision", "answer_correctness", "answer_relevancy"}
     assert law["faithfulness"]["bad"]["response"] == f"답0. {UNSUPPORTED}"
     assert law["answer_correctness"]["bad"]["response"] == "답1." and law["answer_correctness"]["bad_from"] == "i1"
-    assert law["context_recall"]["bad"]["retrieved_contexts"] == ["[DOC-1-1] 근거1-1", "[DOC-1-2] 근거1-2"]
+    assert law["context_recall"]["bad"]["retrieved_contexts"] == ["[DOC-1-1] 근거1-1", "[DOC-1-2] 근거1-2"]  # 겹침 없는 표본
     # 순위 짝은 원래 순서가 아니라, 답이 인용한 청크(DOC-0-2)를 맨 위에 둔 쪽을 좋은 쪽으로 둡니다.
     assert law["context_precision"]["good"]["retrieved_contexts"] == ["[DOC-0-2] 근거0-2", "[DOC-0-1] 근거0-1"]
     assert law["context_precision"]["bad"]["retrieved_contexts"] == ["[DOC-0-1] 근거0-1", "[DOC-0-2] 근거0-2"]
@@ -332,3 +333,21 @@ def test_resummarize_drops_refusal_items_without_new_calls():
     assert result["metrics"]["faithfulness"]["mean"] == 1.0
     assert result["answer_rate"] == 1.0 and result["expected_answerable"] == 2
     assert len(report["ragas"]["samples"]) == 3  # 원래 리포트는 그대로
+
+
+def test_recall_pair_borrows_contexts_that_do_not_share_the_answer_facts():
+    """같은 성분을 묻는 질문의 근거는 정답 사실이 그대로 들어 있어 "나쁜 근거"가 될 수 없습니다. 겹침이 가장 적은 표본에서 빌립니다."""
+    base = _sample(0, "A?")
+    same = {**_sample(1, "A2?"), "retrieved_contexts": list(base["retrieved_contexts"])}
+    half = {**_sample(2, "B?"), "retrieved_contexts": [base["retrieved_contexts"][0], "[DOC-X] 다른 근거"]}
+    other = _sample(3, "C?")
+
+    assert least_overlapping(base, [same, half, other]) is other
+    assert least_overlapping(base, [same, half]) is half
+    assert least_overlapping(base, [same]) is None  # 모두 완전히 겹치면 짝을 만들지 않습니다
+
+
+def test_no_recall_pair_when_every_other_sample_has_the_same_contexts():
+    base = _sample(0, "A?")
+    same = {**_sample(1, "A2?"), "retrieved_contexts": list(base["retrieved_contexts"])}
+    assert "context_recall" not in {p["metric"] for p in make_pairs([base, same])}

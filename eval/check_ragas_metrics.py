@@ -67,6 +67,24 @@ def pick_per_kind(samples: list[dict], per_kind: int) -> list[dict]:
     return chosen
 
 
+def context_overlap(a: list[str], b: list[str]) -> float:
+    """a의 근거 조각 중 b에도 있는 비율. 같은 성분을 묻는 질문끼리는 근거가 거의 같아 "다른 질문의 근거"로 쓸 수 없습니다."""
+    return len(set(a) & set(b)) / len(set(a)) if a else 0.0
+
+
+def least_overlapping(sample: dict, others: list[dict]) -> dict | None:
+    """근거가 sample과 가장 덜 겹치는 표본. 겹침이 같으면 앞의 것을 고르고, 모두 완전히 겹치면 None(짝을 만들지 않습니다).
+
+    context recall의 나쁜 짝은 "정답 사실이 없는 근거"여야 합니다. 같은 사실이 든 근거를 빌리면 점수가 같아 동점이 나오는데,
+    이것은 지표의 약점이 아니라 짝을 잘못 만든 것입니다(개발용 측정에서 g01·g02가 근거 100% 겹침으로 동점이었음).
+    """
+    ranked = sorted(others, key=lambda o: context_overlap(sample["retrieved_contexts"], o["retrieved_contexts"]))
+    best = ranked[0] if ranked else None
+    if best is None or context_overlap(sample["retrieved_contexts"], best["retrieved_contexts"]) >= 1.0:
+        return None
+    return best
+
+
 def make_pairs(samples: list[dict], limit: int | None = None) -> list[dict]:
     """표본마다, 그 유형에서 재는 지표별로 짝 하나씩 만듭니다. 좋은 쪽은 원래 표본, 나쁜 쪽은 한 칸만 바꾼 표본입니다.
 
@@ -88,8 +106,8 @@ def make_pairs(samples: list[dict], limit: int | None = None) -> list[dict]:
                 bad = {**good, "response": f"{good['response'].rstrip()} {UNSUPPORTED}"}
             elif metric in ("answer_relevancy", "answer_correctness") and other:
                 bad, source = {**good, "response": other["response"]}, other["id"]
-            elif metric == "context_recall" and other:
-                bad, source = {**good, "retrieved_contexts": other["retrieved_contexts"]}, other["id"]
+            elif metric == "context_recall" and (lender := least_overlapping(sample, others)):
+                bad, source = {**good, "retrieved_contexts": lender["retrieved_contexts"]}, lender["id"]
             elif metric == "context_precision":
                 top, bottom = _cited_first_and_last(sample)
                 if top != bottom:
