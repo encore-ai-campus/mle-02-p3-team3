@@ -87,7 +87,8 @@ def test_route_does_not_change_state():
 
 def test_counters_write_only_their_own_field():
     state = _state(retries=1, rewrites=0)
-    assert count_retry(state) == {"retries": 2}
+    # 재검색은 이전 검색 결과로 쓴 초안도 비웁니다(남기면 재검색 뒤 Gate 1 통과가 "초안이 있는 비정상"으로 읽혀 보류됩니다).
+    assert count_retry(state) == {"retries": 2, "draft": None}
     assert count_rewrite(state) == {"rewrites": 1}
 
 

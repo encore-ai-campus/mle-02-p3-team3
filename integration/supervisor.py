@@ -15,7 +15,8 @@
 
 출력 레일은 입력 레일처럼 고정 노드입니다. 어느 길로 끝나든 사용자에게 보이는 문장은 마지막에 한 번 검사를 받습니다.
 
-State는 각자 자기 칸만 씁니다. 이 파일이 쓰는 칸은 `retries`, `rewrites`(카운터 노드)뿐입니다.
+State는 각자 자기 칸만 씁니다. 이 파일이 쓰는 칸은 `retries`, `rewrites`(카운터 노드)와 `decisions`(결정 노드)뿐이고,
+재검색 카운터 노드는 낡은 `draft`를 비웁니다(아래 `count_retry`).
 예외로 `force_hold`는 상한을 넘은 RETRY가 새어 나왔을 때만 verdict를 HOLD로 바꿉니다(무한 루프 방지용 안전망).
 `output_rail`(검증 담당, members/verify)은 마지막에 `verdict`를 쓰고, 문장을 낮추거나 지웠을 때는 `draft`도 씁니다.
 이렇게 고친 draft는 Gate 2를 다시 거치지 않습니다(설명 문장을 LLM이 쓰게 되면 다시 논의).
@@ -120,8 +121,12 @@ def route(state: GraphState) -> Destination:
 
 
 def count_retry(state: GraphState) -> dict:
-    """재검색 횟수를 1 올립니다. 이전 verdict는 새 검증이 덮어씁니다."""
-    return {"retries": state.get("retries", 0) + 1}
+    """재검색 횟수를 1 올리고, 이전 검색 결과로 쓴 초안을 비웁니다. 이전 verdict는 새 검증이 덮어씁니다.
+
+    초안을 비우지 않으면, Gate 2가 근거 부족(또는 Supervisor가 fallback)으로 다시 찾게 한 뒤 Gate 1이 통과했을 때 route가
+    "판정이 없는데 초안이 있다"(비정상)로 읽어 항상 보류로 닫습니다. 새 검색 결과로는 추론이 초안을 다시 씁니다.
+    """
+    return {"retries": state.get("retries", 0) + 1, "draft": None}
 
 
 def count_rewrite(state: GraphState) -> dict:
@@ -384,9 +389,10 @@ def build_graph(
         "check_period", lambda s: "end" if s.get("verdict") else "gate1", {"gate1": "gate1", "end": "output_rail"}
     )
     if supervise:
-        # Gate 1의 재검색과 Gate 2 R5의 재작성은 Supervisor를 거칩니다. Gate 2의 그 밖의 RETRY는 그대로 재검색입니다.
+        # Gate 1의 재검색과 Gate 2의 RETRY는 모두 Supervisor를 거칩니다. Gate 2가 R5(문장 문제)면 재작성·fallback·보류를,
+        # 그 밖의 사유(근거 부족)면 Gate 1과 같이 fallback·보류를 고릅니다(허용 목록은 retry_kind로 코드가 계산합니다).
         gate1_verify = {**after_verify, "search": "decide_gate1"}
-        gate2_verify = {**after_verify, "rewrite": "decide_gate2"}
+        gate2_verify = {**after_verify, "rewrite": "decide_gate2", "search": "decide_gate2"}
         after_decide = {"hold": "force_hold", "rewrite": "count_rewrite", "search": "count_retry"}
         graph.add_conditional_edges("decide_gate1", after_decision, after_decide)
         graph.add_conditional_edges("decide_gate2", after_decision, after_decide)
