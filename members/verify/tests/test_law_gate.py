@@ -684,3 +684,19 @@ def test_graph_law_answer_holds_when_the_output_llm_check_fails(monkeypatch):
     final, _ = _law_graph(retrieved, [draft_of([explanation()], retrieved)], monkeypatch)
     assert final["verdict"].status == "HOLD" and final["verdict"].message == NO_BASIS_MESSAGE
     assert final["verdict"].hold_reasons == [ReasonCode.R2]
+
+
+def test_graph_law_answer_holds_when_the_nemo_output_check_fails(monkeypatch):
+    """NeMo로 돌려도(RAIL_ENGINE=nemo) LLM 호출이 실패하면 설명은 나가지 않고 근거 없음 보류로 끝납니다."""
+    from members.verify.guardrails import nemo_runner
+
+    def failed(_texts):
+        raise nemo_runner.LLMRailFailed("API 장애")
+
+    monkeypatch.setenv("OUTPUT_RAIL_LLM", "1")
+    monkeypatch.setenv("RAIL_ENGINE", "nemo")
+    monkeypatch.setattr(nemo_runner, "judge_output_llm", failed)
+    retrieved = retrieval(chunk())
+    final, _ = _law_graph(retrieved, [draft_of([explanation()], retrieved)], monkeypatch)
+    assert final["verdict"].status == "HOLD" and final["verdict"].message == NO_BASIS_MESSAGE
+    assert final["verdict"].hold_reasons == [ReasonCode.R2]

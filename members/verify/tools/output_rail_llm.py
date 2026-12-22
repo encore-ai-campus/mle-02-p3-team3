@@ -146,7 +146,7 @@ def judge_sentences(sentences: Sequence[str], complete: Complete | None = None) 
 def nemo_judge(sentences: Sequence[str]) -> dict[str, str]:
     """`judge_sentences`와 같은 판단을 NeMo Guardrails 설정(guardrails/llm/)으로 합니다. 기록(ok/failed)도 같습니다.
 
-    - LLM 호출·응답 해석이 실패하면 아무것도 더하지 않습니다(failed 기록, 키워드 결과 그대로).
+    - LLM 호출·응답 해석이 실패하면 빈 `Unchecked`입니다(failed 기록, 키워드 결과 그대로, 법 질문 설명 문장은 뺌).
     - NeMo 자체를 쓸 수 없으면(패키지·설정 오류, 키 없음 등) 자체 코드 경로로 대체합니다(engine:fallback 기록).
     """
     texts = [s for s in sentences if s and s.strip()]
@@ -157,10 +157,10 @@ def nemo_judge(sentences: Sequence[str]) -> dict[str, str]:
         from members.verify.guardrails import nemo_runner
 
         results = nemo_runner.judge_output_llm(texts)
-    except LLMRailFailed:  # NeMo는 돌았지만 LLM 호출·해석이 실패함 → 자체 코드 경로와 같은 fail-open
+    except LLMRailFailed:  # NeMo는 돌았지만 LLM 호출·해석이 실패함 → 자체 코드 경로와 같게 Unchecked(법 질문 설명은 뺌)
         if log is not None:
             log.extend(["engine:nemo", "failed"])
-        return {}
+        return Unchecked()
     except Exception as exc:  # noqa: BLE001 — NeMo 자체를 쓸 수 없음(패키지·설정·키) → 자체 코드 경로로 대체
         _warn_nemo_failed(exc)
         if log is not None:

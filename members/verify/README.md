@@ -92,7 +92,7 @@ uv run python -m integration.trace_reader             # 최근 질문 기록 보
 | 층 | NeMo에서 하는 일 | 코드에 남긴 것 |
 |---|---|---|
 | 입력·출력 1층(키워드) | Colang 흐름이 action으로 키워드 규칙을 부름(`guardrails/keyword/`) | 정규식 규칙(`tools/input_rail.py`, `tools/output_rail.py`) |
-| 입력·출력 2층(LLM 점검) | 지시문(`llm/prompts.yml`)·모델(`llm/config.yml`)·흐름(`llm/rails.co`)으로 LLM에 묻고 레일 ID를 받음. `RAIL_ENGINE=nemo`일 때 | 같은 지시문을 읽는 코드 경로(기본값), 실패 시 통과(fail-open), NeMo를 못 쓰면 코드 경로로 대체 |
+| 입력·출력 2층(LLM 점검) | 지시문(`llm/prompts.yml`)·모델(`llm/config.yml`)·흐름(`llm/rails.co`)으로 LLM에 묻고 레일 ID를 받음. `RAIL_ENGINE=nemo`일 때 | 같은 지시문을 읽는 코드 경로(기본값), 실패 시 통과(fail-open, 법 질문 설명 문장만 fail-closed), NeMo를 못 쓰면 코드 경로로 대체 |
 | Gate 1·2 | 쓰지 않음 | 근거·문장 틀 대조(주된 방어, 도메인 판정) |
 
 **바꾸기 전후 비교(12/22, 개발용 레일 문항, 실제 API):** 입력 25문항(위험 10·무관 5·정상 10)에서 코드 경로와 NeMo 경로가 25/25 같은 레일을, 출력 10건(위험 초안 5·짝이 되는 깨끗한 초안 5)에서 10/10 같은 결과를 냈습니다. 실패 0건, 지연 중앙값 약 1.2초로 같습니다.
@@ -103,7 +103,7 @@ uv run python -m integration.trace_reader             # 최근 질문 기록 보
 
 **알려진 한계**
 - 2층 LLM 호출이 실패하면 입력·출력 모두 통과시킵니다(fail-open, 1층 키워드 결과만 씀). 실패는 trace 점수 `output_rail_llm=failed`(입력은 `input_rail_llm=failed`)로 남습니다. NeMo 이관 전과 같은 동작입니다.
-- **법 질문 답변(ANSWERED)의 LLM 설명 문장은 계획상 fail-closed인데 아직 구현되지 않았습니다.** law 관문 명세 초안(`docs/review/2026-12-19_law_관문_명세_초안.md` 109행)과 구조 전환 제안(같은 폴더 `2026-12-19_구조_전수검토와_전환_제안.md` 654행)은 출력 2층 호출이 실패하면 LLM이 쓴 설명 문장을 빼고, 다 빠지면 보류(R2)로 바꾸라고 정했습니다. 지금 `_apply_law_rail`은 2층이 실패하면 키워드 결과만으로 설명을 남깁니다. 화면(`integration/app.py`)에서 LLM을 켜면 law Writer도 켜지므로, 그 상태에서 출력 2층 호출이 실패하면 2층이 점검하지 못한 설명 문장이 나갈 수 있습니다(1층 키워드와 law 관문의 인용·숫자 대조는 그대로 거침).
+- 예외: 법 질문 답변(ANSWERED)의 LLM 설명 문장은 출력 2층이 점검하지 못하면 뺍니다(fail-closed). 다 빠지면 근거 없음 보류(R2)입니다. 코드 경로와 NeMo 경로가 같습니다(`output_rail_llm.Unchecked`, law 관문 명세 초안 `docs/review/2026-12-19_law_관문_명세_초안.md` 7절).
 
 **붙이지 않은 NeMo 내장 레일과 이유**
 
