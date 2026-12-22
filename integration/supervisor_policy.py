@@ -112,10 +112,18 @@ def _first_search_choices(state: Mapping[str, Any]) -> list[Choice]:
 
 
 def _can_split(state: Mapping[str, Any]) -> bool:
-    """나눌 수 있는 질문인가: 해석을 거쳤고, 서로 다른 날짜가 둘 이상이 아니며, 아직 분해를 결정하지 않았다(하위 질문은 다시 나누지 않습니다)."""
-    if state.get("interpretation") is None:
+    """나눌 수 있는 질문인가.
+
+    해석을 거쳤고 실패하지 않았으며, 아직 분해를 결정하지 않았고(하위 질문은 다시 나누지 않습니다), 서로 다른 날짜가 둘 이상이 아니고,
+    월·연도로 물은 기간 질문이 아니어야 합니다. 기간 질문은 하위 질문의 해석이 기간의 시작일을 다시 만들지 못해(날짜가 입력으로 들어오면
+    직접 입력한 날짜로 봅니다) 3월 한 달이 3월 31일 하루로 바뀌므로 나누지 않습니다.
+    """
+    interpretation = state.get("interpretation")
+    if interpretation is None or _get(interpretation, "failed", False):
         return False
     if any(_get(d, "point") == "split" for d in state.get("decisions") or []):
+        return False
+    if state.get("as_of_start") is not None:
         return False
     return not has_several_dates(state.get("question", ""))
 
@@ -148,8 +156,12 @@ def rule_choice(point: Point, state: Mapping[str, Any]) -> Choice:
             return ("hold", None)
         wanted: Choice = ("search", {"basis": "hybrid", "law": "hybrid"}.get(question_type, "graph"))
     elif point == "split":
-        # 확정된 성분이 둘 이상이면 성분 하나일 때만 판정하는 지금의 규칙에서 R1로 보류되므로 나눕니다. 그 밖에는 나누지 않습니다(fail-closed).
-        wanted = ("split", None) if len(set(_get(state.get("interpretation"), "included", []))) >= 2 else ("keep", None)
+        # 확정된 성분이 둘 이상이고 제품 이름이 없으면, 성분 하나일 때만 판정하는 지금의 규칙에서 R1로 보류되므로 나눕니다.
+        # 제품이 있으면 "둘 다 든 제품"처럼 하나의 질문일 수 있어 나누지 않습니다. 그 밖에도 나누지 않습니다(fail-closed).
+        # 한계: 성분 수는 이름 글자 기준이라, 같은 성분을 두 이름으로 쓴 질문("PEA(팔미토일에탄올아마이드)")도 둘로 셉니다(ID 대조는 검색 구역).
+        interpretation = state.get("interpretation")
+        several = len(set(_get(interpretation, "included", []))) >= 2 and not _get(interpretation, "products", [])
+        wanted = ("split", None) if several else ("keep", None)
     elif point == "gate1":
         wanted = ("fallback", "vector" if str(ReasonCode.R1) in _retry_reasons(state) else "hybrid")
     else:

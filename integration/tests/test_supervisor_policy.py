@@ -340,3 +340,26 @@ def test_split_choices_never_reach_search_decisions():
 def test_prompt_describes_split_and_defaults_to_keep():
     assert "point가 split이면" in SYSTEM_PROMPT
     assert "판단이 서지 않으면 keep" in SYSTEM_PROMPT
+
+
+def test_split_rule_keeps_a_question_about_a_product_with_both_ingredients():
+    """"둘 다 든 제품"은 하나의 질문입니다. 성분이 둘이어도 제품 이름이 있으면 나누지 않습니다(지시문의 keep 기준과 같습니다)."""
+    q = "에보디아민과 실데나필이 모두 든 OO 제품은 반입 가능한가요?"
+    s = state(question=q, interpretation=interp("status", included=("에보디아민", "실데나필"), products=["OO"]))
+    assert rule_choice("split", s) == ("keep", None)
+
+
+def test_split_not_allowed_when_interpretation_failed():
+    s = state(question="질문", interpretation=Interpretation(question_type="unclear", failed=True))
+    assert allowed_choices("split", s) == [("keep", None)]
+
+
+def test_split_not_allowed_for_a_period_question():
+    """월·연도로 물은 질문은 하위 질문이 기간의 시작일을 잃으므로 나누지 않습니다."""
+    from datetime import date
+
+    q = "2024년 3월에 에보디아민과 실데나필은 각각 차단 성분이었나요?"
+    s = state(question=q, interpretation=TWO, as_of=date(2024, 3, 31), as_of_start=date(2024, 3, 1))
+    assert allowed_choices("split", s) == [("keep", None)]
+    assert rule_choice("split", s) == ("keep", None)
+    assert decide("split", s, llm("split")).action == "keep"
