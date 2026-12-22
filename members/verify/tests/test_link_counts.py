@@ -2,6 +2,8 @@
 
 from pathlib import Path
 
+import pytest
+
 from members.verify.tools.link_counts import count_ingredient, format_report
 
 HEADER = "match_tier,product_id,product_ingredient_text,candidate_canonical_id,product_source_ingredients,review_status,reviewer,decision\n"
@@ -49,3 +51,25 @@ def test_a_file_without_the_ingredient_is_listed_with_zero(tmp_path):
     [count] = count_ingredient((csv_path,), "ING-1")
 
     assert count.rows == 0
+
+
+def test_a_file_without_the_needed_columns_is_an_error_not_zero(tmp_path):
+    empty = tmp_path / "empty.csv"
+    empty.write_text("", encoding="utf-8")
+    wrong = tmp_path / "wrong.csv"
+    wrong.write_text("a,b\n1,2\n", encoding="utf-8")
+
+    for path in (empty, wrong):
+        with pytest.raises(ValueError, match=path.name):
+            count_ingredient((path,), "ING-1")
+
+
+def test_a_bom_before_the_first_needed_column_is_read(tmp_path):
+    path = tmp_path / "bom.csv"
+    path.write_text(
+        "product_id,candidate_canonical_id,review_status,decision\nP1,ING-1,APPROVED,MATCH\n", encoding="utf-8-sig"
+    )
+
+    [count] = count_ingredient((path,), "ING-1")
+
+    assert count.rows == 1

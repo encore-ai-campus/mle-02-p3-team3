@@ -11,6 +11,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+REQUIRED_COLUMNS = ("product_id", "candidate_canonical_id", "review_status", "decision")
+
 
 @dataclass(frozen=True)
 class FileCount:
@@ -26,9 +28,13 @@ def count_ingredient(links: Sequence[Path], canonical_id: str) -> list[FileCount
     results = []
     for path in links:
         with path.open(encoding="utf-8-sig", newline="") as source:
+            reader = csv.DictReader(source)
+            missing = [column for column in REQUIRED_COLUMNS if column not in (reader.fieldnames or [])]
+            if missing:  # 빈 파일이나 열 이름이 다른 파일을 0건으로 세지 않습니다
+                raise ValueError(f"{path.name}: 필요한 열이 없습니다: {', '.join(missing)}")
             rows = [
                 row
-                for row in csv.DictReader(source)
+                for row in reader
                 if row["candidate_canonical_id"] == canonical_id
                 and (row["review_status"], row["decision"]) == ("APPROVED", "MATCH")
             ]
