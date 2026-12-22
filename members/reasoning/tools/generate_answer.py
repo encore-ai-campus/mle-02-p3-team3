@@ -8,6 +8,7 @@ from members.verify.tools.timeline import ingredient_statuses, is_active
 from shared.answer import (
     article_sentence,
     compose_answer,
+    is_basis_article,
     period_label,
     product_link_sentence,
 )
@@ -92,6 +93,8 @@ def generate_answer(
         for version_id in dict.fromkeys(path.path.node_ids):
             if version_id == edge.rule_id or version_id not in versions or (edge.rule_id, version_id) in seen_articles:
                 continue
+            if not is_basis_article(edge.rule_id, version_id):
+                continue  # 규칙이 제외·면제로만 인용한 조문은 근거로 말하지 않습니다(#147)
             seen_articles.add((edge.rule_id, version_id))
             claims.append(Claim(
                 claim_id=f"c{len(claims) + 1}",

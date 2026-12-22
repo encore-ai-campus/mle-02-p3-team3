@@ -78,6 +78,26 @@ def test_one_article_claim_per_version_and_one_rule_claim():
     assert "약사법 제2조" in _articles(draft)[1].text
 
 
+def test_articles_the_rule_cites_only_as_exclusions_are_not_written_as_basis():
+    """①-2는 식품위생법 제2조·건강기능식품법 제3조를 "제외"로만 인용합니다. 경로에 있어도 근거 문장으로 쓰지 않습니다(#147 리뷰)."""
+    state = _state()
+    retrieval = state["retrieval"]
+    excluded = [
+        Evidence(evidence_id=f"LAW-{key}-{article}-ALL-20240101", source="law_article", text=f"{key} {article}",
+                 node_id=f"LAW-{key}-{article}-ALL-20240101", effective_date=date(2024, 1, 1))
+        for key, article in (("FOOD_SANIT", "제2조"), ("HEALTH_FOOD", "제3조"))
+    ]
+    path = retrieval.paths[0]
+    state["retrieval"] = retrieval.model_copy(update={
+        "nodes": [*retrieval.nodes, *excluded],
+        "paths": [path.model_copy(update={"node_ids": [*path.node_ids, *(e.evidence_id for e in excluded)]})],
+    })
+
+    draft = _draft(state, include_article=True)
+
+    assert [c.evidence_ids for c in _articles(draft)] == [[RULE, VERSION]]
+
+
 def test_incomplete_path_still_gives_an_empty_draft():
     state = _state()
     retrieval = state["retrieval"]
