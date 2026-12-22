@@ -1,0 +1,21 @@
+﻿id,split,정답 원천
+gen-01,dev,시행규칙 제44조의3 ① 단서·1호
+gen-02,dev,시행규칙 제44조의3 ① 2호
+gen-03,dev,시행규칙 제44조의3 ① 5호
+gen-04,dev,법 제25조의3 ① 1·2호
+gen-05,dev,법 제25조의3 ④
+gen-06,dev,시행규칙 제27조 ②
+gen-07,test,시행규칙 제44조의3 ② 단서·1호
+gen-08,test,시행규칙 제44조의3 ② 3호·단서
+gen-09,test,"시행규칙 제44조의3 ① 6호, 제27조 ① 10호 가목"
+gen-10,test,시행규칙 제27조 ③
+noe-01,dev,ingredient_id_map.csv에 이름 없음
+noe-02,dev,ingredient_id_map.csv에 이름 없음
+noe-03,dev,ingredient_id_map.csv에 이름 없음
+noe-04,dev,ingredient_id_map.csv에는 요힘빈만 있음
+noe-05,dev,ING-000161 조건 문구
+noe-06,dev,articles.json 10개 조문에 해당 규정 없음
+noe-07,test,ingredient_id_map.csv에 이름 없음
+noe-08,test,ingredient_id_map.csv에는 멜라토닌만 있음
+noe-09,test,ING-000036 조건 문구
+noe-10,test,articles.json 10개 조문에 해당 규정 없음
