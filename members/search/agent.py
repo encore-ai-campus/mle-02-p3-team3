@@ -9,13 +9,17 @@ import unicodedata
 from datetime import date, datetime
 from typing import Any
 
+from neo4j.exceptions import DriverError, Neo4jError
+
 from members.reasoning.tools.interpret_question import name_candidates
 from members.verify import is_law_path
 from shared.contracts.schemas import Evidence, Interpretation, RetrievalResult
 from shared.graph.law import ARTICLES
 from shared.llm import LLMUnavailable, embed_texts
 
+from .tools.chunk_law import build_chunks
 from .tools.graph_query import fetch_path_rows
+from .tools.hybrid_search import vector_graph_search
 from .tools.law_embeddings import CACHE as EMBEDDINGS
 from .tools.law_embeddings import StaleEmbeddings, load_vectors
 from .tools.law_search import search_law_chunks
@@ -31,6 +35,8 @@ _SNAPSHOT_DATE = date(2026, 12, 13)
 _RESOLVER: EntityResolver | None = None
 _DRIVER: Any = None
 _LOG = logging.getLogger(__name__)
+_APPROVAL_MARK = "검수 승인 성분"
+_ID_MARK = re.compile(r"\(ING-\d{6}\)")
 
 _MENTION_BOUNDARY = r"""[\s,.;:!?()\[\]{}<>"'“”‘’|/\\]"""
 _NAME_SEPARATORS = r"[\s\-‐‑‒–—―−·ㆍ]*"
@@ -168,6 +174,24 @@ def _ingredient_mentions(
     return matches - negated, covered - remaining, negated
 
 
+def has_multiple_ingredient_mentions(question: str, included: list[str] | None = None) -> bool:
+    """Whether search resolution recognizes more than one ingredient in a question."""
+    try:
+        resolver = _resolver()
+    except (OSError, ValueError):
+        return False  # 원천 파일이 없으면 안내만 빠집니다(판정에는 쓰지 않습니다)
+    positive_ids, covered_ids, negated_ids = _ingredient_mentions(question, resolver)
+    interpreted_ids, _ = _interpreted_ids(question, included or [], resolver)
+    positive_ids |= interpreted_ids - negated_ids - covered_ids
+    ingredient_ids = {
+        item["id"]
+        for item in resolve_entity(question, resolver)
+        if item["kind"] == "성분" and item["id"] not in covered_ids
+    }
+    ingredient_ids.update(positive_ids)
+    return len(ingredient_ids) > 1
+
+
 def _as_date(value: Any) -> date | None:
     if not value:
         return None
@@ -178,6 +202,20 @@ def _as_date(value: Any) -> date | None:
         except ValueError:
             continue
     return None
+
+
+def _source_text(value: Any) -> str:
+    """원천 값에서 승인 표기와 `(ING-…)` 모양 문자열을 지웁니다.
+
+    Gate 2와 추론이 제품 근거 글에서 승인 연결을 읽으므로, 그 표기는 검색만 붙일 수 있어야 합니다.
+    지운 자리에 표기가 다시 만들어질 수 있어 남지 않을 때까지 반복합니다.
+    """
+    text = str(value)
+    while True:
+        cleaned = _ID_MARK.sub("", text.replace(_APPROVAL_MARK, ""))
+        if cleaned == text:
+            return text
+        text = cleaned
 
 
 def _evidence(candidate: dict[str, Any], resolver: EntityResolver) -> Evidence | None:
@@ -207,9 +245,9 @@ def _evidence(candidate: dict[str, Any], resolver: EntityResolver) -> Evidence |
         return None
     # CONTAINS links are unreviewed, so product evidence must not imply its
     # source ingredient string as a verified product-to-ingredient relation.
-    facts = [row["name"]]
+    facts = [_source_text(row["name"])]
     if row.get("registered_at"):
-        facts.append(f"목록 등록일 {row['registered_at']}")
+        facts.append(f"목록 등록일 {_source_text(row['registered_at'])}")
     return Evidence(
         evidence_id=entity_id,
         source="block_product",
@@ -281,6 +319,8 @@ def _requested_search(state) -> tuple[str | None, bool]:
 def _law_search(question: str, requested: str | None) -> tuple[list[Evidence], str | None]:
     """(청크, 실제로 쓴 방식). 임베딩을 쓸 수 없으면 글자 겹침으로 찾고 방식을 적지 않습니다."""
     if requested in ("vector", "hybrid"):
+        if (chunks := _index_search(question, requested)) is not None:
+            return chunks, requested
         try:
             vectors = load_vectors(ARTICLES, EMBEDDINGS)
             [query_vector] = embed_texts([question])
@@ -292,6 +332,44 @@ def _law_search(question: str, requested: str | None) -> tuple[list[Evidence], s
             )
             return chunks, requested
     return search_law_chunks(question, ARTICLES), None
+
+
+def _index_search(question: str, mode: str) -> list[Evidence] | None:
+    """Aura 벡터 인덱스의 순위로 조문 청크를 찾고 그래프의 조문 버전을 붙입니다. 쓸 수 없으면 None입니다.
+
+    인덱스가 원천 청크를 모두 돌려주지 않으면 쓰지 않습니다. 빠진 청크는 그래프의 종료일 없이 결과에 섞일 수 있습니다.
+    같은 청크가 조문 버전 둘에 이어진 데이터 오류(ValueError)는 숨기지 않고 올립니다.
+    """
+    try:
+        driver = _graph_driver()
+        if driver is None:
+            return None
+        ids = {chunk.doc_id for chunk in build_chunks(ARTICLES)}
+        [query_vector] = embed_texts([question])
+        hits = {
+            hit.evidence_id: hit
+            for hit in vector_graph_search(
+                driver, query_vector, database=os.environ.get("NEO4J_DATABASE") or None, k=len(ids)
+            )
+        }
+    except (FileNotFoundError, LLMUnavailable, DriverError, Neo4jError) as exc:
+        # Neo4j 메시지에는 접속 주소가 들어갈 수 있어 종류만 남깁니다.
+        _LOG.warning("벡터 인덱스를 쓸 수 없어 로컬 검색으로 찾습니다: %s", type(exc).__name__)
+        return None
+    if missing := len(ids - set(hits)):
+        _LOG.warning("벡터 인덱스에서 청크 %d개가 빠져 로컬 검색으로 찾습니다", missing)
+        return None
+    chunks = search_law_chunks(question, ARTICLES, mode=mode, semantic=list(hits))
+    return [
+        chunk.model_copy(
+            update={
+                "node_id": hits[chunk.evidence_id].node_id,
+                "effective_date": hits[chunk.evidence_id].effective_date,
+                "effective_to": hits[chunk.evidence_id].effective_to,
+            }
+        )
+        for chunk in chunks
+    ]
 
 
 def search_node(state) -> dict[str, RetrievalResult]:
@@ -377,7 +455,7 @@ def search_node(state) -> dict[str, RetrievalResult]:
                 evidence = _evidence({"kind": "성분", "id": ingredient_id}, resolver)
                 entities.append(ingredient_id)
                 nodes[ingredient_id] = evidence
-                names.append(f"{resolver.ingredients[ingredient_id]['name']}({ingredient_id})")
+                names.append(f"{_source_text(resolver.ingredients[ingredient_id]['name'])}({ingredient_id})")
             product_node = nodes[entity_id]
             nodes[entity_id] = product_node.model_copy(
                 update={"text": f"{product_node.text}; 검수 승인 성분: {', '.join(names)}"}
@@ -429,5 +507,7 @@ def search_node(state) -> dict[str, RetrievalResult]:
                 }
             )
         # 요청받은 방식(decisions의 search_mode)과 상관없이 실제로 쓴 방식을 적습니다. 지금은 그래프뿐입니다.
-        retrieval = retrieval.model_copy(update={"search_mode": "graph"})
+        # fallback 여부는 law 경로와 같이 Supervisor의 마지막 검색 결정을 따릅니다.
+        _, fallback = _requested_search(state)
+        retrieval = retrieval.model_copy(update={"search_mode": "graph", "fallback_used": fallback})
     return {"retrieval": retrieval}

@@ -146,16 +146,22 @@ def summarize(rows: list[dict]) -> dict:
     """문항별 결과(`matched`, `workers`, `profile`)를 지표로 묶습니다."""
     total = len(rows)
     matched = sum(1 for r in rows if r["matched"])
-    workers = [r["workers"] for r in rows]
-    refuse = [r for r in rows if r["profile"] == "refuse"]
+    completed = [r for r in rows if not r.get("error")]
+    status_matches = sum(1 for r in completed if r["status_ok"])
+    workers = [r["workers"] for r in completed]
+    refuse = [r for r in completed if r["profile"] == "refuse"]
     return {
         "items": total,
         "matched": matched,
         "match_rate": round(matched / total, 3) if total else None,
-        "workers_mean": round(sum(workers) / total, 2) if total else None,
+        "completed": len(completed),
+        "status_matches": status_matches,
+        "status_match_rate": round(status_matches / len(completed), 3) if completed else None,
+        "workers_mean": round(sum(workers) / len(completed), 2) if completed else None,
         "workers_max": max(workers) if workers else None,
-        "refuse_items": len(refuse),
+        "refuse_items": sum(1 for r in rows if r["profile"] == "refuse"),
+        "refuse_completed": len(refuse),
         "refuse_worker_calls": sum(r["workers"] for r in refuse),
         "invariant_violations": sum(1 for r in rows if r["problems"]),
-        "errors": sum(1 for r in rows if r.get("error")),
+        "errors": total - len(completed),
     }

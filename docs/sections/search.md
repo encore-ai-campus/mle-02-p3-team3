@@ -52,7 +52,7 @@
 - 검색 PR #31, #32, #63은 main에 병합됐다. #63에서 확정 성분의 지정 경로 Neo4j 읽기 어댑터와 검색 노드 연결이 반영됐다.
 - PR #64는 병합됐다. 검토 노트북은 `members/search/notebooks/`에 있다.
 - #72(질문 유형), #75(질문 해석의 성분명 사용, 접두어 보류), #77(조문 청크 분할·적재 코드)은 12/19에 병합됐다. #80(청크 조회, 화면, 청크 항·호 적재, `search_mode` 기록)과 #81(Supervisor 정책 복구)은 12/20에 병합됐다. #78(`ANSWERED` 표시, 초안)은 열려 있다.
-- 검색 방식은 그래프와, `law` 질문용 청크 검색(기본 글자 겹침, 요청 시 `vector`·`hybrid`)이 구현돼 있다. 글자 겹침은 `search_mode` 계약 값이 없어 방식을 적지 않는다. 성분·제품 질문에서 검색 노드는 요청받은 방식(`decisions`)이 `vector`·`hybrid`여도 실제로 쓴 방식인 `graph`를 기록한다(`members/search/tests/test_search_node.py`의 `test_retrieval_records_the_method_actually_used`). 성분·제품 질문에 벡터·결합 조회가 생기기 전에는 Supervisor를 켜(`build_graph(supervise=True)`) 시연하지 않는다. fallback이 같은 그래프 검색을 한 번 더 돌리기 때문이다. 요청 방식을 읽어 쓰는 것은 `law` 질문뿐이다.
+- 검색 방식은 그래프와, `law` 질문용 청크 검색(기본 글자 겹침, 요청 시 `vector`·`hybrid`)이 구현돼 있다. 글자 겹침은 `search_mode` 계약 값이 없어 방식을 적지 않는다. 성분·제품 질문에서 검색 노드는 요청받은 방식(`decisions`)이 `vector`·`hybrid`여도 실제로 쓴 방식인 `graph`를 기록한다(`members/search/tests/test_search_node.py`의 `test_retrieval_records_the_method_actually_used`). 화면은 Supervisor를 항상 켠다(`build_graph(supervise=True)`, 12/21: LLM 사용을 켜면 LLM이 고르고 끄면 규칙표). 성분·제품 질문에 벡터·결합 조회가 생기기 전에는 fallback이 같은 그래프 검색을 한 번 더 돌린다(결과는 같고 Aura 읽기가 한 번 늘 뿐이다). 요청 방식을 읽어 쓰는 것은 `law` 질문뿐이다.
 
 ## 그래프 경로 조회 동작
 

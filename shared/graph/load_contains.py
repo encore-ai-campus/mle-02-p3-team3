@@ -42,6 +42,8 @@ LINKS = (
     ROOT / "docs/review/2026-12-18_golden4_product_ingredient_link_review.csv",
     ROOT / "docs/review/2026-12-15_product_ingredient_link_review_worklist.csv",
     ROOT / "docs/review/2026-12-20_ai_spelling_link_review.csv",  # 표기 단위 AI 검수
+    ROOT / "docs/review/2026-12-21_human_spelling_link_review.csv",  # AI가 보류한 표기 55개의 사람 재검토
+    ROOT / "docs/review/2026-12-22_human_paren_spelling_link_review.csv",  # 괄호가 붙은 표기 213개의 사람 검수
 )
 MAX_ROWS = 10_000
 BATCH_ROWS = 500  # 배치는 나누되 건수 대조를 위해 한 트랜잭션에서 커밋합니다

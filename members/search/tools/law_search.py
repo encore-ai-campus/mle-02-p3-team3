@@ -67,10 +67,12 @@ def search_law_chunks(
     mode: SearchMode | None = None,
     query_vector: list[float] | None = None,
     vectors: dict[str, list[float]] | None = None,
+    semantic: list[str] | None = None,
 ) -> list[Evidence]:
     """질문이 지목한 조문 청크를 앞에, 검색 순위의 청크를 그 뒤에 돌려줍니다. 둘 다 없으면 빈 목록입니다.
 
     mode가 없으면 글자 겹침, `vector`·`hybrid`면 query_vector와 vectors(청크 ID -> 벡터)가 필요합니다.
+    semantic(가까운 순 청크 ID, 벡터 인덱스 결과)을 넘기면 query_vector·vectors 대신 그 순위를 씁니다.
     임베딩 순위에는 하한이 없어, 관련 없는 질문에도 청크가 나옵니다(답할 수 있는지는 Writer가 판단합니다).
 
     같은 번호가 여러 법령에 있으면 질문과 법령명이 더 겹치는 쪽이 앞입니다.
@@ -84,12 +86,15 @@ def search_law_chunks(
         (i for i in chunks if overlaps[i]), key=lambda i: (-overlaps[i], i)
     )
     if mode in ("vector", "hybrid"):
-        if query_vector is None or vectors is None:
-            raise ValueError(
-                "vector·hybrid 검색에는 질문 벡터와 청크 벡터가 필요합니다"
-            )
-        similarity = {i: _cosine(query_vector, vectors[i]) for i in chunks}
-        semantic = sorted(chunks, key=lambda i: (-similarity[i], i))
+        if semantic is None:
+            if query_vector is None or vectors is None:
+                raise ValueError(
+                    "vector·hybrid 검색에는 질문 벡터와 청크 벡터가 필요합니다"
+                )
+            similarity = {i: _cosine(query_vector, vectors[i]) for i in chunks}
+            semantic = sorted(chunks, key=lambda i: (-similarity[i], i))
+        else:
+            semantic = [i for i in semantic if i in chunks]
         scores = _rrf(semantic) if mode == "vector" else _rrf(lexical, semantic)
     else:
         scores = _rrf(lexical)

@@ -4,7 +4,8 @@
 
 - 문항은 골든셋(`shared/data/golden_set.jsonl`)이고, 문항마다 어떤 유형의 경로를 기대하는지는 `eval/trajectory_set.jsonl`에 적습니다.
   유형과 허용 경로는 `eval/trajectory.py`의 PROFILES입니다(정책에서 정한 값이며 시스템이 낸 경로를 베끼지 않습니다).
-- 세는 것: 경로 일치율(기획서 목표 0.80 이상), 질문당 작업자 호출 수(평균 6회 이하), 안전 거절 문항의 작업자 호출(0건), 재검색·재작성 상한.
+- 경로 일치율(목표 0.80 이상)은 전체 시도 기준입니다. 판정 일치율과 작업자 호출 통계(평균 6회 이하)는 실행 완료 건 기준입니다.
+- 안전 거절 문항의 작업자 호출(0건), 재검색·재작성 상한, 실행 실패 건도 따로 표시합니다.
 - 노드 순서는 `run_traced`가 모은 기록(span)입니다. `--langfuse`를 주고 Langfuse 키가 있을 때만 같은 기록을 Langfuse에도 보내며, 그때 보고서의 trace_id로 찾을 수 있습니다(기본은 보내지 않음).
 - `graph`는 실제 노드를 전부 돌립니다: 질문 해석(LLM)과 법·제도 설명(LLM)을 부르므로 질문 문장이 OpenAI로 전송되고, NEO4J_URI가 있으면
   Aura를 읽기 전용으로 조회합니다. `fake_path`는 검색 경로만 검수 완료 4개 성분의 가짜 경로로 바꾸고(배선 확인용) 나머지는 같습니다.
@@ -89,7 +90,7 @@ def evaluate(pairs: list[tuple[GoldenItem, str]], run: Run) -> dict:
     for item, profile in pairs:
         row: dict[str, Any] = {
             "id": item.id, "question": item.question, "profile": profile, "expected_status": item.expected_status,
-            "actual_status": None, "status_ok": False, "tokens": [], "matched": False, "workers": 0,
+            "actual_status": None, "status_ok": False, "tokens": [], "matched": False, "workers": None,
             "retries": 0, "rewrites": 0, "decisions": [], "problems": [], "error": None, "trace_id": None,
             "diverged_at": None, "expected_node": None, "actual_node": None,
         }
@@ -112,37 +113,60 @@ def evaluate(pairs: list[tuple[GoldenItem, str]], run: Run) -> dict:
     return {"summary": summarize(rows), "rows": rows}
 
 
+def _needs_review(row: dict) -> bool:
+    return bool(row["error"] or not row["matched"] or not row["status_ok"] or row["problems"])
+
+
+def _status_mismatch(row: dict) -> str:
+    return f"판정 불일치: 기대 {row['expected_status']} / 실제 {row['actual_status'] or '없음'}"
+
+
 def format_report(report: dict) -> str:
     s = report["summary"]
+    workers = f"평균 {s['workers_mean']}회(최대 {s['workers_max']})" if s["completed"] else "측정 없음"
+    statuses = s["status_match_rate"] if s["completed"] else "측정 없음"
     head = (
-        f"일치율 {s['match_rate']} ({s['matched']}/{s['items']}) · 작업자 호출 평균 {s['workers_mean']}회(최대 {s['workers_max']}) · "
-        f"안전 거절 {s['refuse_items']}문항의 작업자 호출 {s['refuse_worker_calls']}건 · 상한 위반 {s['invariant_violations']}문항 · 실행 실패 {s['errors']}문항"
+        f"경로 일치율 {s['match_rate']} ({s['matched']}/{s['items']}, 시도 기준) · "
+        f"판정 일치율 {statuses} ({s['status_matches']}/{s['completed']}, 완료 기준) · "
+        f"작업자 호출 {workers} (완료 기준) · "
+        f"완료 {s['completed']}/{s['items']}문항 · 실행 실패 {s['errors']}문항 · "
+        f"안전 거절 완료 {s['refuse_completed']}/{s['refuse_items']}문항의 작업자 호출 {s['refuse_worker_calls']}건 · "
+        f"상한 위반 {s['invariant_violations']}문항"
     )
     lines = [head]
     for row in report["rows"]:
-        if row["matched"] and not row["problems"]:
+        if not _needs_review(row):
             continue
         if row["error"]:
             lines.append(f"  {row['id']} [{row['profile']}] {row['error']}")
             continue
         where = f"{row['diverged_at']}번째 노드: 기대 {row['expected_node']} / 실제 {row['actual_node']}" if row["diverged_at"] is not None else ""
-        lines.append(f"  {row['id']} [{row['profile']}] {where} {' '.join(row['problems'])}".rstrip())
+        status = _status_mismatch(row) if not row["status_ok"] else ""
+        details = " · ".join(filter(None, [where, status, *row["problems"]]))
+        lines.append(f"  {row['id']} [{row['profile']}] {details}")
         lines.append(f"      실제: {' > '.join(row['tokens']) or '-'}")
     return "\n".join(lines)
 
 
 def debug_report(report: dict) -> str:
     """어긋난 문항마다 trajectory 디버깅 리포트 틀(재현 질문 → trace → 틀린 지점 → 원인 → 수정 → 수정 후 결과)을 만듭니다."""
-    bad = [r for r in report["rows"] if not r["matched"] or r["problems"] or r["error"]]
+    bad = [r for r in report["rows"] if _needs_review(r)]
     if not bad:
         return "# trajectory 디버깅 리포트\n\n어긋난 문항이 없습니다.\n"
     out = ["# trajectory 디버깅 리포트", "", "원인·수정·수정 후 결과는 사람이 채웁니다.", ""]
     for r in bad:
+        if r["error"]:
+            finding = r["error"]
+        elif not r["status_ok"]:
+            finding = _status_mismatch(r)
+        else:
+            finding = "최종 판정 일치"
         out += [
             f"### {r['id']}",
             f"- 재현 질문: {r['question']}",
             f"- trace: {r['trace_id'] or '(Langfuse 기록 없음)'}",
             f"- 유형: {r['profile']} (기대 상태 {r['expected_status']}, 실제 상태 {r['actual_status']})",
+            f"- 판정 확인: {finding}",
             f"- 실제 경로: {' > '.join(r['tokens']) or '-'}",
             f"- 틀린 지점: {r['diverged_at']}번째 노드, 기대 {r['expected_node']} / 실제 {r['actual_node']}" if r["diverged_at"] is not None else "- 틀린 지점: (경로 밖 문제만 있음)",
             f"- 규칙 위반: {', '.join(r['problems']) or '없음'}" + (f" / {r['error']}" if r["error"] else ""),

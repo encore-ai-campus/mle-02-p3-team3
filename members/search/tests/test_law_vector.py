@@ -4,17 +4,19 @@ from functools import partial
 from types import SimpleNamespace
 
 import pytest
+from neo4j.exceptions import ConfigurationError, ServiceUnavailable
 
 from integration.supervisor import build_graph, initial_state
 from members.reasoning.agent import law_writer_node
 from members.search import agent
 from members.search.tools import law_embeddings
+from members.search.tools.chunk_law import build_chunks
 from members.search.tools.law_search import search_law_chunks
 from members.search.tools.resolve_entity import EntityResolver
 from members.verify.agent import gate1_node, gate2_node
 from members.verify.tools import check_law as check_law_module
 from shared import llm
-from shared.contracts.schemas import Claim, Decision, Interpretation
+from shared.contracts.schemas import Claim, Decision, Evidence, Interpretation
 
 QUESTION = "지정 해제 기준이 뭐예요?"
 
@@ -171,3 +173,72 @@ def test_supervised_graph_runs_hybrid_search_for_law_question(corpus, monkeypatc
 
     assert result["retrieval"].search_mode == "hybrid"
     assert result["verdict"].status == "ANSWERED", result["verdict"]
+
+
+def _hit(chunk_id, version_id, effective_to=None):
+    return Evidence(
+        evidence_id=chunk_id, source="law_article", text="그래프 본문", node_id=version_id,
+        effective_date=date(2026, 1, 1), effective_to=effective_to,
+    )
+
+
+@pytest.mark.parametrize("mode", ["vector", "hybrid"])
+def test_index_ranking_and_graph_version_are_used_when_neo4j_is_set(corpus, monkeypatch, mode):
+    ids = [c.doc_id for c in build_chunks(corpus[0])]
+    seen = {}
+
+    def fake(driver, query_vector, *, database, k):
+        seen["k"] = k
+        return [_hit(i, "V-graph", date(2026, 12, 31)) for i in reversed(ids)]
+
+    monkeypatch.setattr(agent, "_graph_driver", lambda: object())
+    monkeypatch.setattr(agent, "vector_graph_search", fake)
+
+    chunks, used = agent._law_search(QUESTION, mode)
+
+    found = next(c for c in chunks if c.evidence_id == ids[-1])
+    assert used == mode and seen["k"] == len(ids)
+    assert (found.node_id, found.effective_to) == ("V-graph", date(2026, 12, 31))
+    assert found.text != "그래프 본문"  # 본문은 로컬 원문을 씁니다
+
+
+def test_index_failure_falls_back_to_local_cache(corpus, monkeypatch):
+    law_embeddings.build_cache(*corpus, embed=_fake_embed)
+
+    def broken(*args, **kwargs):
+        raise ServiceUnavailable("neo4j+s://secret-host")
+
+    monkeypatch.setattr(agent, "_graph_driver", lambda: object())
+    monkeypatch.setattr(agent, "vector_graph_search", broken)
+
+    chunks, used = agent._law_search(QUESTION, "hybrid")
+
+    assert used == "hybrid" and chunks
+
+
+def test_partial_index_result_is_not_used(corpus, monkeypatch):
+    law_embeddings.build_cache(*corpus, embed=_fake_embed)
+    ids = [c.doc_id for c in build_chunks(corpus[0])]
+    monkeypatch.setattr(agent, "_graph_driver", lambda: object())
+    monkeypatch.setattr(agent, "vector_graph_search", lambda *a, **k: [_hit(ids[0], "V-graph")])
+
+    assert agent._index_search(QUESTION, "hybrid") is None
+    chunks, used = agent._law_search(QUESTION, "hybrid")
+
+    assert used == "hybrid" and all(c.node_id != "V-graph" for c in chunks)
+
+
+def test_driver_creation_failure_falls_back_but_bad_graph_data_does_not(corpus, monkeypatch):
+    def no_driver():
+        raise ConfigurationError("neo4j+s://secret-host")
+
+    monkeypatch.setattr(agent, "_graph_driver", no_driver)
+    assert agent._index_search(QUESTION, "vector") is None
+
+    def bad_data(*args, **kwargs):
+        raise ValueError("청크가 조문 버전 둘에 이어져 있습니다")
+
+    monkeypatch.setattr(agent, "_graph_driver", lambda: object())
+    monkeypatch.setattr(agent, "vector_graph_search", bad_data)
+    with pytest.raises(ValueError, match="조문 버전 둘"):
+        agent._law_search(QUESTION, "vector")
