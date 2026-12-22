@@ -15,11 +15,17 @@ from shared.llm import LLMUnavailable
 RULE = "44조의3①-2"
 
 
+class _Row(dict):
+    def data(self):
+        return dict(self)
+
+
 class FakeDriver:
     """session().run()만 흉내 냅니다. 요청한 성분 ID를 기록합니다."""
 
-    def __init__(self, records=(), error=None):
+    def __init__(self, records=(), error=None, context=()):
         self.records, self.error, self.requested = list(records), error, []
+        self.context = [_Row(item) for item in context]
 
     def session(self, **kwargs):
         return self
@@ -30,7 +36,9 @@ class FakeDriver:
     def __exit__(self, *exc):
         return False
 
-    def run(self, query, ingredient_ids):
+    def run(self, query, ingredient_ids=None, works=None):
+        if works is not None:
+            return self.context
         if self.error:
             raise self.error
         self.requested.append(ingredient_ids)
@@ -335,6 +343,115 @@ def test_a_malformed_embedding_falls_back_to_graph(resolver, monkeypatch):
     retrieval, _, _ = _hybrid_search(monkeypatch, "hybrid", embed_error=ValueError("차원 불일치"))
 
     assert retrieval.search_mode == "graph"
+
+
+RULE_WORK = "LAW-IMPORT_RULE-제44조의3-ALL"
+ACT_WORK = "LAW-IMPORT_ACT-제25조의3-ALL"
+
+
+_RULE_HEADS = {1: "제44조의3(기준) ① 식품의약품안전처장은", 9: "② 식품의약품안전처장은"}
+_ACT_HEADS = {1: "제25조의3(지정 및 해제) ①", 2: "1. 직접구매", 3: "2. 인터넷 구매", 4: "② 해제", 5: "③ 공개", 6: "④ 총리령"}
+
+
+def _text(work_id, n):
+    if work_id == ACT_WORK:
+        return _ACT_HEADS[n]
+    if n in _RULE_HEADS:
+        return _RULE_HEADS[n]
+    return f"{n - 1 if n < 9 else n - 9}. 호 본문"
+
+
+def _work(work_id, count, effective_from=date(2023, 6, 9), effective_to=None, texts=None):
+    texts = texts or {}
+    return {
+        "work_id": work_id,
+        "version_id": f"{work_id}-{effective_from:%Y%m%d}",
+        "effective_from": effective_from,
+        "effective_to": effective_to,
+        "chunks": [
+            {"doc_id": f"{work_id}-{n:03d}", "url": f"https://law/{work_id}", "text": texts.get(n, _text(work_id, n))}
+            for n in range(1, count + 1)
+        ],
+    }
+
+
+CONTEXT = [_work(RULE_WORK, 13), _work(ACT_WORK, 6)]
+
+
+def _chunk_ids(rule_id, as_of=date(2025, 1, 1), context=CONTEXT, versions=()):
+    record = {**_record(list(versions)), "rule_id": rule_id}
+    rows = fetch_path_rows(FakeDriver([record], context=context), ["ING-000001"], as_of)
+    return [chunk["evidence_id"] for chunk in rows[0]["chunks"]]
+
+
+def _short(ids):
+    return [i.rsplit("제", 1)[1] for i in ids]
+
+
+def test_rule_own_chunk_for_the_designated_ho_and_the_delegating_act_are_added():
+    ids = _chunk_ids("44조의3①-2")
+
+    assert ids == [
+        f"{RULE_WORK}-001",
+        f"{RULE_WORK}-003",
+        f"{ACT_WORK}-001",
+        f"{ACT_WORK}-002",
+        f"{ACT_WORK}-003",
+        f"{ACT_WORK}-006",
+    ]
+
+
+def test_release_rule_reads_the_second_paragraph_and_act_delisting_clause():
+    ids = _chunk_ids("44조의3②-1")
+
+    assert ids == [f"{RULE_WORK}-009", f"{RULE_WORK}-010", f"{ACT_WORK}-004", f"{ACT_WORK}-006"]
+
+
+def test_context_chunks_are_not_on_the_path_so_gate1_dates_are_unchanged():
+    record = {**_record([_version(date(2025, 1, 1))])}
+    rows = fetch_path_rows(FakeDriver([record], context=CONTEXT), ["ING-000001"], date(2025, 1, 1))
+
+    assert rows[0]["paths"][0]["node_ids"] == ["ING-000001", RULE, "LAW-A-제2조-ALL-20250101"]
+
+
+def test_context_version_not_in_force_on_the_date_is_not_added():
+    context = [_work(RULE_WORK, 13, effective_from=date(2026, 1, 1)), _work(ACT_WORK, 6)]
+
+    ids = _chunk_ids("44조의3①-2", context=context)
+
+    assert not any(i.startswith(RULE_WORK) for i in ids)
+    assert any(i.startswith(ACT_WORK) for i in ids)
+
+
+def test_unknown_rule_id_adds_no_context():
+    assert _chunk_ids("27조①-1") == []
+
+
+def test_chunks_of_excluded_cited_articles_are_dropped_but_the_path_keeps_them():
+    versions = [
+        {**_version(date(2023, 1, 1), work_id="LAW-FOOD_SANIT-제2조-ALL")},
+        {**_version(date(2023, 1, 1), work_id="LAW-PHARM-제2조-ALL")},
+    ]
+    chunks = [
+        {"version_id": "LAW-FOOD_SANIT-제2조-ALL-20230101", "chunks": [{"doc_id": "D-FOOD", "url": "u", "text": "식품"}]},
+        {"version_id": "LAW-PHARM-제2조-ALL-20230101", "chunks": [{"doc_id": "D-PHARM", "url": "u", "text": "약사"}]},
+    ]
+    record = {**_record(versions), "version_chunks": chunks}
+
+    rows = fetch_path_rows(FakeDriver([record]), ["ING-000001"], date(2025, 1, 1))
+
+    assert [c["evidence_id"] for c in rows[0]["chunks"]] == ["D-PHARM"]
+    assert "LAW-FOOD_SANIT-제2조-ALL-20230101" in rows[0]["paths"][0]["node_ids"]
+
+
+def test_a_chunk_whose_head_does_not_match_the_expected_ho_is_not_added():
+    # 청크를 다시 나눠 번호가 밀리면 엉뚱한 호가 붙지 않도록, 본문 머리가 "2. "가 아니면 규칙 제2호 청크를 붙이지 않습니다.
+    shifted = [_work(RULE_WORK, 13, texts={3: "3. 밀린 호"}), _work(ACT_WORK, 6)]
+
+    ids = _chunk_ids("44조의3①-2", context=shifted)
+
+    assert f"{RULE_WORK}-003" not in ids
+    assert f"{RULE_WORK}-001" in ids
 
 
 def test_the_index_ranks_the_path_chunks_when_there_is_no_local_cache(resolver, monkeypatch):
