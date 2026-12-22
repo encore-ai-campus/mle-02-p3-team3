@@ -262,3 +262,81 @@ def test_llm_ask_sends_summary_and_parses_json():
     assert len(client.calls) == 1
     sent = json.dumps(client.calls[0]["messages"], ensure_ascii=False)
     assert "gate1" in sent
+
+
+# ---- 결정 ④ split: 질문 분해
+
+
+TWO = interp("status", included=("에보디아민", "실데나필"))
+
+
+def test_split_allowed_list_has_split_and_keep():
+    s = state(question="에보디아민과 실데나필은 각각 차단인가요?", interpretation=TWO)
+    assert allowed_choices("split", s) == [("split", None), ("keep", None)]
+
+
+def test_split_not_allowed_without_interpretation():
+    assert allowed_choices("split", state()) == [("keep", None)]
+
+
+def test_split_not_allowed_when_question_has_several_dates():
+    q = "라즈베리 케톤은 2024년 4월 14일 기준, 석류씨는 2024년 5월 1일 기준 차단이었나요?"
+    assert allowed_choices("split", state(question=q, interpretation=TWO)) == [("keep", None)]
+
+
+def test_split_allowed_when_same_date_is_written_twice():
+    q = "2024년 4월 14일 기준 에보디아민은요? 2024년 4월 14일 기준 실데나필은요?"
+    assert ("split", None) in allowed_choices("split", state(question=q, interpretation=TWO))
+
+
+def test_split_not_allowed_after_it_was_decided_once():
+    done = [Decision(point="split", action="split")]
+    assert allowed_choices("split", state(interpretation=TWO, decisions=done)) == [("keep", None)]
+
+
+def test_split_rule_splits_only_for_several_confirmed_ingredients():
+    assert rule_choice("split", state(question="에보디아민과 실데나필은 각각 차단인가요?", interpretation=TWO)) == ("split", None)
+    assert rule_choice("split", state(question="에보디아민은 차단인가요?", interpretation=interp())) == ("keep", None)
+    assert rule_choice("split", state()) == ("keep", None)
+
+
+def test_split_rule_keeps_when_split_is_not_allowed():
+    q = "라즈베리 케톤은 2024년 4월 14일 기준, 석류씨는 2024년 5월 1일 기준 차단이었나요?"
+    assert rule_choice("split", state(question=q, interpretation=TWO)) == ("keep", None)
+
+
+def test_decide_split_accepts_llm_choice_in_allowed_list():
+    s = state(question="해제 기준이 뭔지, 그리고 에보디아민은 차단인가요?", interpretation=interp())
+    decision = decide("split", s, llm("split", reason="독립 질문 둘"))
+    assert (decision.point, decision.action, decision.search_mode, decision.source) == ("split", "split", None, "llm")
+
+
+def test_decide_split_rejects_llm_choice_outside_allowed_list():
+    """날짜가 둘이면 LLM이 split을 골라도 받지 않고 규칙표(keep)로 대신합니다."""
+    q = "라즈베리 케톤은 2024년 4월 14일 기준, 석류씨는 2024년 5월 1일 기준 차단이었나요?"
+    decision = decide("split", state(question=q, interpretation=TWO), llm("split"))
+    assert (decision.action, decision.source) == ("keep", "rule")
+
+
+def test_decide_split_llm_cannot_pick_search_actions():
+    decision = decide("split", state(question="질문", interpretation=interp()), llm("search", "graph"))
+    assert (decision.action, decision.source) == ("keep", "rule")
+
+
+def test_decide_split_failure_falls_back_to_keep():
+    def boom(system, summary):
+        raise RuntimeError("x")
+
+    decision = decide("split", state(question="에보디아민은 차단인가요?", interpretation=interp()), boom)
+    assert (decision.action, decision.source) == ("keep", "rule")
+
+
+def test_split_choices_never_reach_search_decisions():
+    """split·keep은 ④에서만 나옵니다. 다른 지점의 허용 목록에는 없습니다."""
+    for point in ("first_search", "gate1", "gate2"):
+        assert all(action not in {"split", "keep"} for action, _ in allowed_choices(point, state(interpretation=TWO)))
+
+
+def test_prompt_describes_split_and_defaults_to_keep():
+    assert "point가 split이면" in SYSTEM_PROMPT
+    assert "판단이 서지 않으면 keep" in SYSTEM_PROMPT
