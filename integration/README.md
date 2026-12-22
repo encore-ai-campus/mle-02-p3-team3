@@ -24,6 +24,13 @@
            ├ RETRY → count_retry → search      ├ RETRY(R5) → count_rewrite → reasoning
            └ HOLD  → today_note → output_rail  └ RETRY(그 외) → count_retry → search
 
+- **입력 레일 2층(LLM 점검)이 켜져 있고**(`INPUT_RAIL_LLM=1` 또는 `build_graph(input_judge=...)`) 질문 해석 노드가 있으면 진입이 바뀝니다. 1층(키워드)을 먼저 돌리고, 통과한 질문만 `input_rail_llm`(2층)과 `interpret`를 **동시에** 돌린 뒤 `input_join`에서 합칩니다. 레일 결과가 먼저 적용되어, 2층이 거절하면 분석 결과(해석·기준일·보류 판단)는 State에 남기지 않고 출력 레일로 갑니다. 통과하면 분석 결과를 그대로 적용하고 위 흐름(해석 실패·날짜 불명 보류, 검색)으로 이어집니다. 두 노드가 같은 단계에 `verdict`를 함께 쓰면 LangGraph가 멈추므로, 분석 결과는 합류만 읽는 내부 칸(`entry_interpret`)에 담았다가 옮깁니다. 2층이 꺼져 있으면 위 그림 그대로입니다.
+
+        input_rail(1층) ─┬ 거절 → output_rail                         (작업자 0회)
+                         └ 통과 → input_rail_llm(2층) ┐
+                                  interpret           ┘ 동시에 → input_join ─┬ 2층 거절 → output_rail  (분석 결과는 버림)
+                                                                            └ 통과 → (해석 보류 또는 검색으로)
+
 - **재검색은 질문당 최대 2회, 재작성은 1회**입니다. 상한을 넘으면 보류(`force_hold`)로 닫습니다.
 - `input_rail`과 `output_rail`은 **고정 노드**입니다. `nodes`로 바꿔 끼우지 않고, 어느 길로 끝나든 사용자에게 보이는 문장은 마지막에 한 번 검사받습니다.
 - **질문 분해는 Supervisor의 결정 ④입니다**(`build_graph(split=True)`, 화면은 LLM을 켠 실행). 질문 해석 뒤 `decide_split`이 나눌지 정합니다(`split`·`keep`, 허용 목록은 코드가 계산, 서로 다른 날짜가 둘 이상이면 `keep`). 나누면 `run_parts`가 분해기(LLM)로 하위 질문을 만들고, 코드 검사를 통과하면 하위 질문마다 분해를 끈 같은 그래프를 돌려 `parts`에 담습니다. 최상위 `verdict`는 비고 판정을 합치지 않으며, 하위 질문은 각자 입력·출력 레일과 Gate를 지납니다. 검사를 통과하지 못하면 `keep`을 기록하고 원문 그대로 진행합니다.
