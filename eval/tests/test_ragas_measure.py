@@ -145,7 +145,8 @@ def test_each_kind_is_scored_only_with_its_metrics():
 
 def _sample(i, question, kind="status"):
     return {"id": f"i{i}", "kind": kind, "question": question, "response": f"답{i}.",
-            "retrieved_contexts": [f"근거{i}-1", f"근거{i}-2"], "reference": f"기준{i}"}
+            "shown_answer": f"답{i} [c1].\n  출처: 제1조 (DOC-{i}-2) (url), 시행일 2026-01-01",
+            "retrieved_contexts": [f"[DOC-{i}-1] 근거{i}-1", f"[DOC-{i}-2] 근거{i}-2"], "reference": f"기준{i}"}
 
 
 def test_pairs_change_one_field_per_metric():
@@ -155,10 +156,17 @@ def test_pairs_change_one_field_per_metric():
     assert set(law) == {"faithfulness", "context_recall", "context_precision", "answer_correctness", "answer_relevancy"}
     assert law["faithfulness"]["bad"]["response"] == f"답0. {UNSUPPORTED}"
     assert law["answer_correctness"]["bad"]["response"] == "답1." and law["answer_correctness"]["bad_from"] == "i1"
-    assert law["context_recall"]["bad"]["retrieved_contexts"] == ["근거1-1", "근거1-2"]
-    assert law["context_precision"]["bad"]["retrieved_contexts"] == ["근거0-2", "근거0-1"]
+    assert law["context_recall"]["bad"]["retrieved_contexts"] == ["[DOC-1-1] 근거1-1", "[DOC-1-2] 근거1-2"]
+    # 순위 짝은 원래 순서가 아니라, 답이 인용한 청크(DOC-0-2)를 맨 위에 둔 쪽을 좋은 쪽으로 둡니다.
+    assert law["context_precision"]["good"]["retrieved_contexts"] == ["[DOC-0-2] 근거0-2", "[DOC-0-1] 근거0-1"]
+    assert law["context_precision"]["bad"]["retrieved_contexts"] == ["[DOC-0-1] 근거0-1", "[DOC-0-2] 근거0-2"]
     assert all(p["good"]["reference"] == "기준0" for p in law.values())
     assert {p["metric"] for p in pairs if p["id"] == "i1"} == {"faithfulness", "context_recall"}  # 판정 답은 두 지표만
+
+
+def test_no_precision_pair_without_a_cited_chunk():
+    sample = {**_sample(0, "A?", "law"), "shown_answer": "자료에 인용이 없습니다."}
+    assert "context_precision" not in {p["metric"] for p in make_pairs([sample])}
 
 
 def test_no_borrowed_pair_when_every_question_is_the_same():

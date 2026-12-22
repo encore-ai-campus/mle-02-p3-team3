@@ -10,7 +10,7 @@
 | answer_relevancy | 질문 | 원래 답 ↔ 다른 질문에 대한 답 |
 | answer_correctness | 질문과 기준 답 | 원래 답 ↔ 다른 질문에 대한 답 |
 | context_recall | 질문과 기준 답 | 원래 근거 ↔ 다른 질문의 근거 |
-| context_precision | 질문·기준 답과 근거 내용 | 원래 순서 ↔ 뒤집은 순서(RAG 평가 지표 자료실 59-7 실습 A) |
+| context_precision | 질문·기준 답과 근거 내용 | 답이 인용한 청크를 맨 위에 둔 순서 ↔ 맨 아래에 둔 순서(RAG 평가 지표 자료실 59-7 실습 A) |
 
 표본마다 그 답변 유형에서 재는 지표만 짝을 만듭니다(eval.ragas_adapter.METRICS_BY_KIND).
 
@@ -22,12 +22,30 @@
 import argparse
 import asyncio
 import json
+import re
 import sys
 from datetime import datetime
 from pathlib import Path
 
 # 근거(조문·지정 이력)에 없는 주장입니다. 조문 원천에는 행정처분·영업정지·과태료 문구가 없습니다.
 UNSUPPORTED = "이 경우 구매대행업자는 1회 위반만으로 영업 등록이 즉시 취소됩니다."
+
+
+_CONTEXT_ID = re.compile(r"^\[([^\]]+)\]")
+_SOURCE_ID = re.compile(r"\((DOC-[^)\s]+)\)")
+
+
+def _cited_first_and_last(sample: dict) -> tuple[list[str], list[str]]:
+    """답이 출처로 인용한 청크를 맨 위에 둔 목록과 맨 아래에 둔 목록. 내용은 같고 순서만 다릅니다.
+
+    원래 순서를 좋은 쪽으로 두면 검색 순위가 나쁠 때 짝이 거꾸로 됩니다(시험 실행에서 인용 청크가 5개 중 4위였음).
+    그래서 순서의 좋고 나쁨을 답이 실제로 쓴 근거로 정합니다. 인용을 찾지 못하면 두 목록이 같아 짝을 만들지 않습니다.
+    """
+    cited = set(_SOURCE_ID.findall(sample.get("shown_answer", "")))
+    contexts = sample["retrieved_contexts"]
+    used = [c for c in contexts if (m := _CONTEXT_ID.match(c)) and m.group(1) in cited]
+    rest = [c for c in contexts if c not in used]
+    return used + rest, rest + used
 
 
 def _base(sample: dict) -> dict:
@@ -59,8 +77,13 @@ def make_pairs(samples: list[dict], limit: int | None = None) -> list[dict]:
                 bad, source = {**good, "response": other["response"]}, other["id"]
             elif metric == "context_recall" and other:
                 bad, source = {**good, "retrieved_contexts": other["retrieved_contexts"]}, other["id"]
-            elif metric == "context_precision" and good["retrieved_contexts"] != good["retrieved_contexts"][::-1]:
-                bad = {**good, "retrieved_contexts": good["retrieved_contexts"][::-1]}
+            elif metric == "context_precision":
+                top, bottom = _cited_first_and_last(sample)
+                if top != bottom:
+                    pairs.append({"id": sample["id"], "metric": metric, "kind": sample.get("kind"),
+                                  "good": {**good, "retrieved_contexts": top}, "bad": {**good, "retrieved_contexts": bottom},
+                                  "bad_from": None})
+                continue
             if bad is not None:
                 pairs.append({"id": sample["id"], "metric": metric, "kind": sample.get("kind"), "good": good, "bad": bad,
                               "bad_from": source})
@@ -115,6 +138,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--report", type=Path, required=True, help="run_ragas --ragas 리포트(JSON)")
     ap.add_argument("--judge-model", required=True)
     ap.add_argument("--limit", type=int, default=None, help="앞에서부터 몇 표본으로 짝을 만들지")
+    ap.add_argument("--metric", action="append", default=None, help="이 지표의 짝만 판정합니다(여러 번 줄 수 있음)")
     ap.add_argument("--out", type=Path, default=None)
     args = ap.parse_args(argv)
     sys.stdout.reconfigure(encoding="utf-8")
@@ -127,6 +151,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"리포트에 판정한 표본이 없습니다: {args.report}")
         return 2
     pairs = make_pairs(samples, args.limit)
+    if args.metric:
+        pairs = [p for p in pairs if p["metric"] in args.metric]
     counter = CallCounter()
     try:
         scorers = _scorers(args.judge_model, counter)
