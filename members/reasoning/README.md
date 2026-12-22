@@ -61,6 +61,8 @@ LLM이 하는 일은 **질문 속 이름과 시점을 옮기는 것까지**입�
 
 - 유형별 정답: status 30/30, basis 29/30, law 30/30, unclear 15/15. 판정 질문(status·basis)을 law로 본 횟수는 0입니다.
 - 틀린 것은 `jh-ba-09` 하나로, basis 기대인데 3회 중 1회 status로 나온 흔들림입니다. 이 문장은 측정 출력에 노출돼 더 이상 독립 문장이 아닙니다.
+- `jh-ba-09`는 문장을 쓴 종혁이 #124에서 **라벨이 경계라고 표시한 문항**입니다(제품 이름이 들어 있어 status로도 읽힙니다). 틀림이 지시문 탓인지 라벨 탓인지는 이 한 문장으로 판단할 수 없고, 지시문을 이 문장에 맞춰 고치지 않았습니다.
+- 재현: `uv run python -m eval.check_question_type --set eval/question_type_independent.jsonl --repeat 3` (호출 105회, 질문 원문이 OpenAI로 나갑니다). 측정 원본(`eval/reports/question_type_independent_r3.json`)은 커밋하지 않습니다. 리포트에 측정 당시의 커밋과 모델이 남지 않아, 이 숫자를 낸 정확한 상태는 기록되어 있지 않습니다. 다시 잴 때는 `git rev-parse --short HEAD`와 모델 이름(`OPENAI_MODEL`, 없으면 `shared/llm.py`의 기본값 `gpt-6-luna`)을 함께 적습니다.
 - 표본이 35개라 유형별 수치는 오차가 큽니다. 라벨은 문장을 쓴 사람의 판단입니다.
 - 승우가 쓴 72문장(`eval/interpretation_set.jsonl`)은 지시문을 맞춘 개발용이라 최종 성능으로 쓰지 않습니다.
 
