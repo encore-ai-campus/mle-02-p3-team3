@@ -79,7 +79,7 @@ uv run python -m integration.trace_reader             # 최근 질문 기록 보
 ```
 
 - 키는 `.env`에만 두고 채팅·Git에 올리지 않습니다. 키가 없으면 추적은 꺼지고 나머지는 그대로 실행됩니다.
-- 출력 레일 LLM 점검 층은 `.env`에 `OUTPUT_RAIL_LLM=1`(과 `OPENAI_API_KEY`)을 적어야 켜집니다. 켜면 답변 문장이 OpenAI로 전송되고 NOT_LISTED·R4 답변과 거절마다 호출이 한 번 늘어납니다. 호출이 실패하면 키워드 결과만 쓰이고 Langfuse 점수 `output_rail_llm`에 failed가 남습니다. 꺼져 있으면 외부 호출이 없습니다.
+- 출력 레일 LLM 점검 층은 `.env`에 `OUTPUT_RAIL_LLM=1`(과 `OPENAI_API_KEY`)을 적어야 켜집니다. 켜면 답변 문장이 OpenAI로 전송되고 NOT_LISTED·R4 답변과 거절마다 호출이 한 번 늘어납니다. 호출이 실패하면 키워드 결과만 쓰이고 Langfuse 점수 `output_rail_llm`에 failed가 남습니다(법 질문 답변의 LLM 설명 문장은 빼고 근거 없음 보류, 아래 "알려진 한계"). 꺼져 있으면 외부 호출이 없습니다. 화면의 "LLM 사용"은 law Writer만 켜고 이 층은 켜지 않으므로, 법 질문 설명을 점검하려면 이 값도 함께 넣어야 합니다.
 - 노트북은 키 없이도 볼 수 있습니다. 순서는 `notebooks/01_verify_walkthrough.ipynb`부터입니다.
 
 ## NeMo Guardrails를 쓰는 범위
@@ -103,7 +103,7 @@ uv run python -m integration.trace_reader             # 최근 질문 기록 보
 
 **알려진 한계**
 - 2층 LLM 호출이 실패하면 입력·출력 모두 통과시킵니다(fail-open, 1층 키워드 결과만 씀). 실패는 trace 점수 `output_rail_llm=failed`(입력은 `input_rail_llm=failed`)로 남습니다. NeMo 이관 전과 같은 동작입니다.
-- 예외: 법 질문 답변(ANSWERED)의 LLM 설명 문장은 출력 2층이 점검하지 못하면 뺍니다(fail-closed). 다 빠지면 근거 없음 보류(R2)입니다. 코드 경로와 NeMo 경로가 같습니다(`output_rail_llm.Unchecked`, law 관문 명세 초안 `docs/review/2026-12-19_law_관문_명세_초안.md` 7절).
+- 예외: 법 질문 답변(ANSWERED)의 LLM 설명 문장은 출력 2층이 점검하지 못하면 뺍니다(fail-closed). 다 빠지면 근거 없음 보류(R2)입니다. 원인이 API 장애여도 사용자에게는 명세의 근거 없음 문구("질문과 관련된 조문 근거를 찾지 못해…")가 보입니다. 실제 원인은 trace 점수 `output_rail_llm=failed`로 구분합니다. `OUTPUT_RAIL_LLM=1`일 때만 동작합니다. 코드 경로와 NeMo 경로가 같습니다(`output_rail_llm.Unchecked`, law 관문 명세 초안 `docs/review/2026-12-19_law_관문_명세_초안.md` 7절).
 
 **붙이지 않은 NeMo 내장 레일과 이유**
 

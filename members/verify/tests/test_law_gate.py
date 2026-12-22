@@ -700,3 +700,28 @@ def test_graph_law_answer_holds_when_the_nemo_output_check_fails(monkeypatch):
     final, _ = _law_graph(retrieved, [draft_of([explanation()], retrieved)], monkeypatch)
     assert final["verdict"].status == "HOLD" and final["verdict"].message == NO_BASIS_MESSAGE
     assert final["verdict"].hold_reasons == [ReasonCode.R2]
+
+
+def test_graph_law_answer_holds_when_the_nemo_llm_call_fails(monkeypatch):
+    """NeMo 설정을 실제로 불러 돌리고, NeMo 안의 LLM 호출(`llm_call`)만 실패시켜도 근거 없음 보류로 끝납니다(#169 리뷰 요청)."""
+    from members.verify.guardrails import actions, nemo_runner
+
+    calls = []
+
+    async def llm_call(llm, prompt, llm_params=None, **kwargs):
+        calls.append(prompt)
+        raise RuntimeError("API 장애")
+
+    monkeypatch.setenv("OUTPUT_RAIL_LLM", "1")
+    monkeypatch.setenv("RAIL_ENGINE", "nemo")
+    monkeypatch.setattr(actions, "llm_call", llm_call)
+    monkeypatch.setattr(nemo_runner, "_llm_settings", lambda: ("gpt-test", {"api_key": "test-key"}))
+    nemo_runner._llm_rails.cache_clear()
+    try:
+        retrieved = retrieval(chunk())
+        final, _ = _law_graph(retrieved, [draft_of([explanation()], retrieved)], monkeypatch)
+    finally:
+        nemo_runner._llm_rails.cache_clear()
+    assert calls, "NeMo 경로를 거치지 않았습니다"
+    assert final["verdict"].status == "HOLD" and final["verdict"].message == NO_BASIS_MESSAGE
+    assert final["verdict"].hold_reasons == [ReasonCode.R2]
