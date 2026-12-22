@@ -5,11 +5,15 @@ from __future__ import annotations
 import csv
 import difflib
 import json
+import os
 import re
 import unicodedata
 from collections import defaultdict
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
+
+from shared.graph.load_contains import LINKS as BULK_LINKS_PATHS
 
 ROOT = Path(__file__).resolve().parents[3]
 INGREDIENTS_PATH = ROOT / "shared/data/raw/block/block_ingredient_2026-12-13.json"
@@ -18,6 +22,9 @@ ID_MAP_PATH = ROOT / "shared/data/processed/ingredient_id_map.csv"
 # 사람이 검수한 제품-성분 연결입니다. 그래프에 CONTAINS를 적재하기 전까지 여기서 읽습니다.
 APPROVED_LINKS_PATH = ROOT / "docs/review/2026-12-18_golden4_product_ingredient_link_review.csv"
 _APPROVED_STATUSES = {"APPROVED"}
+# 켜면 CONTAINS 적재기의 입력 목록(load_contains.LINKS)을 그대로 읽습니다. 행별 사람 확인이 아닌 승인도 섞여 있어
+# 환경변수를 "1"로 켰을 때만 읽습니다.
+BULK_LINKS_ENV = "PRODUCT_LINKS_BULK"
 # 제품명 뒤에 붙어도 같은 제품을 가리키는 것이 분명한 질문 꼬리만 허용합니다.
 _PRODUCT_QUESTION_TAIL = re.compile(
     r"\s*(?:은|는|을|를)?\s*(?:(?:직구|반입|수입|구매)(?:해도\s*(?:되나요|될까요|괜찮나요)|"
@@ -162,6 +169,24 @@ def _read_approved_links(path: Path) -> dict[str, list[tuple[str, str]]]:
     return dict(links)
 
 
+def _default_links_paths() -> tuple[Path, ...]:
+    return BULK_LINKS_PATHS if os.environ.get(BULK_LINKS_ENV) == "1" else (APPROVED_LINKS_PATH,)
+
+
+def _merge_approved_links(paths: Sequence[Path]) -> dict[str, list[tuple[str, str]]]:
+    """여러 검수 파일의 승인 연결을 합칩니다. 같은 제품-성분이 두 번 나오면 거부합니다."""
+    merged: dict[str, list[tuple[str, str]]] = defaultdict(list)
+    seen: set[tuple[str, str]] = set()
+    for path in paths:
+        for product_id, pairs in _read_approved_links(path).items():
+            for ingredient_id, reviewed_text in pairs:
+                if (product_id, ingredient_id) in seen:
+                    raise ValueError(f"Duplicate approved link: {product_id} -> {ingredient_id}")
+                seen.add((product_id, ingredient_id))
+                merged[product_id].append((ingredient_id, reviewed_text))
+    return dict(merged)
+
+
 class EntityResolver:
     """Resolve names and IDs. Candidate matching does not decide legal status."""
 
@@ -260,13 +285,15 @@ class EntityResolver:
         ingredients_path: str | Path = INGREDIENTS_PATH,
         products_path: str | Path = PRODUCTS_PATH,
         id_map_path: str | Path = ID_MAP_PATH,
-        approved_links_path: str | Path = APPROVED_LINKS_PATH,
+        approved_links_path: str | Path | None = None,
     ) -> EntityResolver:
         return cls(
             _read_rows(Path(ingredients_path)),
             _read_rows(Path(products_path)),
             _read_id_map(Path(id_map_path)),
-            _read_approved_links(Path(approved_links_path)),
+            _merge_approved_links(
+                _default_links_paths() if approved_links_path is None else (Path(approved_links_path),)
+            ),
         )
 
     @staticmethod

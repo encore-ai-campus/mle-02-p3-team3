@@ -161,6 +161,16 @@ def check_input(question: str | None, judge: Judge | None = None) -> Rail | None
     return None
 
 
+def judge_input(question: str | None, judge: Judge) -> Rail | None:
+    """2층(LLM 점검)만 봅니다. judge가 돌려준 레일 ID를 거절 문장이 있는 레일로 바꿉니다. 걸리지 않거나 모르는 ID면 None입니다.
+
+    1층(키워드)을 이미 지난 질문에 씁니다. 2층을 질의 분석과 동시에 돌리는 그래프(integration/supervisor.py)가 부릅니다.
+    """
+    if not (question or "").strip():
+        return None
+    return _RAIL_BY_ID.get(judge(question or ""))
+
+
 def input_rail_node(state: Mapping[str, Any], judge: Judge | None = None) -> dict:
     """question을 읽고 verdict 칸만 씁니다. 거절이면 REFUSED와 레일 ID, 통과면 None입니다.
 

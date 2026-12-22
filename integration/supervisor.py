@@ -27,7 +27,7 @@ route는 부작용 없는 순수 함수입니다. LangGraph의 조건부 엣지�
 
 from collections.abc import Callable, Mapping
 from datetime import date
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Any, Literal, TypedDict
 
 from members.reasoning.tools.resolve_as_of import (
     describe_changes,
@@ -46,6 +46,7 @@ from shared.contracts.state import GraphState
 
 if TYPE_CHECKING:
     from integration.supervisor_policy import Ask
+    from members.verify.tools.input_rail_llm import Judge
 
 MAX_RETRIES = 2  # 재검색은 질문당 최대 2회 (수정본 4장). 검증의 MAX_RETRIES와 같아야 하며 테스트가 확인합니다.
 MAX_REWRITES = 1  # 재작성은 1회 (수정본 4장 R5)
@@ -283,6 +284,60 @@ def after_rewrite(state: GraphState) -> Literal["law", "reasoning"]:
     return "law" if is_law_path(state) else "reasoning"
 
 
+# ---- 입력 레일 2층과 질의 분석을 동시에 돌리는 진입 (2층이 켜졌을 때만) ----
+# 1층(키워드)은 먼저 돌려, 키워드로 걸리는 거절은 지금처럼 작업자 호출 0회로 끝냅니다. 1층을 지난 질문만 2층(LLM 점검)과 질의 분석(LLM)을
+# 동시에 돌리고, 합류(input_join)에서 레일 결과를 먼저 적용합니다. 질의 분석의 결과는 합류만 읽는 내부 칸(entry_interpret)에 담았다가
+# 2층이 통과시켰을 때만 옮기므로, 2층이 거절하면 분석 결과(interpretation, as_of 등)가 State에 남지 않고 as_of도 원래 값 그대로입니다.
+# 두 노드가 같은 단계에 verdict를 함께 쓰면 LangGraph가 멈추기 때문에(InvalidUpdateError) 분석 쪽은 이 내부 칸에만 씁니다.
+
+
+class _EntryOnly(TypedDict, total=False):
+    entry_interpret: dict  # 병렬 구간의 질의 분석 결과(합류 노드만 읽고, 최종 결과에는 나오지 않음)
+
+
+class _JoinState(GraphState, _EntryOnly):
+    pass
+
+
+def _keyword_only(question: str) -> None:
+    """1층만 보게 하는 판단입니다(2층에 묻지 않음)."""
+    return
+
+
+def make_input_rail_llm(judge: "Judge") -> NodeFn:
+    """2층만 보는 노드입니다. 거절이면 REFUSED와 레일 ID·문장, 통과면 None을 verdict에 씁니다."""
+    from members.verify.tools.input_rail import judge_input
+
+    def input_rail_llm(state: GraphState) -> dict:
+        rail = judge_input(state.get("question"), judge)
+        if rail is None:
+            return {"verdict": None}
+        return {"verdict": Verdict(status="REFUSED", rail=rail.rail_id, message=rail.message)}
+
+    return input_rail_llm
+
+
+def deferred_interpret(interpret: NodeFn) -> NodeFn:
+    """질의 분석 노드가 낸 값을 공용 칸에 바로 쓰지 않고 내부 칸에 담습니다. 합류 노드가 레일 결과를 보고 적용하거나 버립니다."""
+
+    def interpret_in_parallel(state: GraphState) -> _EntryOnly:
+        return {"entry_interpret": dict(interpret(state))}
+
+    return interpret_in_parallel
+
+
+def input_join(state: _JoinState) -> dict:
+    """2층이 거절했으면 분석 결과를 버리고(아무것도 쓰지 않음), 통과했으면 분석 결과(해석·기준일·보류 판단)를 그대로 적용합니다."""
+    if _field(state.get("verdict"), "status") == "REFUSED":
+        return {}
+    return dict(state.get("entry_interpret") or {})
+
+
+def after_keyword_rail(state: GraphState) -> str | list[str]:
+    """1층이 거절하면 출력 레일, 통과하면 2층과 질의 분석을 동시에 돌립니다."""
+    return "output_rail" if state.get("verdict") else ["input_rail_llm", "interpret"]
+
+
 def default_nodes() -> dict[str, NodeFn]:
     """실제 에이전트 노드입니다. 검색 노드는 성분을 찾지만 그래프 경로(paths)는 비워 반환하므로, 그대로 돌리면 R2로 보류됩니다."""
     from members.reasoning.agent import reasoning_node
@@ -306,6 +361,7 @@ def build_graph(
     ask: "Ask | None" = None,
     split: bool = False,
     decompose: Callable[[str], list[str]] | None = None,
+    input_judge: "Judge | None" = None,
 ):
     """LangGraph를 조립해 컴파일합니다. nodes로 search·gate1·reasoning·gate2를 바꿔 끼울 수 있습니다(테스트·mock).
 
@@ -315,6 +371,9 @@ def build_graph(
     split=True이면 질문 해석 뒤에 결정 ④(질문을 서로 독립적인 하위 질문으로 나눌지)를 둡니다. supervise=True가 필요하고, 질문 해석 노드가
     없는 그래프에서는 나눌 근거가 없어 결정 ④를 두지 않습니다. 나누면 하위 질문마다 분해를 끈 같은 그래프를 돌려 `parts`에 담고, 최상위
     판정은 만들지 않습니다. `decompose`는 나누는 함수(기본은 LLM 분해기)이며 시험에서 바꿔 끼웁니다.
+
+    입력 레일 2층(LLM 점검)이 켜져 있고(`input_judge`, 주지 않으면 `INPUT_RAIL_LLM` 설정) 질문 해석 노드가 있으면, 1층(키워드) 뒤에
+    2층과 질의 분석을 동시에 돌리고 합류(input_join)에서 레일 결과를 먼저 적용합니다. 2층이 꺼져 있거나 해석 노드가 없으면 이전과 같습니다.
     """
     if split and not supervise:
         raise ValueError("split=True에는 supervise=True가 필요합니다")
@@ -322,6 +381,7 @@ def build_graph(
 
     from members.reasoning.agent import today_note_node
     from members.verify.tools.input_rail import after_input_rail, input_rail_node
+    from members.verify.tools.input_rail_llm import default_judge
     from members.verify.tools.output_rail import output_rail_node
 
     chosen = default_nodes() if nodes is None else _require_all(nodes)
@@ -334,9 +394,18 @@ def build_graph(
     else:
         interpret = nodes.get("interpret")
     first = "interpret" if interpret else "check_as_of"
+    judge = input_judge if input_judge is not None else default_judge()
+    parallel = interpret is not None and judge is not None
     graph = StateGraph(GraphState)
-    graph.add_node("input_rail", input_rail_node)  # 고정 노드: nodes로 바꿔 끼우지 않습니다
-    graph.add_node(first, interpret or check_as_of)
+    if parallel:
+        # 입력 레일은 그대로 고정 노드입니다. 1층은 먼저, 2층은 질의 분석과 동시에 돌고, 합류에서 레일 결과가 먼저 적용됩니다.
+        graph.add_node("input_rail", lambda state: input_rail_node(state, judge=_keyword_only))
+        graph.add_node("input_rail_llm", make_input_rail_llm(judge))
+        graph.add_node(first, deferred_interpret(interpret))
+        graph.add_node("input_join", input_join)
+    else:
+        graph.add_node("input_rail", input_rail_node)  # 고정 노드: nodes로 바꿔 끼우지 않습니다
+        graph.add_node(first, interpret or check_as_of)
     graph.add_node("check_period", check_period)
     graph.add_node("today_note", today_note_node)
     graph.add_node("output_rail", output_rail_node)  # 고정 노드: 모든 끝은 여기를 지납니다
@@ -354,7 +423,9 @@ def build_graph(
                 graph.add_node(name, fn)
     if split:
         # 하위 질문은 분해를 끈 같은 그래프로 돌립니다(다시 나누지 않고, 각자 레일과 Gate를 지납니다).
-        graph.add_node("run_parts", make_run_parts(build_graph(nodes, supervise=True, ask=ask), decompose))
+        graph.add_node(
+            "run_parts", make_run_parts(build_graph(nodes, supervise=True, ask=ask, input_judge=input_judge), decompose)
+        )
 
     after_verify = {
         "reasoning": "reasoning",
@@ -365,10 +436,16 @@ def build_graph(
         "end": "today_note",
     }
     graph.add_edge(START, "input_rail")
-    graph.add_conditional_edges("input_rail", after_input_rail, {"search": first, "end": "output_rail"})
+    if parallel:
+        graph.add_conditional_edges("input_rail", after_keyword_rail, ["input_rail_llm", first, "output_rail"])
+        graph.add_edge(["input_rail_llm", first], "input_join")
+        entry = "input_join"
+    else:
+        graph.add_conditional_edges("input_rail", after_input_rail, {"search": first, "end": "output_rail"})
+        entry = first
     to_search = "decide_first" if supervise else "search"
     graph.add_conditional_edges(
-        first,
+        entry,
         lambda s: "end" if s.get("verdict") else "search",
         {"search": "decide_split" if split else to_search, "end": "output_rail"},
     )
