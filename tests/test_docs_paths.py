@@ -1,7 +1,7 @@
 """설명 문서가 가리키는 저장소 파일이 실제로 있는지 확인합니다.
 
 문서가 코드보다 낡아 생기는 실수(#111 낡은 문구 정정, #119 'ask() 설명' 수정)를 줄이려는 검사입니다.
-`docs/sections/*.md`와 `README.md`의 백틱 안 파일 경로만 봅니다. 아직 만들지 않은 작업 항목이 적힌 `PROGRESS.md`와
+`docs/sections/*.md`, `README.md`, `AGENTS.md`의 백틱 안 파일 경로만 봅니다. 아직 만들지 않은 작업 항목이 적힌 `PROGRESS.md`와
 저장소에 올라가지 않는 원천 폴더(`shared/data/raw/`)는 보지 않습니다. 원천 데이터 없이 어디서나 돕니다.
 """
 
@@ -9,7 +9,7 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DOCS = [*sorted((ROOT / "docs/sections").glob("*.md")), ROOT / "README.md"]
+DOCS = [*sorted((ROOT / "docs/sections").glob("*.md")), ROOT / "README.md", ROOT / "AGENTS.md"]
 _PATH = re.compile(r"`((?:members|shared|integration|eval|docs|tests|src)/[A-Za-z0-9_./\-]+\.(?:py|md|json|csv|yml|yaml|html|ipynb|txt))`")
 NOT_IN_REPO = ("shared/data/raw/",)
 
