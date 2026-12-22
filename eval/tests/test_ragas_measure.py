@@ -265,3 +265,70 @@ def test_pairs_borrow_from_the_whole_report_even_when_a_subset_is_chosen():
     pairs = make_pairs(samples, limit=1)
     assert {p["id"] for p in pairs} == {"i0"}
     assert {p["metric"] for p in pairs} >= {"answer_correctness", "context_recall"}
+
+
+# --- 기대가 거절·보류인 문항은 채점하지 않고 따로 센다 ----------------------------------------------------------------
+
+
+def _expect(item, status):
+    return item.model_copy(update={"expected_status": status})
+
+
+def test_items_expected_to_refuse_or_hold_are_not_scored_even_if_answered():
+    items = [_item(0), _expect(_item(1), "REFUSED"), _expect(_item(2), "HOLD")]
+    states = [_state("BLOCKED"), _state("BLOCKED"), _state("NOT_LISTED")]
+
+    assert [s["id"] for s in build_samples(items, states)] == ["i0"]
+
+
+def test_audit_counts_answerable_units_and_names_the_refusals_that_failed():
+    from eval.ragas_adapter import answer_audit
+
+    items = [_item(0), _item(1), _expect(_item(2), "REFUSED"), _expect(_item(3), "REFUSED")]
+    states = [_state("BLOCKED"), _state("HOLD"), _state("BLOCKED"), _state("REFUSED")]
+
+    assert answer_audit(items, states) == {"expected_answerable": 2, "should_not_answer": ["i2"]}
+
+
+def test_report_rate_is_answered_over_expected_answerable_and_lists_refusal_failures():
+    runs = [(_item(0), _state("BLOCKED")), (_item(1), _state("HOLD")), (_expect(_item(2), "REFUSED"), _state("BLOCKED"))]
+    report = _ragas_report(runs, "judge", max_samples=100, judge_repeats=1, scorers=_fake_scorers({"i0": 1.0}))
+
+    assert report["answered"] == 1 and report["expected_answerable"] == 2 and report["answer_rate"] == 0.5
+    assert report["should_not_answer"] == ["i2"]
+    assert [row["id"] for row in report["samples"]] == ["i0"]
+
+
+def test_aggregate_matches_the_per_repeat_means_and_distribution():
+    from eval.run_ragas import aggregate
+
+    rows = [
+        {"id": "a", "kind": "status", "repeat": 0, "scores": {"faithfulness": [1.0, 0.5], "context_recall": [None, None]}},
+        {"id": "b", "kind": "law", "repeat": 0, "scores": {"faithfulness": [0.0, 0.5], "context_recall": [1.0, 1.0]}},
+    ]
+    metrics, by_kind = aggregate(rows)
+
+    assert metrics["faithfulness"]["per_repeat_mean"] == [0.5, 0.5]
+    assert metrics["context_recall"]["per_repeat_mean"] == [1.0, 1.0]
+    assert by_kind["status"] == {"faithfulness": {"n": 2, "mean": 0.75, "zeros": 0, "ones": 1}}
+    assert by_kind["law"]["context_recall"]["ones"] == 2
+
+
+def test_resummarize_drops_refusal_items_without_new_calls():
+    from eval.summarize_ragas import resummarize
+
+    rows = [
+        {"id": "i0", "kind": "status", "repeat": 0, "scores": {"faithfulness": [1.0]}},
+        {"id": "i1", "kind": "status", "repeat": 0, "scores": {"faithfulness": [0.0]}},
+        {"id": "i2#1", "kind": "basis", "repeat": 0, "scores": {"faithfulness": [1.0]}},
+    ]
+    report = {"ragas": {"samples": rows, "metrics": {}, "by_kind": {}}}
+    items = [_item(0), _expect(_item(1), "REFUSED"), _item(2)]
+
+    result = resummarize(report, items)["ragas"]
+
+    assert [s["id"] for s in result["samples"]] == ["i0", "i2#1"]
+    assert result["should_not_answer"] == ["i1"]
+    assert result["metrics"]["faithfulness"]["mean"] == 1.0
+    assert result["answer_rate"] == 1.0 and result["expected_answerable"] == 2
+    assert len(report["ragas"]["samples"]) == 3  # 원래 리포트는 그대로

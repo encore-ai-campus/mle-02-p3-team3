@@ -70,6 +70,15 @@ def judged_response(answer: str) -> str:
 ANSWER_STATUSES = frozenset({"BLOCKED", "NOT_LISTED", "ANSWERED"})
 
 
+def should_answer(item: GoldenItem) -> bool:
+    """이 문항은 사용자에게 답이 나가야 하는가(기대 상태가 BLOCKED·NOT_LISTED·ANSWERED).
+
+    기대가 거절·보류인 문항의 기준 답은 "거절합니다" 같은 설명이라 RAGAS 점수(특히 context recall)의 기준이 될 수 없습니다.
+    그런 문항에서 시스템이 답을 냈다면 지표의 문제가 아니라 거절·보류에 실패한 것이라, 평균에 섞지 않고 따로 셉니다(answer_audit).
+    """
+    return item.expected_status in ANSWER_STATUSES
+
+
 def _as(model, value):
     if value is None or isinstance(value, model):
         return value
@@ -112,8 +121,25 @@ def final_statuses(items: list[GoldenItem], states: list[GraphState]) -> dict[st
     return dict(counts)
 
 
+def answer_audit(items: list[GoldenItem], states: list[GraphState]) -> dict:
+    """답이 나가야 하는 단위 수와, 나가면 안 되는데 답이 나간 단위 id를 셉니다. 응답률과 거절·보류 실패를 RAGAS 점수와 따로 보고합니다."""
+    expected_answerable = 0
+    should_not_answer: list[str] = []
+    for item, state in zip(items, states, strict=True):
+        for unit_id, _, unit in _units(item, state):
+            if should_answer(item):
+                expected_answerable += 1
+                continue
+            verdict = _as(Verdict, _get(unit, "verdict"))
+            if verdict is not None and verdict.status in ANSWER_STATUSES:
+                should_not_answer.append(unit_id)
+    return {"expected_answerable": expected_answerable, "should_not_answer": should_not_answer}
+
+
 def build_samples(items: list[GoldenItem], states: list[GraphState]) -> list[dict]:
-    """사용자에게 답이 나간 채점 단위만 RAGAS 입력(질문, 답변, 검색된 근거 문장, 정답)으로 바꿉니다.
+    """답이 나가야 하고 실제로 사용자에게 답이 나간 채점 단위만 RAGAS 입력(질문, 답변, 검색된 근거 문장, 정답)으로 바꿉니다.
+
+    기대 상태가 거절·보류인 문항은 시스템이 답을 냈더라도 채점하지 않습니다(should_answer, answer_audit 참고).
 
     답은 출력 레일까지 지난 최종 초안이며, 판정에는 코드가 붙인 표시·인용·출처·고지를 뺀 본문(judged_response)을 씁니다. 최종 상태가 BLOCKED·NOT_LISTED·ANSWERED가 아니면 건너뜁니다
     (Gate 2가 반려해 보류된 초안이나 law 근거 없음의 고지문만 있는 초안은 사용자에게 보인 답이 아닙니다).
@@ -121,6 +147,8 @@ def build_samples(items: list[GoldenItem], states: list[GraphState]) -> list[dic
     """
     samples = []
     for item, state in zip(items, states, strict=True):
+        if not should_answer(item):
+            continue
         for unit_id, question, unit in _units(item, state):
             verdict = _as(Verdict, _get(unit, "verdict"))
             draft = _as(Draft, _get(unit, "draft"))

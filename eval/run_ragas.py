@@ -22,6 +22,7 @@ from eval.ragas_adapter import (
     METRICS_BY_KIND,
     CallCounter,
     RagasUnavailable,
+    answer_audit,
     build_samples,
     check_ragas,
     final_statuses,
@@ -75,6 +76,36 @@ def _distribution(values: list[float]) -> dict:
     }
 
 
+def aggregate(rows: list[dict]) -> tuple[dict, dict]:
+    """표본별 점수(rows)에서 (지표별 반복 평균·편차, 유형별 분포)를 만듭니다. 저장된 리포트를 다시 집계할 때도 같은 함수를 씁니다.
+
+    반복 평균은 (파이프라인 반복, 판정 반복)마다 그 반복의 표본 평균을 하나씩 냅니다. 재지 않은 칸(None)은 건너뜁니다.
+    """
+    per_repeat: dict[str, list[float]] = {}
+    by_kind: dict[str, dict[str, list[float]]] = {}
+    batches: dict[int, list[dict]] = {}
+    for row in rows:
+        batches.setdefault(row.get("repeat", 0), []).append(row)
+        for name, values in row["scores"].items():
+            by_kind.setdefault(row["kind"], {}).setdefault(name, []).extend(v for v in values if v is not None)
+    for _, batch in sorted(batches.items()):
+        names = {name for row in batch for name in row["scores"]}
+        judge_repeats = max((len(values) for row in batch for values in row["scores"].values()), default=0)
+        for repeat in range(judge_repeats):
+            for name in sorted(names):
+                scored = [row["scores"][name][repeat] for row in batch if repeat < len(row["scores"].get(name, [])) and row["scores"][name][repeat] is not None]
+                if scored:
+                    per_repeat.setdefault(name, []).append(mean(scored))
+    metrics = {
+        name: {"per_repeat_mean": means, "mean": mean(means), "std": stdev(means) if len(means) > 1 else None}
+        for name, means in per_repeat.items()
+    }
+    distribution = {
+        kind: {name: _distribution(values) for name, values in found.items() if values} for kind, found in sorted(by_kind.items())
+    }
+    return metrics, distribution
+
+
 def _reproduction_meta(judge_model: str, judge_repeats: int) -> dict:
     """재채점·비교에 필요한 조건(Day 30 59-4: 버전, 판정 모델, 임베딩, 코드 판)."""
     import importlib.metadata
@@ -119,6 +150,11 @@ def _ragas_report(
     for _, rows in sorted(repeats.items()):
         for status, count in final_statuses([i for i, _ in rows], [s for _, s in rows]).items():
             statuses[status] = statuses.get(status, 0) + count
+    audit = {"expected_answerable": 0, "should_not_answer": []}
+    for _, rows in sorted(repeats.items()):
+        found = answer_audit([i for i, _ in rows], [s for _, s in rows])
+        audit["expected_answerable"] += found["expected_answerable"]
+        audit["should_not_answer"] += found["should_not_answer"]
     answered = sum(map(len, batches))
     total = answered * judge_repeats
     report = {
@@ -127,7 +163,10 @@ def _ragas_report(
         "runs": len(runs),
         "statuses": statuses,
         "answered": answered,
-        "answer_rate": answered / sum(statuses.values()) if statuses else None,
+        # 응답률: 답이 나가야 하는 단위 중 실제로 답이 나간 비율. 나가면 안 되는데 나간 단위는 따로 적습니다(RAGAS 평균에 섞지 않음).
+        "expected_answerable": audit["expected_answerable"],
+        "answer_rate": answered / audit["expected_answerable"] if audit["expected_answerable"] else None,
+        "should_not_answer": audit["should_not_answer"],
         "metrics": {},
         "by_kind": {},
         "samples": [],
@@ -138,8 +177,6 @@ def _ragas_report(
         report["errors"].append(f"판정 {total}건(답변 {answered} x 판정 {judge_repeats}회)이 상한 {max_samples}건을 넘어 판정하지 않았습니다")
         return report
     counter = CallCounter()
-    per_repeat: dict[str, list[float]] = {}
-    by_kind: dict[str, dict[str, list[float]]] = {}
     for batch_index, samples in enumerate(batches):
         rows = {
             sample["id"]: {"id": sample["id"], "kind": sample["kind"], "status": sample["status"], "repeat": batch_index,
@@ -151,20 +188,10 @@ def _ragas_report(
             result = score_with_ragas(samples, judge_model, scorers=scorers, counter=counter)
             report["errors"].extend(result["errors"])
             for name, values in result["scores"].items():
-                if scored := [value for value in values if value is not None]:
-                    per_repeat.setdefault(name, []).append(mean(scored))
                 for sample, value in zip(samples, values, strict=True):
                     rows[sample["id"]]["scores"].setdefault(name, []).append(value)
-                    if value is not None:
-                        by_kind.setdefault(sample["kind"], {}).setdefault(name, []).append(value)
         report["samples"].extend(rows.values())
-    report["metrics"] = {
-        name: {"per_repeat_mean": means, "mean": mean(means), "std": stdev(means) if len(means) > 1 else None}
-        for name, means in per_repeat.items()
-    }
-    report["by_kind"] = {
-        kind: {name: _distribution(values) for name, values in metrics.items()} for kind, metrics in sorted(by_kind.items())
-    }
+    report["metrics"], report["by_kind"] = aggregate(report["samples"])
     report["calls"] = dict(counter.calls)
     return report
 
@@ -235,9 +262,11 @@ def main(argv: list[str] | None = None) -> int:
         ragas = report["ragas"]
         rate = ragas["answer_rate"]
         print(
-            f"RAGAS 판정 {ragas['judge_model']}: 실행 {ragas['runs']}건, 답이 나간 단위 {ragas['answered']}건"
-            f"(응답률 {_format(rate)}), 판정 실패 {len(ragas['errors'])}건, 호출 {ragas['calls']}"
+            f"RAGAS 판정 {ragas['judge_model']}: 실행 {ragas['runs']}건, 채점한 단위 {ragas['answered']}건"
+            f"(답해야 하는 {ragas['expected_answerable']}건 중 응답률 {_format(rate)}), 판정 실패 {len(ragas['errors'])}건, 호출 {ragas['calls']}"
         )
+        if ragas["should_not_answer"]:
+            print(f"  답하면 안 되는데 답이 나간 단위(채점에서 뺌): {ragas['should_not_answer']}")
         print(f"  최종 상태: {ragas['statuses']}")
         for name, row in ragas["metrics"].items():
             print(f"  {name:<22}평균 {_format(row['mean'])} 편차 {_format(row['std'])} (판정 반복별 평균 {len(row['per_repeat_mean'])}개)")
