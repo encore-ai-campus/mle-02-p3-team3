@@ -9,13 +9,17 @@ from integration.supervisor_policy import (
     SYSTEM_PROMPT,
     SupervisorChoice,
     allowed_choices,
+    chunks_on_path,
     decide,
     llm_ask,
+    retry_kind,
     rule_choice,
     situation,
 )
 from shared.contracts.schemas import (
     Decision,
+    Evidence,
+    EvidencePath,
     Interpretation,
     ReasonCode,
     RetrievalResult,
@@ -126,6 +130,89 @@ def test_gate2_allowed_list():
     assert allowed_choices("gate2", s) == [("hold", None)]
 
 
+# ---- ③ 확대: Gate 2가 문장이 아니라 근거 부족(R1·R2)으로 RETRY했을 때
+
+
+@pytest.mark.parametrize("reason", [ReasonCode.R1, ReasonCode.R2])
+def test_gate2_retrieval_retry_allows_fallback_and_hold_like_gate1(reason):
+    """다시 쓸 문장이 없으므로 rewrite는 빠지고, 다시 찾는 길(vector·hybrid)과 보류만 남습니다."""
+    s = state(verdict=retry_verdict(reason))
+    assert allowed_choices("gate2", s) == [("fallback", "vector"), ("fallback", "hybrid"), ("hold", None)]
+    assert allowed_choices("gate2", s) == allowed_choices("gate1", s)
+
+
+def test_gate2_retrieval_retry_rule_follows_gate1_rule():
+    assert rule_choice("gate2", state(verdict=retry_verdict(ReasonCode.R1))) == ("fallback", "vector")
+    assert rule_choice("gate2", state(verdict=retry_verdict(ReasonCode.R2))) == ("fallback", "hybrid")
+
+
+def test_gate2_retrieval_retry_only_hold_when_no_room_to_search_again():
+    for s in (
+        state(retries=MAX_RETRIES, verdict=retry_verdict(ReasonCode.R2)),
+        state(verdict=retry_verdict(ReasonCode.R2), decisions=[Decision(point="gate1", action="fallback", search_mode="hybrid")]),
+    ):
+        assert allowed_choices("gate2", s) == [("hold", None)]
+        assert rule_choice("gate2", s) == ("hold", None)
+
+
+def test_gate2_with_r5_among_the_reasons_keeps_the_draft_choices():
+    """사유에 R5가 있으면 문장 문제로 봅니다. 다시 쓰기가 허용 목록에 남습니다."""
+    s = state(verdict=retry_verdict(ReasonCode.R2, ReasonCode.R5))
+    assert ("rewrite", None) in allowed_choices("gate2", s)
+    assert rule_choice("gate2", s) == ("rewrite", None)
+
+
+def test_gate2_without_retry_reasons_keeps_the_draft_choices():
+    """판정 사유가 없는 State(기존 시험·합성 상황)는 지금까지와 같습니다."""
+    assert allowed_choices("gate2", state()) == [("rewrite", None), ("fallback", "hybrid"), ("hold", None)]
+
+
+def test_llm_cannot_rewrite_when_gate2_lacks_evidence():
+    s = state(verdict=retry_verdict(ReasonCode.R2))
+    decision = decide("gate2", s, llm("rewrite"))
+    assert (decision.action, decision.search_mode, decision.source) == ("fallback", "hybrid", "rule")
+    assert decide("gate2", s, llm("fallback", "vector")).source == "llm"
+
+
+def test_retry_kind_names_the_failure():
+    assert retry_kind(state(verdict=retry_verdict(ReasonCode.R5))) == "draft"
+    assert retry_kind(state(verdict=retry_verdict(ReasonCode.R2))) == "retrieval"
+    assert retry_kind(state(verdict=retry_verdict(ReasonCode.R1, ReasonCode.R5))) == "draft"
+    assert retry_kind(state()) is None
+
+
+def _retrieval(chunks, paths=()):
+    return RetrievalResult(
+        entities=["ING-1"], match_tier=1, nodes=[], paths=list(paths),
+        chunks=[Evidence(evidence_id=i, source="law_article", text="t", node_id=n) for i, n in chunks],
+    )
+
+
+def test_chunks_on_path_counts_only_chunks_linked_to_a_path_node():
+    path = EvidencePath(node_ids=["ING-1", "44조의3①-2", "LAW-A-제2조-ALL-20260101"])
+    retrieval = _retrieval([("c1", "LAW-A-제2조-ALL-20260101"), ("c2", "LAW-B-제7조-ALL-20260101"), ("c3", None)], [path])
+    assert chunks_on_path(retrieval) == 1
+    assert chunks_on_path(retrieval.model_dump(mode="json")) == 1  # 직렬화된 State도 같게 읽습니다
+    assert chunks_on_path(_retrieval([("c1", "LAW-A-제2조-ALL-20260101")])) == 0  # 경로가 없으면 이어진 청크도 없습니다
+    assert chunks_on_path(None) == 0
+
+
+def test_situation_reports_the_retry_kind_and_chunks_on_path():
+    path = EvidencePath(node_ids=["ING-1", "R", "LAW-A-제2조-ALL-20260101"])
+    s = state(
+        retrieval=_retrieval([("c1", "LAW-A-제2조-ALL-20260101"), ("c2", "LAW-B-제7조-ALL-20260101")], [path]),
+        verdict=retry_verdict(ReasonCode.R2),
+    )
+    summary = situation("gate2", s, allowed_choices("gate2", s))
+    assert summary["last_verdict"]["retry_kind"] == "retrieval"
+    assert (summary["retrieval"]["chunks"], summary["retrieval"]["chunks_on_path"]) == (2, 1)
+    assert "rewrite" not in {item["action"] for item in summary["allowed"]}
+
+
+def test_prompt_explains_the_new_signals():
+    assert "retry_kind" in SYSTEM_PROMPT and "chunks_on_path" in SYSTEM_PROMPT
+
+
 def test_unknown_point_is_an_error():
     with pytest.raises(ValueError):
         allowed_choices("answer", state())
@@ -213,7 +300,7 @@ def test_situation_has_allowed_and_no_evidence_text():
     allowed = allowed_choices("gate1", s)
     summary = situation("gate1", s, allowed)
     assert summary["interpretation"]["question_type"] == "basis"
-    assert summary["last_verdict"] == {"status": "RETRY", "retry_reasons": ["R2"]}
+    assert summary["last_verdict"] == {"status": "RETRY", "retry_kind": "retrieval", "retry_reasons": ["R2"]}
     assert summary["tried"] == [{"action": "search", "search_mode": "graph"}]
     assert summary["retries"] == 1
     assert {"action": "hold", "search_mode": "none"} in summary["allowed"]
@@ -223,6 +310,7 @@ def test_situation_has_allowed_and_no_evidence_text():
         "entities",
         "paths",
         "chunks",
+        "chunks_on_path",
         "unmatched_mentions",
     }
     json.dumps(summary, ensure_ascii=False)  # LLM에 보낼 수 있는 형태
