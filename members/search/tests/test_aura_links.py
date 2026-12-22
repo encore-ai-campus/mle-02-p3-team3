@@ -133,6 +133,7 @@ def wired(monkeypatch):
         EntityResolver, "from_files", classmethod(lambda cls, *a, **k: _resolver())
     )
     monkeypatch.delenv(aura_links.CHECK_ENV, raising=False)
+    monkeypatch.delenv(aura_links.USE_ENV, raising=False)
 
 
 def test_by_default_aura_is_not_touched(wired, monkeypatch):
@@ -176,3 +177,42 @@ def test_the_check_runs_once_because_the_resolver_is_cached(wired, monkeypatch):
     agent._resolver()
 
     assert calls == [1]
+
+
+def test_only_csv_links_that_aura_also_has_are_kept_with_the_reviewed_text(caplog):
+    extra = {"product_id": "MFDS-PRD-9", "canonical_id": "ING-000005", "source_record_id": "9"}
+
+    with caplog.at_level(logging.WARNING):
+        kept = aura_links.links_in_aura(FakeDriver([SAME[0], extra]), CSV)
+
+    assert kept == {"MFDS-PRD-1": [("ING-000005", RAW)]}
+    assert "Aura에 없는 1건" in caplog.text
+
+
+@pytest.mark.parametrize("driver", [FakeDriver([]), FakeDriver(error=ServiceUnavailable("x"))])
+def test_an_unreadable_or_unrelated_aura_leaves_the_csv_links(driver, caplog):
+    with caplog.at_level(logging.WARNING):
+        assert aura_links.links_in_aura(driver, CSV) == CSV
+    assert "CSV 연결" in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("rows", "expected"),
+    [(SAME[:1], ["ING-000005"]), ([{**SAME[1]}], [])],
+)
+def test_with_the_use_switch_product_approval_follows_aura(wired, monkeypatch, rows, expected):
+    monkeypatch.setenv(aura_links.USE_ENV, "1")
+    monkeypatch.setattr(
+        EntityResolver,
+        "from_files",
+        classmethod(lambda cls, *a, **k: _resolver_with_two_links()),
+    )
+    monkeypatch.setattr(agent, "_graph_driver", lambda: FakeDriver(rows))
+
+    assert agent._resolver().approved("MFDS-PRD-1")[0] == expected
+
+
+def _resolver_with_two_links():
+    resolver = _resolver()
+    resolver.approved_links = dict(CSV)
+    return resolver

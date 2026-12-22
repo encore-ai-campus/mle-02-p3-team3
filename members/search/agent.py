@@ -292,21 +292,25 @@ def _resolver() -> EntityResolver:
     global _RESOLVER
     if _RESOLVER is None:
         _RESOLVER = EntityResolver.from_files()
-        if os.environ.get(aura_links.CHECK_ENV) == "1":
-            _check_aura_links(_RESOLVER)
+        if "1" in (os.environ.get(aura_links.CHECK_ENV), os.environ.get(aura_links.USE_ENV)):
+            _apply_aura_links(_RESOLVER)
     return _RESOLVER
 
 
-def _check_aura_links(resolver: EntityResolver) -> None:
-    """PRODUCT_LINKS_AURA_CHECK=1이면 Aura의 CONTAINS가 CSV 승인 연결과 같은지 읽기 전용으로 대조해 로그에 남깁니다.
+def _apply_aura_links(resolver: EntityResolver) -> None:
+    """Aura의 CONTAINS를 읽기 전용으로 읽습니다.
 
-    검색이 쓰는 연결은 바꾸지 않습니다(Aura에는 검수 당시 원재료 문자열이 없어 교체하면 변경 검사가 무력화됩니다).
+    PRODUCT_LINKS_AURA=1이면 CSV 승인 연결 중 Aura에도 있는 것만 검색에 쓰고, PRODUCT_LINKS_AURA_CHECK=1만 켜면 대조 결과를 로그에만 남깁니다.
     """
     driver = _graph_driver()
     if driver is None:
-        _LOG.warning("NEO4J_URI가 없어 Aura의 CONTAINS를 CSV 연결과 대조하지 못했습니다")
+        _LOG.warning("NEO4J_URI가 없어 Aura의 CONTAINS를 읽지 못하고 CSV 연결을 씁니다")
         return
-    aura_links.check_links(driver, resolver.approved_links, os.environ.get("NEO4J_DATABASE") or None)
+    database = os.environ.get("NEO4J_DATABASE") or None
+    if os.environ.get(aura_links.USE_ENV) == "1":
+        resolver.approved_links = aura_links.links_in_aura(driver, resolver.approved_links, database)
+    else:
+        aura_links.check_links(driver, resolver.approved_links, database)
 
 
 def _graph_driver() -> Any:
