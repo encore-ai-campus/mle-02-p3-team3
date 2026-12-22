@@ -113,6 +113,18 @@ def test_split_decision_is_an_addition_and_old_decisions_still_load():
         Decision(point="resplit", action="split")
 
 
+def test_decision_point_and_action_must_match():
+    """④(split)에서는 split·keep만, ①②③에서는 split·keep을 쓸 수 없습니다."""
+    with pytest.raises(ValidationError):
+        Decision(point="gate1", action="split")
+    with pytest.raises(ValidationError):
+        Decision(point="first_search", action="keep")
+    with pytest.raises(ValidationError):
+        Decision(point="split", action="hold")
+    with pytest.raises(ValidationError):
+        Decision(point="split", action="search", search_mode="graph")
+
+
 def test_parts_are_optional_and_each_part_keeps_its_own_verdict():
     """parts는 선택 칸입니다. 없는 State(기존 fixture)는 그대로이고, 있으면 하위 질문마다 자기 판정을 가집니다."""
     plain: GraphState = {"question": "q", "as_of": None, "retrieval": None, "draft": None, "verdict": None, "retries": 0, "rewrites": 0}
@@ -124,3 +136,4 @@ def test_parts_are_optional_and_each_part_keeps_its_own_verdict():
     split: GraphState = {**plain, "parts": parts}
     assert [part.verdict.status for part in split["parts"]] == ["BLOCKED", "HOLD"]
     assert PartResult(question="c").verdict is None
+    assert (PartResult(question="c").retries, PartResult(question="c").rewrites) == (0, 0)
