@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Sequence
 from datetime import date
 from typing import Any
 
 from neo4j import READ_ACCESS
 
+from shared.answer import is_basis_article
 from shared.contracts.schemas import Evidence, EvidencePath, PathEdge
 
 from .multi_hop import GraphPathRow
@@ -37,6 +39,23 @@ RETURN i.canonical_id AS ingredient_id, properties(i) AS ingredient,
        } END) AS version_chunks
 ORDER BY ingredient_id, edge.designated_at, rule_id
 """
+
+# 규칙 자신의 원문과 그 위임 조문(법 제25조의3)의 청크입니다. 이 둘은 BASED_ON 대상이 아니라 경로에 이어지지 않으므로 따로 읽습니다.
+# 시행규칙 제44조의3은 항 머리 청크 뒤에 호마다 청크가 하나씩 있어, 지정 규칙(제1항 제n호)이 가리키는 청크를 이름으로 고를 수 있습니다.
+_RULE_WORK = "LAW-IMPORT_RULE-제44조의3-ALL"
+_ACT_WORK = "LAW-IMPORT_ACT-제25조의3-ALL"
+_CONTEXT = """
+MATCH (a:Article)-[:HAS_VERSION]->(v:ArticleVersion)
+WHERE a.work_id IN $works
+RETURN a.work_id AS work_id, v.version_id AS version_id,
+       v.effective_from AS effective_from, v.effective_to AS effective_to,
+       [(v)-[:EVIDENCED_BY]->(c:Chunk) | c {.doc_id, .url, .text}] AS chunks
+"""
+_RULE_ID = re.compile(r"^44조의3([①②])-(\d+)$")
+# 항 머리 청크 번호와, 제1항 제n호·제2항 제n호의 청크 번호가 시작되는 앞 번호입니다(…-001이 ① 머리, …-009가 ② 머리).
+_RULE_PARAGRAPH = {"①": 1, "②": 9}
+# 법 제25조의3: ①(지정)은 머리·제1호·제2호, ②(해제)는 제2항, ④는 기준·절차를 총리령에 위임합니다.
+_ACT_CHUNKS = {"①": (1, 2, 3, 6), "②": (4, 6)}
 
 
 def _date(value: Any) -> date | None:
@@ -94,7 +113,44 @@ def _chunks_for(version_chunks: Sequence[dict[str, Any]], laws: Sequence[Evidenc
     ]
 
 
-def _row(record: Any, as_of: date) -> GraphPathRow:
+def _context_chunks(rule_id: str, context: Sequence[dict[str, Any]], as_of: date) -> list[Evidence]:
+    """지정 규칙 자신의 원문 청크(항 머리 + 해당 호)와 법 제25조의3의 해당 항 청크입니다.
+
+    시행 중이 아닌 버전은 더하지 않습니다. 이 청크는 근거 문맥일 뿐 경로에 들어가지 않으므로 조문 시행일 판정(R4)은 그대로입니다.
+    규칙 ID가 제1·2항 형식이 아니면(예: 시행규칙 제27조) 빈 목록입니다.
+    """
+    match = _RULE_ID.match(rule_id)
+    if match is None:
+        return []
+    paragraph, ho = match.group(1), int(match.group(2))
+    base = _RULE_PARAGRAPH[paragraph]
+    wanted = {
+        _RULE_WORK: {base, base + ho},
+        _ACT_WORK: set(_ACT_CHUNKS[paragraph]),
+    }
+    found: list[Evidence] = []
+    for item in context:
+        start, end = _date(item["effective_from"]), _date(item["effective_to"])
+        if (start is not None and start > as_of) or (end is not None and as_of >= end):
+            continue
+        numbers = wanted.get(item["work_id"], set())
+        for chunk in sorted(item["chunks"], key=lambda chunk: chunk["doc_id"]):
+            if int(chunk["doc_id"].rsplit("-", 1)[1]) in numbers:
+                found.append(
+                    Evidence(
+                        evidence_id=chunk["doc_id"],
+                        source="law_article",
+                        text=chunk["text"],
+                        url=chunk.get("url"),
+                        node_id=item["version_id"],
+                        effective_date=start,
+                        effective_to=end,
+                    )
+                )
+    return found
+
+
+def _row(record: Any, as_of: date, context: Sequence[dict[str, Any]] = ()) -> GraphPathRow:
     ingredient_id, rule_id = record["ingredient_id"], record["rule_id"]
     edge, rule = record["edge"], record["rule"]
     rule_evidence = Evidence(
@@ -104,8 +160,13 @@ def _row(record: Any, as_of: date) -> GraphPathRow:
         node_id=rule_id,
     )
     laws = _versions_for(record["versions"], as_of)
-    chunks = _chunks_for(record.get("version_chunks", []), laws)
-    urls = {chunk.node_id: chunk.url for chunk in chunks if chunk.url}
+    # 규칙이 제외·면제로만 인용한 조문(식품위생법 제2조 등)의 청크는 근거가 아니므로 문맥에서 뺍니다. 경로의 조문 버전은 그대로 둡니다.
+    all_chunks = _chunks_for(record.get("version_chunks", []), laws)
+    excluded = {law.evidence_id for law in laws if not is_basis_article(rule_id, law.evidence_id)}
+    chunks = [chunk for chunk in all_chunks if chunk.node_id not in excluded]
+    own = {chunk.evidence_id for chunk in chunks}
+    chunks += [chunk for chunk in _context_chunks(rule_id, context, as_of) if chunk.evidence_id not in own]
+    urls = {chunk.node_id: chunk.url for chunk in all_chunks if chunk.url}
     laws = [law.model_copy(update={"url": urls.get(law.evidence_id)}) for law in laws]
     path = EvidencePath(
         node_ids=[ingredient_id, rule_id, *(law.evidence_id for law in laws)],
@@ -134,5 +195,8 @@ def _row(record: Any, as_of: date) -> GraphPathRow:
 def fetch_path_rows(driver: Any, ingredient_ids: Sequence[str], as_of: date) -> list[GraphPathRow]:
     """성분별 BLOCKED_BY 경로를 읽습니다. 조회 실패는 빈 결과로 바꾸지 않고 그대로 올립니다."""
     with driver.session(default_access_mode=READ_ACCESS) as session:
-        records = session.run(_PATHS, ingredient_ids=list(ingredient_ids))
-        return [_row(record, as_of) for record in records]
+        records = list(session.run(_PATHS, ingredient_ids=list(ingredient_ids)))
+        context = (
+            [record.data() for record in session.run(_CONTEXT, works=[_RULE_WORK, _ACT_WORK])] if records else []
+        )
+        return [_row(record, as_of, context) for record in records]
