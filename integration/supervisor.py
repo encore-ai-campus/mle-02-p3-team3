@@ -215,7 +215,8 @@ def make_run_parts(subgraph: Any, decompose: Callable[[str], list[str]] | None =
     나누는 문장은 `decompose_question`(LLM)이 내고, 코드 검사를 통과하지 못하면 원문 한 개가 돌아옵니다. 그러면 나누지 않은 것으로
     기록(keep)하고 원문 그대로 첫 검색으로 갑니다(fail-closed). 하위 그래프는 분해를 끈 같은 그래프라서 하위 질문마다 입력 레일, Gate 1·2,
     출력 레일을 지나고, 다시 나누지 않습니다. 판정은 합치지 않고 하위 질문마다 `PartResult`로 담습니다.
-    기준일: 부모가 질문 해석으로 정한 기준일(기간이면 시작일 포함)을 하위 질문에 그대로 넘깁니다(분해 검사가 날짜를 하나로 맞춥니다).
+    기준일: 부모가 질문 해석으로 정한 기준일을 하위 질문에 그대로 넘깁니다(분해 검사가 날짜를 하나로 맞춥니다). 월·연도로 물은 기간 질문은
+    하위 질문이 기간의 시작일을 다시 만들지 못하므로 결정 ④에서 나누지 않습니다(`_can_split`).
     """
     if decompose is None:
         from members.reasoning.tools.decompose_question import (
@@ -232,7 +233,6 @@ def make_run_parts(subgraph: Any, decompose: Callable[[str], list[str]] | None =
         results = []
         for part in parts:
             start = initial_state(part, state.get("as_of"), read_question=False)
-            start["as_of_start"] = state.get("as_of_start")
             results.append(_part_result(part, subgraph.invoke(start)))
         return {"parts": results}
 

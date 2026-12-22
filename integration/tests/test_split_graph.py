@@ -154,3 +154,30 @@ def test_without_an_interpret_node_there_is_no_split_decision():
     state = graph.invoke(initial_state(QUESTION))
     assert [point for point, *_ in _decisions(state)] == ["first_search"]
     assert not state.get("parts")
+
+
+def test_period_question_is_not_split():
+    """월·연도로 물은 질문은 하위 질문이 기간의 시작일을 잃으므로 나누지 않고 원문 그대로 진행합니다(#145 리뷰)."""
+    run = Run(statuses=("NOT_LISTED",))
+    nodes = run.nodes()
+    nodes["interpret"] = lambda s: {
+        "interpretation": TWO, "as_of": date(2024, 3, 31), "as_of_start": date(2024, 3, 1), "verdict": None,
+    }
+
+    def never(question):
+        raise AssertionError("기간 질문은 분해기를 부르지 않습니다")
+
+    graph = build_graph(nodes, supervise=True, split=True, decompose=never)
+    state = graph.invoke(initial_state("2024년 3월에 에보디아민과 실데나필은 각각 차단 성분이었나요?", read_question=False))
+    assert _decisions(state)[:2] == [("split", "keep", None, "rule"), ("first_search", "search", "graph", "rule")]
+    assert not state.get("parts")
+
+
+def test_first_search_hold_after_a_keep_decision_still_closes_with_r1():
+    """④의 keep이 먼저 쌓여도 ①이 hold를 내면 R1 보류로 닫힙니다(마지막 결정을 읽는 라우팅이 어긋나지 않습니다, #144 리뷰)."""
+    run = Run(interpretation=Interpretation(question_type="unclear"))
+    state = _graph(run).invoke(initial_state("그거 되나요?", read_question=False))
+    assert _decisions(state) == [("split", "keep", None, "rule"), ("first_search", "hold", None, "rule")]
+    assert state["verdict"].status == "HOLD"
+    assert [str(r) for r in state["verdict"].hold_reasons] == ["R1"]
+    assert [name for name, _ in run.calls] == ["interpret"]
