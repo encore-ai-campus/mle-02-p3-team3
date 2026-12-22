@@ -3,7 +3,13 @@
 import asyncio
 
 from eval import pipelines
-from eval.check_ragas_metrics import UNSUPPORTED, make_pairs, score_pairs, tally
+from eval.check_ragas_metrics import (
+    UNSUPPORTED,
+    make_pairs,
+    pick_per_kind,
+    score_pairs,
+    tally,
+)
 from eval.golden import GoldenItem
 from eval.ragas_adapter import CallCounter, answer_kind, build_samples, final_statuses
 from eval.run_ragas import _ragas_report
@@ -245,3 +251,17 @@ def test_contexts_state_the_rule_to_article_relation_the_answer_used():
     sentence = _contexts(retrieval)[0]
     assert f"규칙 {path.edge.rule_id}" in sentence and f"약사법 제2조({version})" in sentence
     assert "DOC-MOLEG" not in sentence.split("BASED_ON")[1]  # 경로 위의 조문 청크는 조문 버전으로 적지 않습니다
+
+
+def test_pick_per_kind_takes_the_first_n_of_each_kind_in_order():
+    samples = [_sample(i, f"Q{i}?", kind) for i, kind in enumerate(["status"] * 4 + ["basis"] * 2 + ["law"] * 3)]
+    assert [s["id"] for s in pick_per_kind(samples, 2)] == ["i0", "i1", "i4", "i5", "i6", "i7"]
+    assert [s["id"] for s in pick_per_kind(samples, 1)] == ["i0", "i4", "i6"]
+
+
+def test_pairs_borrow_from_the_whole_report_even_when_a_subset_is_chosen():
+    """뽑은 표본 밖의 표본에서도 다른 질문의 답·근거를 빌릴 수 있어야 합니다(한 표본만 뽑아도 짝이 만들어집니다)."""
+    samples = [_sample(0, "A?", "law"), _sample(1, "B?", "law")]
+    pairs = make_pairs(samples, limit=1)
+    assert {p["id"] for p in pairs} == {"i0"}
+    assert {p["metric"] for p in pairs} >= {"answer_correctness", "context_recall"}

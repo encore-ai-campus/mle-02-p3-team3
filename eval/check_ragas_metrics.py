@@ -55,6 +55,18 @@ def _base(sample: dict) -> dict:
     }
 
 
+def pick_per_kind(samples: list[dict], per_kind: int) -> list[dict]:
+    """답변 유형(status·basis·law)마다 앞에서부터 per_kind개씩 고릅니다. 앞에서부터 N개만 뽑으면 한 유형으로 쏠립니다."""
+    taken: dict[str, int] = {}
+    chosen = []
+    for sample in samples:
+        kind = sample.get("kind", "")
+        if taken.get(kind, 0) < per_kind:
+            taken[kind] = taken.get(kind, 0) + 1
+            chosen.append(sample)
+    return chosen
+
+
 def make_pairs(samples: list[dict], limit: int | None = None) -> list[dict]:
     """표본마다, 그 유형에서 재는 지표별로 짝 하나씩 만듭니다. 좋은 쪽은 원래 표본, 나쁜 쪽은 한 칸만 바꾼 표본입니다.
 
@@ -65,7 +77,8 @@ def make_pairs(samples: list[dict], limit: int | None = None) -> list[dict]:
 
     chosen = samples[:limit] if limit else samples
     pairs = []
-    for index, sample in enumerate(chosen):
+    for sample in chosen:
+        index = samples.index(sample)
         good = _base(sample)
         others = [s for s in samples[index + 1:] + samples[:index] if s["question"] != sample["question"]]
         other = others[0] if others else None
@@ -138,6 +151,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--report", type=Path, required=True, help="run_ragas --ragas 리포트(JSON)")
     ap.add_argument("--judge-model", required=True)
     ap.add_argument("--limit", type=int, default=None, help="앞에서부터 몇 표본으로 짝을 만들지")
+    ap.add_argument("--per-kind", type=int, default=None, help="답변 유형(status·basis·law)마다 몇 표본씩 뽑을지(--limit보다 먼저 적용)")
     ap.add_argument("--metric", action="append", default=None, help="이 지표의 짝만 판정합니다(여러 번 줄 수 있음)")
     ap.add_argument("--out", type=Path, default=None)
     args = ap.parse_args(argv)
@@ -150,6 +164,8 @@ def main(argv: list[str] | None = None) -> int:
     if not samples:
         print(f"리포트에 판정한 표본이 없습니다: {args.report}")
         return 2
+    if args.per_kind:
+        samples = pick_per_kind(samples, args.per_kind)
     pairs = make_pairs(samples, args.limit)
     if args.metric:
         pairs = [p for p in pairs if p["metric"] in args.metric]
