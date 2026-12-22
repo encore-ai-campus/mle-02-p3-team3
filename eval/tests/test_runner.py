@@ -11,6 +11,7 @@ from eval.metrics import MetricSet, discover_metrics, evaluate
 from eval.ragas_adapter import RagasUnavailable, build_samples, score_with_ragas
 from eval.run_ragas import main
 from members.verify.agent import DEFAULT_FIXTURE, load_state
+from shared.contracts.schemas import Verdict
 
 SAMPLE = Path(__file__).parent / "fixtures" / "golden_sample.jsonl"
 
@@ -143,6 +144,8 @@ def test_failed_judgement_is_recorded_and_the_rest_are_scored():
 
 def test_ragas_samples_skip_items_without_a_draft():
     answered, held = _state(), _state()
+    answered["verdict"] = Verdict(status="BLOCKED")
+    held["verdict"] = Verdict(status="BLOCKED")
     held["draft"] = None
 
     samples = build_samples([_item(0), _item(1)], [answered, held])
@@ -151,7 +154,8 @@ def test_ragas_samples_skip_items_without_a_draft():
     assert samples[0]["user_input"] == "q" and samples[0]["retrieved_contexts"]
     edge = answered["retrieval"].paths[0].edge
     assert any(edge.ingredient_id in c and edge.rule_id in c for c in samples[0]["retrieved_contexts"])
-    assert samples[0]["response"] == answered["draft"].answer
+    assert samples[0]["shown_answer"] == answered["draft"].answer  # 화면 답은 그대로 남기고
+    assert "[c" not in samples[0]["response"]  # 판정에는 주장 표시를 뺀 본문을 씁니다
 
 
 def test_exclude_holdout_drops_test_items_before_running(tmp_path):
@@ -171,9 +175,11 @@ def test_ragas_repeats_keep_their_number_when_an_earlier_run_fails(tmp_path, mon
         calls.append(item.id)
         if len(calls) == 1:  # 첫 문항의 1회차만 실패
             raise RuntimeError("실행 실패")
-        return _state()
+        state = _state()
+        state["verdict"] = Verdict(status="BLOCKED")  # 답이 나간 상태만 채점합니다
+        return state
 
-    def score(samples, judge_model):
+    def score(samples, judge_model, scorers=None, counter=None):
         return {"scores": {"faithfulness": [float(len(samples))] * len(samples)}, "errors": []}
 
     monkeypatch.setattr(run_ragas, "resolve_pipeline", lambda name: pipeline)
