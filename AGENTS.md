@@ -14,10 +14,8 @@
 | `CITES`가 인용하는 조문은 과거 버전이 있거나 `KNOWN_GAPS`에 이유와 함께 적는다 | 과거 기준일 질문이 현행뿐인 조문 때문에 R4로 보류됨 (`members/verify/DEVLOG.md` 2단계, 6건) | `tests/shared/graph/test_law_coverage.py` | 시험 |
 | manifest의 과거 버전은 조문별로 시작일 순으로 이어지고 현재 버전 시행일에서 끝나야 한다. 어긋나면 적재를 멈춘다 | Aura에만 있는 과거 버전이 DB를 새로 적재하면 빠짐 | `shared/graph/law.py`의 `_past_versions`, `tests/shared/graph/test_law_past_versions.py` | 코드 |
 | Aura에 쓰는 스크립트는 `--write`와 접속 호스트 확인(`--confirm-host`) 없이는 쓰지 않는다 | 적재 승인과 대상 불일치 위험 (12/19, 12/20) | `shared/graph/run_load.py`, `shared/graph/load_contains.py` | 코드 |
-| `main`에는 PR로만 올린다 | PR 없이 올라간 커밋 (#71, `0f8b550`) | **없음.** 저장소 규칙 세트 `protect-main`이 `disabled`이고 대상 브랜치가 비어 있음. 관리자가 켜야 함 | 미집행 |
 | 지금 상태(PR 병합 여부, 코드의 현재 동작)를 말하기 전에 `git fetch` 후 `origin/main`과 PR 본문을 읽는다. 낡은 작업 폴더를 믿지 않는다 | 같은 세션에서 낡은 폴더로 4번 틀리게 말함(검색 도구 "빈 껍데기", #119 병합 여부, `search.md` 모순, R1·R2 RETRY) | **없음.** 판단 규칙이라 사람이 확인해야 함 | 문서 |
 
 ## 아직 집행하지 못하는 것
-- `main` 직접 푸시: GitHub 규칙 세트를 켜야 합니다(관리자 권한). 문서만 올리는 커밋도 막히므로 팀이 먼저 정합니다.
 - 문서 문장이 코드의 현재 동작과 맞는지(예: "Supervisor를 시연하지 않는다"): 경로가 있는지만 확인할 수 있고 문장의 사실은 검사하지 못합니다.
 - `KNOWN_GAPS` 이유(원천 건수 등)의 사실성.
