@@ -1,6 +1,8 @@
 from datetime import date
+from types import SimpleNamespace
 
 import pytest
+from neo4j.exceptions import ServiceUnavailable
 
 from members.search import agent
 from members.search.tools.graph_query import _PATHS, fetch_path_rows
@@ -218,8 +220,15 @@ def test_only_item_seven_without_a_cited_law_uses_the_rule_article():
 # --- 성분·제품 질문의 vector·hybrid: 경로의 청크를 질문과 가까운 순으로 늘어놓는다 -----------------------------------------
 
 
-def _hybrid_search(monkeypatch, requested, ranked_ids=("002", "001"), *, embed_error=None, vectors_error=None):
-    """에보디아민 한 건(청크 2개)을 찾고 requested를 요청한 검색 노드 결과를 돌려줍니다. 임베딩과 순위는 가짜입니다."""
+def _hybrid_search(
+    monkeypatch, requested, ranked_ids=("002", "001"), *, embed_error=None, vectors_error=None, index_ids=None, log=None
+):
+    """에보디아민 한 건(청크 2개)을 찾고 requested를 요청한 검색 노드 결과를 돌려줍니다. 임베딩과 순위는 가짜입니다.
+
+    index_ids를 주면 Aura 벡터 인덱스가 그 순서(청크 번호)로 순위를 돌려주고, 없으면 인덱스가 실패합니다.
+    log에는 질문 임베딩 호출 수("embed")와 순위의 원천("index"·"cache")이 쌓입니다.
+    """
+    log = [] if log is None else log
     version = _version(date(2025, 1, 1))
     version_id = version["version"]["version_id"]
     driver = FakeDriver([_with_chunks(_record([version]), version_id)])
@@ -232,15 +241,24 @@ def _hybrid_search(monkeypatch, requested, ranked_ids=("002", "001"), *, embed_e
         return {f"DOC-MOLEG-{version_id}-{n}": [0.0] for n in ("001", "002", "003")}
 
     def embed(texts):
+        log.append("embed")
         if embed_error:
             raise embed_error
         return [[0.0]]
 
     def ranking(question, path, **kwargs):
         calls.append(kwargs["mode"])
-        ids = [f"DOC-MOLEG-{version_id}-{n}" for n in ranked_ids]
+        log.append("index" if "semantic" in kwargs else "cache")
+        ids = kwargs.get("semantic") or [f"DOC-MOLEG-{version_id}-{n}" for n in ranked_ids]
         return [Evidence(evidence_id=i, source="law_article", text="x") for i in ids]
 
+    def index(driver, query_vector, *, database, k):
+        if index_ids is None:
+            raise ServiceUnavailable("neo4j+s://secret-host")
+        return [Evidence(evidence_id=f"DOC-MOLEG-{version_id}-{n}", source="law_article", text="x") for n in index_ids]
+
+    monkeypatch.setattr(agent, "build_chunks", lambda path: [SimpleNamespace(doc_id=f"DOC-MOLEG-{version_id}-{n}") for n in ("001", "002", "003")])
+    monkeypatch.setattr(agent, "vector_graph_search", index)
     monkeypatch.setattr(agent, "load_vectors", load_vectors)
     monkeypatch.setattr(agent, "embed_texts", embed)
     monkeypatch.setattr(agent, "search_law_chunks", ranking)
@@ -316,4 +334,44 @@ def test_when_none_of_the_path_chunks_is_in_the_ranking_graph_is_recorded(resolv
 def test_a_malformed_embedding_falls_back_to_graph(resolver, monkeypatch):
     retrieval, _, _ = _hybrid_search(monkeypatch, "hybrid", embed_error=ValueError("차원 불일치"))
 
+    assert retrieval.search_mode == "graph"
+
+
+def test_the_index_ranks_the_path_chunks_when_there_is_no_local_cache(resolver, monkeypatch):
+    log = []
+    retrieval, _, version_id = _hybrid_search(
+        monkeypatch, "hybrid", index_ids=("003", "002", "001"), vectors_error=FileNotFoundError("캐시 없음"), log=log
+    )
+
+    assert [c.evidence_id for c in retrieval.chunks] == [f"DOC-MOLEG-{version_id}-002", f"DOC-MOLEG-{version_id}-001"]
+    assert retrieval.search_mode == "hybrid" and log == ["embed", "index"]
+
+
+def test_the_index_order_wins_over_the_cache_order(resolver, monkeypatch):
+    log = []
+    retrieval, _, version_id = _hybrid_search(monkeypatch, "hybrid", index_ids=("001", "002", "003"), ranked_ids=("002", "001"), log=log)
+
+    assert [c.evidence_id for c in retrieval.chunks] == [f"DOC-MOLEG-{version_id}-001", f"DOC-MOLEG-{version_id}-002"]
+    assert log == ["embed", "index"]
+
+
+def test_a_failed_index_falls_back_to_the_cache_and_embeds_the_question_once(resolver, monkeypatch):
+    log = []
+    retrieval, _, version_id = _hybrid_search(monkeypatch, "hybrid", log=log)
+
+    assert [c.evidence_id for c in retrieval.chunks] == [f"DOC-MOLEG-{version_id}-002", f"DOC-MOLEG-{version_id}-001"]
+    assert retrieval.search_mode == "hybrid" and log == ["embed", "cache"]
+
+
+def test_a_partial_index_result_is_not_used(resolver, monkeypatch):
+    log = []
+    retrieval, _, _ = _hybrid_search(monkeypatch, "hybrid", index_ids=("001",), log=log)
+
+    assert retrieval.search_mode == "hybrid" and log == ["embed", "cache"]
+
+
+def test_when_neither_the_index_nor_the_cache_works_graph_is_recorded(resolver, monkeypatch):
+    retrieval, _, version_id = _hybrid_search(monkeypatch, "hybrid", vectors_error=FileNotFoundError("캐시 없음"))
+
+    assert [c.evidence_id for c in retrieval.chunks] == [f"DOC-MOLEG-{version_id}-001", f"DOC-MOLEG-{version_id}-002"]
     assert retrieval.search_mode == "graph"
