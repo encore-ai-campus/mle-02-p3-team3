@@ -475,6 +475,40 @@ def test_no_input_llm_call_means_no_input_score(base):
     assert "input_rail_llm" not in record.scores and "input_rail_layer" not in record.scores
 
 
+def _asking_nemo_judge(base, judge_input_llm):
+    """그래프 안에서 입력 2층을 NeMo 경로(nemo_judge)로 한 번 부르는 가짜 검색 노드입니다. NeMo 실행부는 가짜입니다."""
+    from members.verify.guardrails import nemo_runner
+    from members.verify.tools.input_rail_llm import nemo_judge
+
+    def search(state):
+        original = nemo_runner.judge_input_llm
+        nemo_runner.judge_input_llm = judge_input_llm
+        try:
+            nemo_judge("점검할 질문입니다.")
+        finally:
+            nemo_runner.judge_input_llm = original
+        return {"retrieval": base["retrieval"]}
+
+    return _graph(search)
+
+
+def test_the_engine_that_ran_the_input_check_is_recorded(base):
+    _, nemo = _record(_asking_nemo_judge(base, lambda q: "I6"), _start(base))
+    _, code = _record(_asking_input_judge(base, lambda *a, **k: {"rail": "none"}), _start(base))
+
+    assert nemo.scores["input_rail_engine"] == "nemo" and nemo.scores["input_rail_layer"] == "llm"
+    assert "input_rail_engine" not in code.scores  # 자체 코드 경로는 이전과 같은 점수만
+
+
+def test_a_nemo_fallback_is_recorded(base):
+    def broken(question):
+        raise ImportError("nemoguardrails 없음")
+
+    _, record = _record(_asking_nemo_judge(base, broken), _start(base))
+
+    assert record.scores["input_rail_engine"] == "fallback"
+
+
 def test_input_log_is_reset_after_the_run(base):
     from members.verify.tools.input_rail_llm import status_log
 
