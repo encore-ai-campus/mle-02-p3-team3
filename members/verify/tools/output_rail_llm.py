@@ -2,7 +2,8 @@
 
 키워드 규칙(`output_rail.py`)은 적어 둔 표현만 잡습니다. 이 층은 **그 위에 더 엄격하게만** 얹습니다.
 - LLM이 걸었다고 한 문장은 키워드 결과와 합쳐 더 앞선 레일(O5 → O1 → O4 → O3)을 씁니다. 키워드가 잡은 것을 LLM이 풀어 주지는 못합니다.
-- 키가 없거나 호출·응답이 잘못되면 아무것도 더하지 않습니다(키워드 결과 그대로).
+- 키가 없거나 호출·응답이 잘못되면 아무것도 더하지 않습니다(키워드 결과 그대로). 단, 법 질문 답변(ANSWERED)의 LLM 설명 문장은
+  점검하지 못한 채 내보내지 않고 뺍니다(fail-closed, `Unchecked`, law 관문 명세 7절). 다 빠지면 근거 없음 보류(R2)입니다.
 - 기본은 꺼져 있습니다. 환경 변수(또는 저장소 루트 `.env`) `OUTPUT_RAIL_LLM=1`일 때만 켜집니다. 시험과 개발 PC에서 의도치 않게 외부 호출이 나가지 않게 하려는 것입니다.
 - 사용자에게 보일 답변 문장만 보냅니다. 질문 원문은 보내지 않습니다. 단, 이 전제는 지금 문장에 들어가는 값이 질문이 아니라
   법령·그래프·날짜에서 온다는 데 기대고 있습니다(자리표시자는 condition·detail·as_of뿐, 시험이 확인합니다).
@@ -70,6 +71,14 @@ SCHEMA: dict[str, Any] = {
 status_log: ContextVar[list[str] | None] = ContextVar("output_rail_llm_status", default=None)
 
 Complete = Callable[..., dict]
+
+
+class Unchecked(dict):
+    """점검하지 못함(호출·응답 해석 실패). 빈 결과와 똑같이 쓰이지만, 법 질문 답변의 LLM 설명 문장은 이 표시를 보고 뺍니다(fail-closed).
+
+    성분 판정 답변 등 다른 곳은 지금처럼 빈 결과로 다룹니다(fail-open). 명세: docs/review/2026-12-19_law_관문_명세_초안.md 7절.
+    """
+
 Judge = Callable[[Sequence[str]], dict[str, str]]
 
 
@@ -115,7 +124,7 @@ def _hits(results: Any, texts: Sequence[str]) -> dict[str, str]:
 def judge_sentences(sentences: Sequence[str], complete: Complete | None = None) -> dict[str, str]:
     """문장 → 걸린 레일 ID. 걸리지 않은 문장은 담지 않습니다.
 
-    호출이나 응답 해석이 실패하면 빈 dict입니다(키워드 결과만 쓰게 됩니다). 모르는 레일 ID나 범위 밖 번호는 버립니다.
+    호출이나 응답 해석이 실패하면 빈 `Unchecked`입니다(키워드 결과만 쓰고, 법 질문 설명 문장은 뺍니다). 모르는 레일 ID나 범위 밖 번호는 버립니다.
     """
     texts = [s for s in sentences if s and s.strip()]
     if not texts:
@@ -128,7 +137,7 @@ def judge_sentences(sentences: Sequence[str], complete: Complete | None = None) 
     except Exception:  # noqa: BLE001 — 키 없음, 네트워크, 형식 오류를 모두 '더하지 않음'으로 다룹니다.
         if log is not None:
             log.append("failed")
-        return {}
+        return Unchecked()
     if log is not None:
         log.append("ok")
     return _hits(results, texts)
