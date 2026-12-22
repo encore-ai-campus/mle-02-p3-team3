@@ -81,6 +81,13 @@ def test_gate1_hold_without_reasoning():
     assert judge("hold_gate1", tokens).matched and "reasoning" not in tokens
 
 
+def test_unmatched_ingredient_r1_holds_at_gate1_and_is_not_a_force_hold():
+    # R1(성분 이름 확인 실패)은 Gate 1이 재검색 없이 곧바로 보류로 끝냅니다(decide_gate1). force_hold를 거치지 않으므로 hold_gate1입니다.
+    tokens = _tokens(gate1=[_verdict("HOLD", R1)])
+    assert judge("hold_gate1", tokens).matched and "force_hold" not in tokens
+    assert not judge("hold_not_found", tokens).matched
+
+
 def test_citation_hold_after_one_rewrite():
     tokens = _tokens(gate1=[None], gate2=[_verdict("RETRY", R5), _verdict("RETRY", R5)])
     assert judge("hold_citation", tokens).matched

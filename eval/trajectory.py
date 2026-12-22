@@ -106,12 +106,12 @@ PROFILES: dict[str, Profile] = {
         [[*_ENTRIES[1], "output_rail"]],
     ),
     "hold_not_found": Profile(
-        "근거를 못 찾아 보류(R1·R2): 재검색 상한을 넘었거나 Supervisor가 보류를 골라 force_hold (Gate 1·Gate 2 어느 쪽 뒤든)",
+        "근거 경로를 못 찾아 보류(R2): 재검색 상한을 넘었거나 Supervisor가 보류를 골라 force_hold (Gate 1·Gate 2 어느 쪽 뒤든). 성분 이름을 확인하지 못한 R1은 Gate 1이 곧바로 보류로 끝내므로 hold_gate1입니다",
         frozenset({"HOLD"}),
         _paths("not_found"),
     ),
     "hold_gate1": Profile(
-        "Gate 1이 보류로 끝냄(R3·R6·R7 등): 처음 검색 뒤 또는 재검색 뒤",
+        "Gate 1이 보류로 끝냄(성분 미확인 R1은 즉시 보류, R3·R6·R7 등): 처음 검색 뒤 또는 재검색 뒤",
         frozenset({"HOLD"}),
         _paths("gate1_hold"),
     ),
