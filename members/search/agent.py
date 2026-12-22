@@ -22,6 +22,7 @@ from shared.contracts.schemas import (
 from shared.graph.law import ARTICLES
 from shared.llm import LLMUnavailable, embed_texts
 
+from .tools import aura_links
 from .tools.chunk_law import build_chunks
 from .tools.graph_query import fetch_path_rows
 from .tools.hybrid_search import vector_graph_search
@@ -291,7 +292,21 @@ def _resolver() -> EntityResolver:
     global _RESOLVER
     if _RESOLVER is None:
         _RESOLVER = EntityResolver.from_files()
+        if os.environ.get(aura_links.CHECK_ENV) == "1":
+            _check_aura_links(_RESOLVER)
     return _RESOLVER
+
+
+def _check_aura_links(resolver: EntityResolver) -> None:
+    """PRODUCT_LINKS_AURA_CHECK=1이면 Aura의 CONTAINS가 CSV 승인 연결과 같은지 읽기 전용으로 대조해 로그에 남깁니다.
+
+    검색이 쓰는 연결은 바꾸지 않습니다(Aura에는 검수 당시 원재료 문자열이 없어 교체하면 변경 검사가 무력화됩니다).
+    """
+    driver = _graph_driver()
+    if driver is None:
+        _LOG.warning("NEO4J_URI가 없어 Aura의 CONTAINS를 CSV 연결과 대조하지 못했습니다")
+        return
+    aura_links.check_links(driver, resolver.approved_links, os.environ.get("NEO4J_DATABASE") or None)
 
 
 def _graph_driver() -> Any:
