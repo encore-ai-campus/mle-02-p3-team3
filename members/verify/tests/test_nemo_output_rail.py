@@ -171,3 +171,22 @@ def test_output_default_judge_follows_the_switches(monkeypatch):
     assert output_rail_llm.default_judge() is output_rail_llm.judge_sentences
     monkeypatch.setenv("RAIL_ENGINE", "nemo")
     assert output_rail_llm.default_judge() is output_rail_llm.nemo_judge
+
+
+def test_a_failed_output_llm_call_is_recognised_by_class_not_by_name(monkeypatch):
+    """실패 판정은 예외 클래스로 합니다(입력 2층과 같음)."""
+
+    class TimedOut(nemo_runner.LLMRailFailed):
+        pass
+
+    def timed_out(_texts):
+        raise TimedOut("시간 초과")
+
+    monkeypatch.setattr(nemo_runner, "judge_output_llm", timed_out)
+    log: list[str] = []
+    token = output_rail_llm.status_log.set(log)
+    try:
+        assert output_rail_llm.nemo_judge(SENTENCES) == {}
+    finally:
+        output_rail_llm.status_log.reset(token)
+    assert log == ["engine:nemo", "failed"]

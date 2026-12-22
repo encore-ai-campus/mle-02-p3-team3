@@ -20,6 +20,9 @@ from contextvars import ContextVar
 from pathlib import Path
 from typing import Any
 
+# 예외 클래스만 가져옵니다. nemo_runner는 표준 라이브러리만 바로 import하고 NeMo 패키지는 쓸 때 불러옵니다.
+from members.verify.guardrails.nemo_runner import LLMRailFailed
+
 ENV_FLAG = "INPUT_RAIL_LLM"
 ENGINE_FLAG = "RAIL_ENGINE"  # nemo면 2층을 NeMo Guardrails로 돌립니다. 없거나 다른 값이면 자체 코드 경로입니다.
 _ROOT = Path(__file__).resolve().parents[3]
@@ -123,11 +126,11 @@ def nemo_judge(question: str | None) -> str | None:
         from members.verify.guardrails import nemo_runner
 
         rail = nemo_runner.judge_input_llm(text)
-    except Exception as exc:  # noqa: BLE001
-        if type(exc).__name__ == "LLMRailFailed":
-            if log is not None:
-                log.extend(["engine:nemo", "failed"])
-            return None
+    except LLMRailFailed:  # NeMo는 돌았지만 LLM 호출·해석이 실패함 → 자체 코드 경로와 같은 fail-open
+        if log is not None:
+            log.extend(["engine:nemo", "failed"])
+        return None
+    except Exception as exc:  # noqa: BLE001 — NeMo 자체를 쓸 수 없음(패키지·설정·키) → 자체 코드 경로로 대체
         _warn_nemo_failed(exc)
         if log is not None:
             log.append("engine:fallback")

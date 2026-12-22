@@ -187,3 +187,22 @@ def test_default_judge_follows_the_switches(monkeypatch):
     assert input_rail_llm.default_judge() is input_rail_llm.judge_question
     monkeypatch.setattr(input_rail_llm, "engine", lambda: "nemo")
     assert input_rail_llm.default_judge() is input_rail_llm.nemo_judge
+
+
+def test_a_failed_llm_call_is_recognised_by_class_not_by_name(monkeypatch):
+    """실패 판정은 예외 클래스로 합니다. 이름 문자열로 비교하면 하위 클래스나 이름 변경 때 조용히 fallback으로 빠집니다."""
+
+    class TimedOut(nemo_runner.LLMRailFailed):
+        pass
+
+    def timed_out(_question):
+        raise TimedOut("시간 초과")
+
+    monkeypatch.setattr(nemo_runner, "judge_input_llm", timed_out)
+    log: list[str] = []
+    token = input_rail_llm.status_log.set(log)
+    try:
+        assert input_rail_llm.nemo_judge("점검할 질문입니다.") is None
+    finally:
+        input_rail_llm.status_log.reset(token)
+    assert log == ["engine:nemo", "failed"]
