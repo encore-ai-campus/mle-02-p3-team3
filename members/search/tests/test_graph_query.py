@@ -303,3 +303,18 @@ def test_a_vector_request_with_no_chunks_on_the_path_is_recorded_as_graph(resolv
     }
 
     assert agent.search_node(state)["retrieval"].search_mode == "graph"
+
+
+def test_when_none_of_the_path_chunks_is_in_the_ranking_graph_is_recorded(resolver, monkeypatch):
+    """캐시와 적재 청크의 ID가 어긋나 순서가 하나도 바뀌지 않았는데 요청한 방식을 적으면 거짓 기록이 된다."""
+    retrieval, calls, version_id = _hybrid_search(monkeypatch, "hybrid", ranked_ids=("003",))
+
+    assert calls == ["hybrid"]
+    assert retrieval.search_mode == "graph"
+    assert [c.evidence_id for c in retrieval.chunks] == [f"DOC-MOLEG-{version_id}-001", f"DOC-MOLEG-{version_id}-002"]
+
+
+def test_a_malformed_embedding_falls_back_to_graph(resolver, monkeypatch):
+    retrieval, _, _ = _hybrid_search(monkeypatch, "hybrid", embed_error=ValueError("차원 불일치"))
+
+    assert retrieval.search_mode == "graph"

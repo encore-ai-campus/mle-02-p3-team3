@@ -541,10 +541,14 @@ def _rank_path_chunks(
         ranked = search_law_chunks(
             question, ARTICLES, k=len(vectors), mode=requested, query_vector=query_vector, vectors=vectors
         )
-    except (FileNotFoundError, StaleEmbeddings, LLMUnavailable) as exc:
+    except (FileNotFoundError, StaleEmbeddings, LLMUnavailable, ValueError) as exc:
         _LOG.warning("%s 순위를 쓸 수 없어 경로의 청크 순서를 그대로 둡니다: %s", requested, exc)
         return retrieval, "graph"
     rank = {chunk.evidence_id: i for i, chunk in enumerate(ranked)}
+    if not any(chunk.evidence_id in rank for chunk in retrieval.chunks):
+        # 경로의 청크가 순위에 하나도 없으면(캐시와 적재 청크의 ID가 어긋남 등) 순서가 바뀐 것이 없다.
+        _LOG.warning("%s 순위에 경로의 청크가 없어 graph로 기록합니다.", requested)
+        return retrieval, "graph"
     chunks = sorted(retrieval.chunks, key=lambda chunk: rank.get(chunk.evidence_id, len(rank)))
     return retrieval.model_copy(update={"chunks": chunks}), requested
 
