@@ -119,10 +119,22 @@ def test_node_writes_article_only_for_basis_questions(gate2_checks_article, ques
     assert len(_articles(reasoning_node(_state(question_type))["draft"])) == expected
 
 
-def test_node_does_not_write_article_until_gate2_can_check_it():
-    """검증이 article 문장 틀을 대조하지 못하는 동안에는 근거 질문도 쓰지 않습니다(쓰면 답변이 모두 반려됩니다)."""
-    assert "article" not in agent.TEMPLATE_CHECKS
+def test_node_does_not_write_article_until_gate2_can_check_it(monkeypatch):
+    """검증이 article 문장 틀을 대조하지 못하면 근거 질문도 쓰지 않습니다(쓰면 답변이 모두 반려됩니다).
+
+    Gate 2에 article 대조가 생긴 뒤(J1)에도 이 조건이 지켜지는지 보려고, 대조가 없는 상태를 직접 만듭니다.
+    """
+    monkeypatch.delitem(agent.TEMPLATE_CHECKS, "article", raising=False)
     assert not _articles(reasoning_node(_state("basis"))["draft"])
+
+
+def test_node_writes_article_for_basis_now_that_gate2_checks_it():
+    """J1로 Gate 2가 article을 대조하므로, 근거 질문 답변에는 조문 문장이 나오고 Gate 2를 통과합니다."""
+    state = _state("basis")
+    state.update(reasoning_node(state))
+
+    assert len(_articles(state["draft"])) == 1
+    assert gate2_node(state)["verdict"].status == "BLOCKED"
 
 
 def test_node_reads_a_serialized_interpretation(gate2_checks_article):

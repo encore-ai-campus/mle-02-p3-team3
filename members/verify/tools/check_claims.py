@@ -1,6 +1,6 @@
 """주장↔근거 대조(Gate 2): answer와 claims의 일치, 인용 ID, claim 문장과 검색 결과의 일치를 검사합니다.
 
-status·rule·link 문장은 해석하지 않습니다. 검색 결과와 기준일로 shared/answer.py의 문장 틀을 채워 정답 문장을 만들고,
+status·rule·link·article 문장은 해석하지 않습니다. 검색 결과와 기준일로 shared/answer.py의 문장 틀을 채워 정답 문장을 만들고,
 claim.text가 그 문장과 같은지 봅니다. 틀이 없는 유형은 통과시키지 않습니다.
 쓴 문장이 모두 맞아도 기준일에 지정 중인 성분의 status 문장이 빠지면 통과시키지 않습니다.
 판정(통과·재검색·보류)은 하지 않고 주장별 결과만 돌려줍니다. 판정은 decide_hold가 맡습니다.
@@ -12,8 +12,10 @@ from datetime import date
 
 from shared.answer import (
     STATUS_PHRASES,
+    article_sentence,
     claim_sentence,
     is_allowed_other_text,
+    is_basis_article,
     product_link_sentence,
     rule_sentence,
     same_sentence,
@@ -109,7 +111,38 @@ def _check_link(
     return ["문장이 틀과 다름: 기대 " + " 또는 ".join(f"'{sentence}'" for sentence in expected)]
 
 
-TEMPLATE_CHECKS = {"status": _check_status, "rule": _check_rule, "link": _check_link}
+def _check_article(
+    claim: Claim, cited_ids: set[str], retrieval: RetrievalResult, as_of: date, since: date | None
+) -> list[str]:
+    """규칙(호)이 가리키는 상위 법 조문 문장입니다(근거 질문 답변, #147·#149).
+
+    정답 쌍은 기준일에 유효한 지정 경로 하나에 함께 있는 (rule_id, 조문 버전 ID)입니다. 조문 버전은 검색 결과 nodes의
+    law_article이며, 같은 경로의 조문 청크(chunks)와 규칙 자신은 뺍니다. 규칙이 "제외·면제"로만 인용한 조문은 경로에
+    있어도 근거로 말할 수 없습니다(Aura의 BASED_ON에는 남아 있습니다). 조문이 기준일에 시행 중인지는 Gate 1(R4)이 봅니다.
+    """
+    versions = {e.evidence_id for e in retrieval.nodes if e.source == "law_article"}
+    on_path = sorted({
+        (p.edge.rule_id, node_id)
+        for p in blocking_paths(retrieval)
+        if is_active(p.edge, as_of)
+        for node_id in p.node_ids
+        if node_id in versions and node_id != p.edge.rule_id
+    })
+    cited_pairs = [(r, v) for r, v in on_path if r in cited_ids and v in cited_ids]
+    if not cited_pairs:
+        return ["조문 주장에 기준일에 유효한 지정 경로 하나의 rule_id·조문 버전 근거가 함께 없음"]
+    basis = [(r, v) for r, v in cited_pairs if is_basis_article(r, v)]
+    if not basis:
+        excluded = ", ".join(f"{r}의 {v}" for r, v in cited_pairs)
+        return [f"규칙이 제외·면제로만 인용한 조문은 근거로 말할 수 없음: {excluded}"]
+
+    expected = [article_sentence(r, v) for r, v in basis]
+    if any(same_sentence(claim.text, sentence) for sentence in expected):
+        return []
+    return ["문장이 틀과 다름: 기대 " + " 또는 ".join(f"'{sentence}'" for sentence in expected)]
+
+
+TEMPLATE_CHECKS = {"status": _check_status, "rule": _check_rule, "link": _check_link, "article": _check_article}
 
 
 def _check_kind(

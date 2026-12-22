@@ -497,7 +497,7 @@ def test_unrelated_sentence_is_unsupported_whatever_its_kind(state, kind, eviden
     assert verdict.unsupported_claims == ["c3"]
 
 
-@pytest.mark.parametrize("kind", ["date", "article", "condition"])
+@pytest.mark.parametrize("kind", ["date", "condition"])  # article은 틀이 생겼습니다(test_article_check.py)
 def test_kind_without_template_is_unsupported_even_with_a_true_sentence(state, kind):
     _with_claim(state, claim_id="c1", kind=kind)
 
