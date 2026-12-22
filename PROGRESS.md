@@ -38,7 +38,7 @@
 - [x] M4 Gate 1·2(R1~R7)와 law 관문(L1~L8) | 12/20
 - [x] M4 제품 시작 질문 등록일 없음 R4 보류 | 12/21
 - [x] M4 Gate 2에 상위 법 조문 주장 문장 틀 대조 추가 (#154) | 12/22
-- [ ] M4 보류 사유 R1~R7 시험 표 | 12/22
+- [x] M4 보류 사유 R1~R7 시험 표 `docs/hold_reasons_tests.md` | 12/22
 
 ### M5 RAGAS
 
@@ -53,8 +53,8 @@
 - [x] M6 입력 레일 2층을 질의 분석과 동시에 실행, 거절 층별 trajectory 기대 경로 (#161) | 12/22
 - [x] M6 레일 키워드를 보이지 않는 글자(Unicode Cf)로 피하지 못하게 하고, 500자를 넘는 질문은 1층에서 I7로 거절 (#170) | 12/22
 - [x] M6 NeMo Guardrails 연결: 1층 키워드 규칙을 NeMo action으로 호출(12/21), 2층은 `RAIL_ENGINE=nemo`로 선택(#166), 실패 시 코드 경로로 대체 | 12/22
-- [ ] M6 레일 차단률·오탐률 측정 | 12/22
-- [ ] M6 Guardrails 명세서 `docs/guardrails.md` | 12/23
+- [x] M6 레일 차단률·오탐률 측정 (시험용 25문항, 1층+2층 NeMo: 입력 차단 15/15·오탐 1/15, 출력 조치 8/8·오탐 0/8, `docs/guardrails.md` 9장) | 12/22
+- [x] M6 Guardrails 명세서 `docs/guardrails.md` (#175) | 12/22
 
 ### M7 Supervisor · Langfuse
 
