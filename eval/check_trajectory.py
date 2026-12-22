@@ -71,6 +71,8 @@ def paired_items(items: list[GoldenItem], profiles: dict[str, str]) -> list[tupl
         elif by_id[item_id].expected_status not in PROFILES[profile].statuses:
             allowed = ", ".join(sorted(PROFILES[profile].statuses))
             problems.append(f"{item_id}: 유형 {profile}은 {allowed}만 받는데 expected_status가 {by_id[item_id].expected_status}")
+        elif excluded := sorted(PROFILES[profile].excluded_reasons & {str(r) for r in by_id[item_id].expected_reasons}):
+            problems.append(f"{item_id}: 유형 {profile}은 대표 사유로 {', '.join(excluded)}을 받지 않음(R1은 Gate 1 즉시 보류라 hold_gate1)")
     problems += [f"{item_id}: 유형이 정해지지 않은 골든 문항" for item_id in by_id if item_id not in profiles]
     if problems:
         raise TrajectorySetError("\n".join(problems))
