@@ -1,0 +1,214 @@
+﻿no,spelling,candidate_canonical_id,name_ko,name_en,how,products,decision,memo,reviewer
+1,은(Silver),ING-000218,은,Silver,std,135,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+2,5-HTP(5-Hydroxytrytophan),ING-000011,5-하이드록시트립토판,5-Hydroxytryptophan,alias,44,MATCH,원문 철자 오류(Hydroxytrytophan)로 보고 5-하이드록시트립토판과 같은 성분으로 판정,주승우
+3,Diindolylmethane(DIM),ING-000084,디인돌리메탄,Diindolylmethane,alias,36,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
+4,PABA(Para-aminobenzoic acid),ING-000272,파바,Para-aminobenzoic acid,alias,29,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
+5,Cannabidiol(CBD),ING-000063,대마(「마약류 관리에 관한 법률」제2조제4호에 해당되는 것),Cannabis sativa L,alias,23,MATCH,원천 별칭 목록에서 대마(ING-000063)의 별칭으로 괄호 안 약어 CBD가 등록되어 있어 같은 성분으로 판정,주승우
+6,NAC(N-Acetyl-L-Cysteine),ING-000203,엔아세틸시스테인,N-acetyl-cysteine,alias,20,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
+7,NAC(N-Acetyl-Cysteine),ING-000203,엔아세틸시스테인,N-acetyl-cysteine,alias,19,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
+8,L-Dopa(Levodopa),ING-000204,엘-도파,L-dopa,std,19,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+9,Icarine(Horny goat weed),ING-000222,이카린,Icarine,alias,17,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
+10,L-Citrulline(L-シトルリン),ING-000175,시트룰린,L-citrulline,std,16,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+11,Para-aminobenzoic acid(PABA),ING-000272,파바,Para-aminobenzoic acid,alias,16,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
+12,Icarine(Epimedium),ING-000222,이카린,Icarine,alias,14,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
+13,Bacopa(Bacopa monnieri),ING-000132,바코파,Bacopa,std,14,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+14,5-Hydroxytryptophan(5-HTP),ING-000011,5-하이드록시트립토판,5-Hydroxytryptophan,alias,14,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
+15,Sennoside(Senna),ING-000167,센노사이드,Sennoside,alias,13,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
+16,Yohimbine(Yohimbe),ING-000213,요힘빈,Yohimbine,alias,13,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
+17,DHEA(Dehydroepiandrosterone),ING-000091,디하이드로에피안드로스테론,Dehydroepiandrosterone,alias,12,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
+18,Delta-9-tetrahydrocannabinol(THC),ING-000063,대마(「마약류 관리에 관한 법률」제2조제4호에 해당되는 것),Cannabis sativa L,alias,11,MATCH,원천 별칭 목록에서 대마의 별칭으로 THC가 등록되어 있어 같은 성분으로 판정,주승우
+19,PEA(Phenylethylamine),ING-000277,페닐에틸아민,Phenylethylamine,alias,11,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
+20,L-citrulline(Citrulline Malate),ING-000175,시트룰린,L-citrulline,alias,10,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
+21,Echinacea spp.(Echinacea purpurea),ING-000201,에키네시아속,Echinacea spp.,std,9,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+22,Cannabinol(CBN),ING-000063,대마(「마약류 관리에 관한 법률」제2조제4호에 해당되는 것),Cannabis sativa L,alias,9,MATCH,원천 별칭 목록에서 대마의 별칭으로 CBN이 등록되어 있어 같은 성분으로 판정,주승우
+23,Deanol(DMAE),ING-000083,디아놀,Deanol,alias,8,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
+24,CBGs(CBG),ING-000063,대마(「마약류 관리에 관한 법률」제2조제4호에 해당되는 것),Cannabis sativa L,alias,8,MATCH,원천 별칭 목록에서 대마의 별칭으로 CBG가 등록되어 있어 같은 성분으로 판정(CBGs는 복수형 표기),주승우
+25,Cannabis sativa L(Delta-8-THC),ING-000063,대마(「마약류 관리에 관한 법률」제2조제4호에 해당되는 것),Cannabis sativa L,alias,7,MATCH,"앞부분 Cannabis sativa L이 대마의 학명이고, 괄호 안 Delta-8-THC도 원천 별칭에 등록되어 있어 같은 성분으로 판정",주승우
+26,N-acetyl-cysteine(N-acetyl-L-cysteine),ING-000203,엔아세틸시스테인,N-acetyl-cysteine,alias,6,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
+27,Gymnema sylvestre(Gymnema sylvestre Leaf Powder),ING-000062,당살초,Gymnema Sylvestre,std,6,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+28,CBDs(CBDA),ING-000063,대마(「마약류 관리에 관한 법률」제2조제4호에 해당되는 것),Cannabis sativa L,alias,6,MATCH,원천 별칭 목록에서 대마의 별칭으로 CBDA가 등록되어 있어 같은 성분으로 판정(CBDs는 복수형 표기),주승우
+29,L-dopa(Mucuna Pruriens),ING-000204,엘-도파,L-dopa,std,5,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+30,Echinacea spp.(Echinacea Purpurea Extract),ING-000201,에키네시아속,Echinacea spp.,std,5,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+31,Deanol(DMAE Bitartrate),ING-000083,디아놀,Deanol,std,5,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+32,Nutrabol(MK-677),ING-000055,누트라볼,Nutrabol,alias,5,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
+33,인도사목 (std. min. 90% alpha yohimbine),ING-000224,인도사목,Indian Snake Root,std,5,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+34,Fur Seal(オットセイ),ING-000126,물개,Fur Seal,std,4,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+35,Magnolia(Magnolia bark),ING-000315,후박(껍질),Magnolia,std,4,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+36,Slippery Elm(Slippery Elm Bark),ING-000057,느릅나무,Slippery Elm,std,4,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+37,Ligandrol(LGD-4033),ING-000098,리간드롤,Ligandrol,alias,4,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
+38,L-citrulline(シトルリン),ING-000175,시트룰린,L-citrulline,std,3,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+39,L-dopa(Mucuna Pruriens seed),ING-000204,엘-도파,L-dopa,alias,3,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
+40,L-dopa(ムクナ),ING-000204,엘-도파,L-dopa,std,3,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+41,Mamushi(赤マムシ粉末),ING-000160,살모사,Mamushi,std,3,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+42,Yohimbine(Rauwolscine),ING-000213,요힘빈,Yohimbine,alias,3,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
+43,Echinacea spp.(Echinacea angustifolia),ING-000201,에키네시아속,Echinacea spp.,std,3,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+44,Phenylethylamine(Phenylethylamine HCI),ING-000277,페닐에틸아민,Phenylethylamine,std,3,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+45,Echinacea spp.(Echinacea Extract),ING-000201,에키네시아속,Echinacea spp.,std,3,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+46,Bacopa(Bacopa Monnieri Extract),ING-000132,바코파,Bacopa,std,3,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+47,Cascaroside(Cascara sagrada),ING-000239,카스카로사이드,Cascaroside,alias,3,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
+48,White Willow(White Willow Bark extract),ING-000316,흰버드나무,White willow,std,3,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+49,Horse chestnut(Horse chestnut seeds),ING-000162,서양칠엽수,Horse Chestnut,std,3,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+50,gymnema sylvestre(gymnema sylvestre leaf),ING-000062,당살초,Gymnema Sylvestre,std,3,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+51,Cardarine(GW501516),ING-000236,카다린,Cardarine,alias,3,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
+52,우피 유래 원료 사용(콜라겐),ING-000215,"우피유래 성분 * BSE발생 36개국에 한하며, 「수입식품법 시행규칙」 제27조제1항제10호 가목에 따른 서류를 제출한 경우 제외",-,alias,3,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
+53,Gymnema Sylvestre(ギムネマツルべスタエキス末),ING-000062,당살초,Gymnema Sylvestre,std,3,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+54,5-HTP(5-hydroxytryptophan),ING-000011,5-하이드록시트립토판,5-Hydroxytryptophan,alias,3,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
+55,Charcoal(活性炭),ING-000168,숯,Charcoal,std,2,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+56,Vervain(Blue Vervain Herb),ING-000135,"버바인(지상부, 꽃)",Vervain,std,2,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+57,Yohimbine(Yohimbine HCI),ING-000213,요힘빈,Yohimbine,std,2,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+58,Slippery Elm(Slippery Elm Bark Extract),ING-000057,느릅나무,Slippery Elm,std,2,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+59,Bacopa(Bacopaside),ING-000132,바코파,Bacopa,alias,2,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
+60,Lobelia(Lobelia Herb),ING-000096,로벨리아,Lobelia,std,2,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+61,L-citrulline(L Citrulline Malate),ING-000175,시트룰린,L-citrulline,std,2,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+62,L-citrulline(Citrulline),ING-000175,시트룰린,L-citrulline,std,2,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+63,Echinacea spp.(Echinacea Root),ING-000201,에키네시아속,Echinacea spp.,std,2,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+64,Silver(Purified Silver),ING-000218,은,Silver,std,2,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+65,Echinacea spp.(Echinacea),ING-000201,에키네시아속,Echinacea spp.,std,2,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+66,Bacopa(Bacopa Monnieri Powder),ING-000132,바코파,Bacopa,std,2,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+67,Chanca Piedra(Chanca Piedra Powder),ING-000231,찬카 피에드라,Chanca Piedra,std,2,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+68,Bacopa(Bacopa monnieri Whole Herb Extract),ING-000132,바코파,Bacopa,std,2,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+69,Bacopa(Bacopa Extract),ING-000132,바코파,Bacopa,std,2,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+70,Terminalia arjuna(Terminalia arjuna bark),ING-000257,테르미날리아 아르주나,Terminalia arjuna,std,2,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+71,Myostine(YK-11),ING-000129,미오스틴,Myostine,alias,2,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
+72,Ostarine(MK-2866),ING-000209,오스타린,Ostarine,alias,2,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
+73,Icarine(Icariin),ING-000222,이카린,Icarine,std,2,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+74,"3,17-keto-etiocholetriene(Androst-3,5-diene-7,17-dione)",ING-000005,"3,17-케토-에티오콜레트리엔, 아로마타제 억제제","3,17-keto-etiocholetriene",alias,2,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
+75,Testolone(RAD-140),ING-000259,테스토론,Testolone,alias,2,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
+76,Phenylethylamine(PEA),ING-000277,페닐에틸아민,Phenylethylamine,alias,2,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
+77,HHCs(HHC),ING-000063,대마(「마약류 관리에 관한 법률」제2조제4호에 해당되는 것),Cannabis sativa L,alias,2,MATCH,원천 별칭 목록에서 대마의 별칭으로 HHC가 등록되어 있어 같은 성분으로 판정(HHCs는 복수형 표기),주승우
+78,Hexahydrocannabiphorol(HHCP),ING-000018,HHCP,HHCP,alias,2,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
+79,THCs(THCA),ING-000063,대마(「마약류 관리에 관한 법률」제2조제4호에 해당되는 것),Cannabis sativa L,alias,2,MATCH,원천 별칭 목록에서 대마의 별칭으로 THCA가 등록되어 있어 같은 성분으로 판정(THCs는 복수형 표기),주승우
+80,Cat's Claw(キャッツクロー),ING-000243,캣츠클로,Cat's Claw,std,2,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+81,Catuaba(カツアバ),ING-000240,카투아바,Catuaba,std,2,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+82,Gymnema Sylvestre(ギムネマシルベスタエキス末),ING-000062,당살초,Gymnema Sylvestre,std,2,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+83,Charcoal(炭),ING-000168,숯,Charcoal,std,2,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+84,Mucuna Pruriens(L-dopa),ING-000204,엘-도파,L-dopa,std,2,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+85,Rauwolscine(yohimbine),ING-000213,요힘빈,Yohimbine,alias,2,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
+86,Cistanchis Herba(肉苁蓉),ING-000217,육종용,Cistanchis Herba,std,2,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+87,Horny Goat Weed(Epimedium),ING-000222,이카린,Icarine,alias,2,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
+88,N-acetyl-L-cysteine(NAC),ING-000203,엔아세틸시스테인,N-acetyl-cysteine,alias,2,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
+89,Black Cohosh(Black Cohosh Root Powder),ING-000153,블랙코호시,Black Cohosh,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+90,Forsythia suspensa(Forsythia suspensa fruit),ING-000205,연교(열매),Forsythia suspensa,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+91,Anemarrhennae asphodelides(Anemarrhena asphodeloides rhizome),ING-000229,지모,Anemarrhennae asphodelides,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+92,Anemarrhennae asphodelides(Anemarrhena rhizome),ING-000229,지모,Anemarrhennae asphodelides,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+93,Prickly Chaff(Achyranthes root),ING-000214,우슬(꽃),Prickly Chaff,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+94,Gymnema Sylvestre(武靴葉萃取物),ING-000062,당살초,Gymnema Sylvestre,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+95,N-acetyl-cysteine(NAC),ING-000203,엔아세틸시스테인,N-acetyl-cysteine,alias,1,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
+96,Cannabis sativa L(Cannabidiol; CBD),ING-000063,대마(「마약류 관리에 관한 법률」제2조제4호에 해당되는 것),Cannabis sativa L,std,1,MATCH,"앞부분 Cannabis sativa L이 대마의 학명이고, 괄호 안은 같은 대마 유래 성분(CBD)을 덧붙인 표기",주승우
+97,"Cannabis sativa L(Cannabidiol; CBD, Tetrahydrocannabinol;9-THC)",ING-000063,대마(「마약류 관리에 관한 법률」제2조제4호에 해당되는 것),Cannabis sativa L,std,1,MATCH,"앞부분 Cannabis sativa L이 대마의 학명이고, 괄호 안은 같은 대마 유래 성분(CBD, THC)을 덧붙인 표기",주승우
+98,Cannabis sativa L(CBD),ING-000063,대마(「마약류 관리에 관한 법률」제2조제4호에 해당되는 것),Cannabis sativa L,alias,1,MATCH,"앞부분 Cannabis sativa L이 대마의 학명이고, 괄호 안 CBD도 원천 별칭에 등록되어 있어 같은 성분으로 판정",주승우
+99,Forsythia suspensa(Forsythia Fructus),ING-000205,연교(열매),Forsythia suspensa,alias,1,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
+100,Chanca Piedra(Bhumi Amla(Phyllanthus niruri)),ING-000231,찬카 피에드라,Chanca Piedra,alias,1,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
+101,Icarine(Epimedium sagittatum),ING-000222,이카린,Icarine,alias,1,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
+102,Icarine(Epimedium brevicornum),ING-000222,이카린,Icarine,alias,1,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
+103,"Pinellia Tuber(Pinellia Rhizome, processed)",ING-000133,반하,Pinellia Tuber,alias,1,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
+104,Gymnema Sylvestre(ギムネマ抽出物),ING-000062,당살초,Gymnema Sylvestre,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+105,L-dopa(ムクナエキス末),ING-000204,엘-도파,L-dopa,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+106,Cannabis sativa L(カンナビノイド),ING-000063,대마(「마약류 관리에 관한 법률」제2조제4호에 해당되는 것),Cannabis sativa L,std,1,MATCH,"앞부분 Cannabis sativa L이 대마의 학명이고, 괄호 안은 일본어 '카나비노이드'(대마 유래 성분군)를 덧붙인 표기",주승우
+107,Butterfly Pea(バタフライピーシロップ),ING-000137,버터플라이 피,Butterfly Pea,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+108,Hemp(Hanfsamenöl),ING-000161,삼씨 * 식품의 기준 및 규격에 적합한 제품은 제외,Hemp,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+109,Melatonin(Phytomelatonin),ING-000119,멜라토닌,Melatonin,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+110,Hemp(Hemp Oil Extract),ING-000161,삼씨 * 식품의 기준 및 규격에 적합한 제품은 제외,Hemp,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+111,Hemp(Hemp Seed Oil),ING-000161,삼씨 * 식품의 기준 및 규격에 적합한 제품은 제외,Hemp,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+112,Mamushi(マムシ粉末),ING-000160,살모사,Mamushi,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+113,Mamushi(赤マムシ末),ING-000160,살모사,Mamushi,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+114,Muira Puama(ムイラプアマ樹皮エキス),ING-000125,무이라 푸아마,Muira Puama,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+115,Fur Seal(オットセイ骨格筋加水分解物),ING-000126,물개,Fur Seal,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+116,PABA(P-aminobenzoic acid),ING-000272,파바,Para-aminobenzoic acid,alias,1,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
+117,Cassia occidentalis L(Cassia occidentalis seed),ING-000106,망강남,Cassia occidentalis L,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+118,Terminalia arjuna(Arjuna bark),ING-000257,테르미날리아 아르주나,Terminalia arjuna,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+119,Andrographis(Andrographis paniculata extract),ING-000232,천심련,Andrographis,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+120,Slippery Elm(Bark),ING-000057,느릅나무,Slippery Elm,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+121,Pinellia Tuber (Pinellia),ING-000133,반하,Pinellia Tuber,alias,1,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
+122,Bacopa(Bacoside),ING-000132,바코파,Bacopa,alias,1,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
+123,Deanol(DMAE-DL-Bitartrate),ING-000083,디아놀,Deanol,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+124,Synephrine (Synephrine Hydrochloride),ING-000172,시네프린,Synephrine,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+125,Icarine(Epimedium Extract),ING-000222,이카린,Icarine,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+126,Sennoside(Senna Leaf Powder),ING-000167,센노사이드,Sennoside,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+127,Cat's Claw (Cat's Claw Root),ING-000243,캣츠클로,Cat's Claw,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+128,Black Cohosh(Black Cohosh Root Extract),ING-000153,블랙코호시,Black Cohosh,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+129,Ligustrum Berry (Ligustrum Fruit),ING-000099,리구스트룸 베리,Ligustrum Berry,alias,1,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
+130,Synephrine(Synephrine HCl),ING-000172,시네프린,Synephrine,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+131,Yohimbine(Yohimbine HCl),ING-000213,요힘빈,Yohimbine,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+132,5-Hydroxytryptophan(Griffonia Simplicifolia Seed Extract),ING-000011,5-하이드록시트립토판,5-Hydroxytryptophan,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+133,Cascaroside(Cascara Sagrada Extract bark),ING-000239,카스카로사이드,Cascaroside,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+134,Gymnema Sylvestre(Gymnema Extract leaf),ING-000062,당살초,Gymnema Sylvestre,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+135,Black Cohosh(Black Cohosh root),ING-000153,블랙코호시,Black Cohosh,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+136,Echinacea spp.(Echinacea purpurea Whole Plant),ING-000201,에키네시아속,Echinacea spp.,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+137,Andrographis(Andrographis Aerial Parts),ING-000232,천심련,Andrographis,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+138,Echinacea spp.(Echinacea Purpurea Root Extract),ING-000201,에키네시아속,Echinacea spp.,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+139,Phellodendron(Phellodendron amurense),ING-000313,황백,Phellodendron,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+140,Magnolia(Magnolia officinalis),ING-000315,후박(껍질),Magnolia,alias,1,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
+141,Bacopa(Organic Bacopa Monnieri),ING-000132,바코파,Bacopa,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+142,Echinacea spp.(Organic Echinacea),ING-000201,에키네시아속,Echinacea spp.,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+143,Echinacea spp.(Echinacea Purpurea Herb Powder),ING-000201,에키네시아속,Echinacea spp.,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+144,Andrographis(Andrographis paniculata),ING-000232,천심련,Andrographis,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+145,Indian Snake Root(Rauwolfia),ING-000224,인도사목,Indian Snake Root,alias,1,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
+146,Phellodendron(Phellodendron bark),ING-000313,황백,Phellodendron,alias,1,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
+147,Indian Snake Root(Rauwolfia vomitoria),ING-000224,인도사목,Indian Snake Root,alias,1,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
+148,Melatonin(Melatonin Powder),ING-000119,멜라토닌,Melatonin,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+149,Pygeum Africanum(Pygeum Africanum bark),ING-000301,피지움(껍질),Pygeum Africanum,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+150,Magnolia(Magnolia officinalis Bark Extract),ING-000315,후박(껍질),Magnolia,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+151,N-acetyl-cysteine(N-acetyl cysteine(NAC)),ING-000203,엔아세틸시스테인,N-acetyl-cysteine,alias,1,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
+152,Bacopa(Bacopa monnieri leaf),ING-000132,바코파,Bacopa,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+153,Echinacea spp.(echinacea Purpurea Root Powder),ING-000201,에키네시아속,Echinacea spp.,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+154,Citicoline(Citicoline),ING-000176,시티콜린,Citicoline,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+155,Deanol(Dimethylaminoethanol Bitartrate),ING-000083,디아놀,Deanol,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+156,Citicoline(Citicoline Powder),ING-000176,시티콜린,Citicoline,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+157,N-acetyl-cysteine(N-acetyl cysteine),ING-000203,엔아세틸시스테인,N-acetyl-cysteine,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+158,Chanca piedra(Chanca Piedra Herb),ING-000231,찬카 피에드라,Chanca Piedra,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+159,Terminalia arjuna(Arjuna bark(Terminalia arjuna)),ING-000257,테르미날리아 아르주나,Terminalia arjuna,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+160,Maral root(Rhaponticum carthamoides root),ING-000103,마랄 루트,Maral root,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+161,Horse chestnut(Horse chestnut seed),ING-000162,서양칠엽수,Horse Chestnut,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+162,Rauwolfia(Rauwolfia root),ING-000224,인도사목,Indian Snake Root,alias,1,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
+163,Guggul(Commiphora mukul),ING-000124,몰약,Guggul(resin),alias,1,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
+164,Magnolia(Magnolia officinalis bark),ING-000315,후박(껍질),Magnolia,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+165,Sennoside(Senna Leaf),ING-000167,센노사이드,Sennoside,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+166,Cascaroside(Cascara sagrada bark),ING-000239,카스카로사이드,Cascaroside,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+167,Cascaroside(Wildcrafted Cascara Sagrada Bark),ING-000239,카스카로사이드,Cascaroside,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+168,Buckthorn(Wildcrafted Buckthon Bark),ING-000136,버크톤(껍질),Buckthorn,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+169,Bacopa(Bacopa monnieri whole herb),ING-000132,바코파,Bacopa,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+170,7-Hydroxymitragynine(7-OH),ING-000013,7-히드록시미트라지닌,7-Hydroxymitragynine,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+171,Stenabolic(SR-9009),ING-000171,스테나볼릭,Stenabolic,alias,1,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
+172,"Cannabis sativa L(CBC, Delta-8-THC)",ING-000063,대마(「마약류 관리에 관한 법률」제2조제4호에 해당되는 것),Cannabis sativa L,std,1,MATCH,"앞부분 Cannabis sativa L이 대마의 학명이고, 괄호 안은 같은 대마 유래 성분(CBC, Delta-8-THC)을 덧붙인 표기",주승우
+173,L-Citrulline(L-Citrulline HCL),ING-000175,시트룰린,L-citrulline,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+174,Gymnema sylvestre(Gymnema leaf extract),ING-000062,당살초,Gymnema Sylvestre,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+175,White willow(White willow Bark Powder),ING-000316,흰버드나무,White willow,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+176,Goldenseal Root(Goldenseal Extract),ING-000037,골든실 루트(뿌리),Goldenseal Root,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+177,Echinacea spp. (Echinacea purpurea root),ING-000201,에키네시아속,Echinacea spp.,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+178,Echinacea spp.(Echinacea root powder),ING-000201,에키네시아속,Echinacea spp.,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+179,Salix alba(Silberweidenrinden-Extrakt),ING-000316,흰버드나무,White willow,alias,1,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
+180,Dolomite(ドロマイト),ING-000134,백운석,Dolomite,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+181,"Hemp(アサ種子, 麻の実)",ING-000161,삼씨 * 식품의 기준 및 규격에 적합한 제품은 제외,Hemp,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+182,Gymnema Sylvestre(ギムネマシルベスタ),ING-000062,당살초,Gymnema Sylvestre,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+183,Gymnema Sylvestre(ギムネマシルベスタ抽出物),ING-000062,당살초,Gymnema Sylvestre,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+184,Cistanchis Herba(ニクジュヨウ抽出物),ING-000217,육종용,Cistanchis Herba,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+185,Orthosiphon stamineus(Java Tea Leaf),ING-000035,고양이수염풀,Orthosiphon stamineus,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+186,Gymnema Sylvestre(キムネマ抽出物),ING-000062,당살초,Gymnema Sylvestre,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+187,Cat's Claw(キャッツクロ),ING-000243,캣츠클로,Cat's Claw,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+188,Muira Puama(ムイラプアマ),ING-000125,무이라 푸아마,Muira Puama,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+189,Candle bush(キャンドルブッシュ),ING-000167,센노사이드,Sennoside,alias,1,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
+190,White willow(セイヨウシロヤナギ),ING-000316,흰버드나무,White willow,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+191,Kava kava(Piper methysticum),ING-000237,"카바카바(뿌리, 잎, 줄기)",Kava kava,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+192,PEA(2-Phenylethylamine),ING-000277,페닐에틸아민,Phenylethylamine,alias,1,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
+193,Tejocote(Crataegus mexicana),ING-000263,테호코테,Tejocote root,alias,1,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
+194,"4-((R)-2-((R)-2,2,2-trifluoro-1-hydroxyethyl)pyrrolidin-1-yl)-2-trifluoromethyl)benzonitrile(LGD-4033)",ING-000098,리간드롤,Ligandrol,alias,1,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
+195,β-phenethylamine HCl(β-PEA·HCl),ING-000277,페닐에틸아민,Phenylethylamine,alias,1,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
+196,DHEA(Prasterone),ING-000091,디하이드로에피안드로스테론,Dehydroepiandrosterone,alias,1,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
+197,Andarine(S-4),ING-000195,안다린,Andarine,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+198,mucuna pruriens seed extract(L-Dopa),ING-000204,엘-도파,L-dopa,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+199,Brahmi(Bacopa),ING-000132,바코파,Bacopa,alias,1,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
+200,HCG(Human Chorionic Gonadotropin),ING-000158,사람융모성생식선자극호르몬,Human Chorionic Gonadotropin,alias,1,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
+201,ギムネマシルベスタ末(Gymnema sylvestre),ING-000062,당살초,Gymnema Sylvestre,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+202,cardarine(GW-1516),ING-000236,카다린,Cardarine,alias,1,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
+203,Deer Placenta Extract (stem cell)(鹿胎盤乾燥粉末),ING-000228,줄기세포,Stem cell,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+204,β-PEA(Beta-Phenylethylamine),ING-000277,페닐에틸아민,Phenylethylamine,alias,1,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
+205,Pygeum Africanum (herb powder),ING-000301,피지움(껍질),Pygeum Africanum,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+206,Cha De Bugre(herb powder),ING-000230,차드부그레,Cha De bugre,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+207,Uncaria Tomentosa(bark),ING-000243,캣츠클로,Cat's Claw,alias,1,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
+208,Prickly Chaff(Achyranthes aspera)(Flower)Extract,ING-000214,우슬(꽃),Prickly Chaff,alias,1,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
+209,"아로마타제 억제제(3,17-keto-etiocholetriene)",ING-000005,"3,17-케토-에티오콜레트리엔, 아로마타제 억제제","3,17-keto-etiocholetriene",std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+210,Pygeum Africanum (bark),ING-000301,피지움(껍질),Pygeum Africanum,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+211,Muira Puama(leaf),ING-000125,무이라 푸아마,Muira Puama,std,1,MATCH,같은 이름의 한국 발음이므로 MATCH,주승우
+212,Magnolia (Magnolia officinalis) extract,ING-000315,후박(껍질),Magnolia,alias,1,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
+213,Chinese Rhubarb (Rheum palmatum)(root),ING-000064,대황,Rhubarb,alias,1,MATCH,별칭에 있듯 같은 성분이므로 MATCH,주승우
