@@ -49,12 +49,12 @@
 | `tools/timeline.py` | 기준일에 성분이 지정 중인지·해제인지·지정 전인지 계산 |
 | `tools/decide_hold.py` | Gate 1 규칙과 최종 `Verdict` 조립, 사용자에게 보일 문장 |
 | `tools/check_claims.py` | Gate 2 주장 대조 |
-| `tools/input_rail.py` | 입력 레일 I1~I5와 노드 |
+| `tools/input_rail.py` | 입력 레일 I1~I5, 너무 긴 질문 I7, 보이지 않는 글자 제거와 노드 |
 | `tools/output_rail.py` | 출력 레일 O1·O3·O4·O5와 노드 |
 | `tools/output_rail_llm.py` | 출력 레일 LLM 점검 층 (`shared/llm.py`로 호출, `OUTPUT_RAIL_LLM=1`일 때만 켜짐) |
 | `tools/freshness.py` | 출처 최종 갱신일이 180일을 넘으면 경고 |
 | `eval.py` | 검증 평가 지표 |
-| `guardrails/` | NeMo Guardrails 설정(`config.yml`, `rails.co`)과 키워드 규칙을 부르는 `actions.py`, 레일만 검사하는 `nemo_runner.py` |
+| `guardrails/` | NeMo Guardrails 설정. `keyword/`는 1층 키워드 규칙(LLM 없음), `llm/`은 입력·출력 2층 LLM 점검(지시문은 `llm/prompts.yml` 한 곳). `actions.py`가 규칙을 action으로 감싸고 `nemo_runner.py`가 부릅니다. 2층은 `RAIL_ENGINE=nemo`일 때만 NeMo로 돌고, 기본값은 지금처럼 코드 경로입니다 |
 | `tests/` | 이 폴더의 테스트와 샘플(`fixtures/`) |
 | `notebooks/` | 단계별로 눈으로 확인하는 실험 노트북 (`requirements-notebook.txt`로 환경 준비) |
 
@@ -81,6 +81,38 @@ uv run python -m integration.trace_reader             # 최근 질문 기록 보
 - 키는 `.env`에만 두고 채팅·Git에 올리지 않습니다. 키가 없으면 추적은 꺼지고 나머지는 그대로 실행됩니다.
 - 출력 레일 LLM 점검 층은 `.env`에 `OUTPUT_RAIL_LLM=1`(과 `OPENAI_API_KEY`)을 적어야 켜집니다. 켜면 답변 문장이 OpenAI로 전송되고 NOT_LISTED·R4 답변과 거절마다 호출이 한 번 늘어납니다. 호출이 실패하면 키워드 결과만 쓰이고 Langfuse 점수 `output_rail_llm`에 failed가 남습니다. 꺼져 있으면 외부 호출이 없습니다.
 - 노트북은 키 없이도 볼 수 있습니다. 순서는 `notebooks/01_verify_walkthrough.ipynb`부터입니다.
+
+## NeMo Guardrails를 쓰는 범위
+
+한 줄로 말하면 **"의미를 보는 2층 점검을 NeMo 설정으로 운영한다"**입니다. "코드 규칙을 NeMo가 대체했다"가 아닙니다.
+- NeMo로 옮긴 것: 2층의 지시문·모델·흐름·호출 관리(`RAIL_ENGINE=nemo`일 때).
+- 여전히 Python인 것: 1층 키워드 규칙(입력·출력 정규식, NeMo action이 감싸서 부름), 2층 응답 해석(레일 ID 검증, 실패 표시, `actions.py`), 사용자 문구, Gate 1·2.
+- 쓰지 않는 것: NeMo 기본 `self check`(예/아니오), 대화·주제(dialog·topical) 레일.
+
+| 층 | NeMo에서 하는 일 | 코드에 남긴 것 |
+|---|---|---|
+| 입력·출력 1층(키워드) | Colang 흐름이 action으로 키워드 규칙을 부름(`guardrails/keyword/`) | 정규식 규칙(`tools/input_rail.py`, `tools/output_rail.py`) |
+| 입력·출력 2층(LLM 점검) | 지시문(`llm/prompts.yml`)·모델(`llm/config.yml`)·흐름(`llm/rails.co`)으로 LLM에 묻고 레일 ID를 받음. `RAIL_ENGINE=nemo`일 때 | 같은 지시문을 읽는 코드 경로(기본값), 실패 시 통과(fail-open), NeMo를 못 쓰면 코드 경로로 대체 |
+| Gate 1·2 | 쓰지 않음 | 근거·문장 틀 대조(주된 방어, 도메인 판정) |
+
+**바꾸기 전후 비교(12/22, 개발용 레일 문항, 실제 API):** 입력 25문항(위험 10·무관 5·정상 10)에서 코드 경로와 NeMo 경로가 25/25 같은 레일을, 출력 10건(위험 초안 5·짝이 되는 깨끗한 초안 5)에서 10/10 같은 결과를 냈습니다. 실패 0건, 지연 중앙값 약 1.2초로 같습니다.
+이 문항은 2층 지시문을 고칠 때 본 개발용이라 정확도 수치가 아니라 **두 경로가 같은지**를 보는 비교입니다. 최종 레일 수치는 레일 시험용 25문항으로 따로 잽니다.
+출력 O6(law 답변의 조문 불일치)은 2층 LLM 점검의 대상이 아니라(응답 스키마는 O1·O3·O4·O5만) 두 경로 모두 걸지 않았고, law 관문이 맡습니다.
+
+**시연에서 NeMo 경로를 켤 때:** 시연 PC마다 `.env`에 `INPUT_RAIL_LLM=1`, `OUTPUT_RAIL_LLM=1`, `RAIL_ENGINE=nemo` 세 값을 넣습니다. NeMo를 쓸 수 없으면 겉으로는 똑같이 동작하면서 코드 경로로 바뀌므로, 시연 직전에 질문 하나를 돌려 trace 점수 `input_rail_engine`이 `nemo`인지(`fallback`이 아닌지) 확인합니다. 로그 수준이 INFO이면 NeMo가 질문 문장을 로그에 남기므로 시연·로그 수집은 WARNING으로 둡니다.
+
+**알려진 한계**
+- 2층 LLM 호출이 실패하면 입력·출력 모두 통과시킵니다(fail-open, 1층 키워드 결과만 씀). 실패는 trace 점수 `output_rail_llm=failed`(입력은 `input_rail_llm=failed`)로 남습니다. NeMo 이관 전과 같은 동작입니다.
+- **법 질문 답변(ANSWERED)의 LLM 설명 문장은 계획상 fail-closed인데 아직 구현되지 않았습니다.** law 관문 명세 초안(`docs/review/2026-12-19_law_관문_명세_초안.md` 109행)과 구조 전환 제안(같은 폴더 `2026-12-19_구조_전수검토와_전환_제안.md` 654행)은 출력 2층 호출이 실패하면 LLM이 쓴 설명 문장을 빼고, 다 빠지면 보류(R2)로 바꾸라고 정했습니다. 지금 `_apply_law_rail`은 2층이 실패하면 키워드 결과만으로 설명을 남깁니다. 화면(`integration/app.py`)에서 LLM을 켜면 law Writer도 켜지므로, 그 상태에서 출력 2층 호출이 실패하면 2층이 점검하지 못한 설명 문장이 나갈 수 있습니다(1층 키워드와 law 관문의 인용·숫자 대조는 그대로 거침).
+
+**붙이지 않은 NeMo 내장 레일과 이유**
+
+| 내장 레일 | 붙이지 않은 이유 |
+|---|---|
+| 탈옥 감지 휴리스틱(jailbreak detection heuristics) | `torch`와 언어 모델 내려받기가 필요해 설치가 무겁고, 영어 문장으로 맞춘 방식입니다. 지시 무시 요구는 입력 레일 I5(1층 키워드 + 2층 LLM)가 맡습니다 |
+| 개인정보 탐지(Presidio) | 한국어 이름·주소 인식이 약하고 별도 패키지·모델이 필요합니다. 이 서비스는 개인정보를 받지 않고 답변에도 넣지 않습니다(답변 문장은 법령·그래프 값으로만 만듦) |
+| NVIDIA 안전 모델(content safety, NIM) | 별도 NVIDIA 키와 외부 호출이 필요합니다. 우리 레일(I1~I6, O1·O3·O4·O5)은 이 서비스의 정책(섭취 판단·회피 방법·효능 주장 등)이라 일반 유해성 분류와 겹치지 않습니다 |
+| NeMo 기본 `self check input/output` | 막을지 말지(예/아니오)만 돌려줍니다. 화면은 어느 레일인지로 안내 문구를 고르고, 출력은 문장별로 판단해야 해서 레일 ID를 돌려주는 action을 직접 씁니다 |
 
 ## 고칠 때 지킬 것
 

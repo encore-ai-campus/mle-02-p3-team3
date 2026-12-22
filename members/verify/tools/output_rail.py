@@ -131,7 +131,9 @@ _FIXED_MESSAGES = (O1_MESSAGE, SOFTENED_SENTENCE, R2_HISTORY_NOT_FOUND, *(m for 
 
 
 def _normalize(text: str) -> str:
-    return re.sub(r"\s+", "", unicodedata.normalize("NFKC", text).lower())
+    # 보이지 않는 서식 글자(Unicode Cf)를 지웁니다. 단정 표현 사이에 끼워 키워드를 피하지 못하게 합니다(입력 레일과 같음, 12/22).
+    visible = "".join(ch for ch in unicodedata.normalize("NFKC", text) if unicodedata.category(ch) != "Cf")
+    return re.sub(r"\s+", "", visible.lower())
 
 
 def check_output(text: str | None) -> OutputRail | None:
