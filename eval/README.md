@@ -87,3 +87,7 @@ uv run python -m eval.measure_rails <파일들> --out report.json              #
 - 골든셋 60문항 작성과 `expected_path`의 뜻 확정 (정답 근거 경로의 ID로 가정함) [12/15 CP1]
 - 실제 그래프가 생기면 `--pipeline 모듈:함수` 연결 (`integration/`)
 - 검색·추론의 지표 함수(근거 적중률 Hit@k, answer relevancy, 근거 경로 정확도)를 각자 `eval.py`에 추가
+
+## 경로 테스트 표
+
+`uv run python -m eval.check_routes`가 `eval/route_set.jsonl`의 개발용 문항으로 기대 경로와 실제 경로를 비교합니다. 측정 결과는 [docs/route_tests.md](../docs/route_tests.md)입니다.
