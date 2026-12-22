@@ -231,7 +231,7 @@ flowchart TD
 - [x] 공통 평가 실행기 뼈대(`eval/`)와 검증 지표(`members/verify/eval.py`). RAGAS 연결은 판정 모델 확정 뒤 (`eval/README.md`)
 - [x] 입력 레일 I1~I5 키워드 규칙 v0 (12/18 예정분을 앞당김)
 - [x] `law` 질문 관문(명세 #79): `is_law_path`, L1~L8, `ANSWERED` 판정, 출력 레일의 설명 문장 검사, Langfuse `law_gate`·`law_checks` 점수 (12/20, PR 리뷰 전)
-- [x] `law` 설명 문장 fail-closed: 출력 2층을 켠 채 호출이 실패하면 LLM 설명 문장을 빼고, 다 빠지면 근거 없음 보류(R2). 1층 키워드가 건 레일은 그대로, 성분 판정 답변은 기존대로(fail-open). 실패 표시 `Unchecked`(빈 결과와 같게 동작). 시험 8개(그래프 끝까지 1개 포함, 고치기 전 실패 확인), 잘못된 키로 실제 호출해 HOLD(R2) 확인 (12/22)
+- [x] `law` 설명 문장 fail-closed: 출력 2층을 켠 채 호출이 실패하면 LLM 설명 문장을 빼고, 다 빠지면 근거 없음 보류(R2). 1층 키워드가 건 레일은 그대로, 성분 판정 답변은 기존대로(fail-open). 실패 표시 `Unchecked`(빈 결과와 같게 동작). 시험 8개(그래프 끝까지 1개 포함, 고치기 전 실패 확인), 잘못된 키로 실제 호출해 HOLD(R2) 확인 (12/22, #169)
 - [ ] `law` 관문 후속: Writer(LLM)·검색 연결, `REQUIRE_URL=True`, 법령명 칸(`shared/` 3인 리뷰), `shared/answer.py`로 틀 이동
 - [x] Gate 1: 제품 시작 질문인데 등록일이 없으면 R4 보류 (#100 리뷰에서 찾은 R7 조용한 통과, 12/21)
 - [x] 입력 레일 LLM 점검 층(`input_rail_llm.py`): I1~I6, 키워드 위에 더 엄격하게만 얹고 기본은 꺼짐(`INPUT_RAIL_LLM=1`), 실패하면 1층 결과 유지 (12/20, PR 리뷰 전)
