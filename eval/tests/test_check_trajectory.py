@@ -138,4 +138,36 @@ def test_failed_runs_are_counted_apart_from_rule_violations():
 
     report = evaluate([(item("a"), "answer")], run)
     assert report["summary"]["errors"] == 1 and report["summary"]["invariant_violations"] == 0
+    assert report["summary"]["workers_mean"] is None and report["summary"]["workers_max"] is None
+    assert report["summary"]["status_match_rate"] is None
     assert "실행 실패: RuntimeError" in format_report(report) and "실행 실패" in debug_report(report)
+
+
+def test_cli_reports_verdict_only_mismatch_and_excludes_crash_from_worker_mean(tmp_path, capsys):
+    golden = tmp_path / "golden.jsonl"
+    profiles = tmp_path / "set.jsonl"
+    ids = ("wrong-verdict", "failed")
+    golden.write_text("\n".join(json.dumps({
+        "id": case, "question": case, "ground_truth": "x", "expected_status": "BLOCKED",
+    }) for case in ids) + "\n", encoding="utf-8")
+    profiles.write_text("\n".join(json.dumps({"id": case, "profile": "answer"}) for case in ids) + "\n", encoding="utf-8")
+    out = tmp_path / "out.json"
+
+    def run(it):
+        if it.id == "failed":
+            raise RuntimeError("fixture")
+        return runner({"wrong-verdict": ("HOLD", ANSWER)})(it)
+
+    assert main(["--golden", str(golden), "--set", str(profiles), "--out", str(out)], run=run) == 0
+    saved = json.loads(out.read_text(encoding="utf-8"))
+    row, failed = saved["rows"]
+    assert row["matched"] and not row["status_ok"] and row["diverged_at"] is None
+    assert failed["workers"] is None and failed["error"]
+    s = saved["summary"]
+    assert (s["completed"], s["items"], s["errors"]) == (1, 2, 1)
+    assert s["workers_mean"] == s["workers_max"] == 5
+    assert s["match_rate"] == 0.5 and s["status_match_rate"] == 0.0
+    stdout = capsys.readouterr().out
+    assert "완료 1/2문항 · 실행 실패 1문항" in stdout
+    for report in (stdout, out.with_suffix(".md").read_text(encoding="utf-8")):
+        assert "wrong-verdict" in report and "판정 불일치: 기대 BLOCKED / 실제 HOLD" in report
