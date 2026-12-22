@@ -527,13 +527,14 @@ def _confirm(
 def _rank_path_chunks(
     retrieval: RetrievalResult, question: str, requested: str | None
 ) -> tuple[RetrievalResult, SearchMode]:
-    """(결과, 실제로 쓴 방식). `vector`·`hybrid`를 요청받으면 경로에 이어진 청크를 질문과 가까운 순으로 다시 늘어놓습니다.
+    """(결과, 실제로 쓴 방식). `hybrid`를 요청받으면 경로에 이어진 청크를 질문과 가까운 순으로 다시 늘어놓습니다.
 
     새 근거는 더하지 않고 순서만 바꿉니다. 경로 밖 조문 청크를 `chunks`에 섞으면 `law_article` 전부를 시행 중인 근거로
     세는 곳(기간 질문의 기준 변경 판정 등)이 달라질 수 있어, 그 결합은 계약을 정한 뒤로 미룹니다.
+    성분·제품 질문의 `vector`는 범위 밖이라 `graph`로 적어, 요청과 실제가 다르다는 기록을 남깁니다.
     청크가 없거나 임베딩을 쓸 수 없으면 순서를 바꾸지 않고 `graph`로 적습니다.
     """
-    if requested not in ("vector", "hybrid") or not retrieval.chunks:
+    if requested != "hybrid" or not retrieval.chunks:
         return retrieval, "graph"
     try:
         vectors = load_vectors(ARTICLES, EMBEDDINGS)

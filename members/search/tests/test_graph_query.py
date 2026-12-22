@@ -250,12 +250,11 @@ def _hybrid_search(monkeypatch, requested, ranked_ids=("002", "001"), *, embed_e
     return agent.search_node(state)["retrieval"], calls, version_id
 
 
-@pytest.mark.parametrize("requested", ["vector", "hybrid"])
-def test_path_chunks_are_ordered_by_the_ranking_and_the_mode_is_recorded(resolver, monkeypatch, requested):
-    retrieval, calls, version_id = _hybrid_search(monkeypatch, requested)
+def test_path_chunks_are_ordered_by_the_ranking_and_the_mode_is_recorded(resolver, monkeypatch):
+    retrieval, calls, version_id = _hybrid_search(monkeypatch, "hybrid")
 
     assert [c.evidence_id for c in retrieval.chunks] == [f"DOC-MOLEG-{version_id}-002", f"DOC-MOLEG-{version_id}-001"]
-    assert (retrieval.search_mode, calls) == (requested, [requested])
+    assert (retrieval.search_mode, calls) == ("hybrid", ["hybrid"])
 
 
 def test_ranking_adds_no_evidence_and_leaves_paths_and_the_verdict_alone(resolver, monkeypatch):
@@ -273,8 +272,8 @@ def test_chunks_missing_from_the_ranking_keep_their_order_at_the_end(resolver, m
     assert [c.evidence_id for c in retrieval.chunks] == [f"DOC-MOLEG-{version_id}-002", f"DOC-MOLEG-{version_id}-001"]
 
 
-@pytest.mark.parametrize("requested", [None, "graph"])
-def test_without_a_vector_request_the_order_and_mode_stay_the_graphs(resolver, monkeypatch, requested):
+@pytest.mark.parametrize("requested", [None, "graph", "vector"])
+def test_without_a_hybrid_request_the_order_and_mode_stay_the_graphs(resolver, monkeypatch, requested):
     retrieval, calls, version_id = _hybrid_search(monkeypatch, requested)
 
     assert [c.evidence_id for c in retrieval.chunks] == [f"DOC-MOLEG-{version_id}-001", f"DOC-MOLEG-{version_id}-002"]
