@@ -331,14 +331,27 @@ RULE_WORK = "LAW-IMPORT_RULE-제44조의3-ALL"
 ACT_WORK = "LAW-IMPORT_ACT-제25조의3-ALL"
 
 
-def _work(work_id, count, effective_from=date(2023, 6, 9), effective_to=None):
+_RULE_HEADS = {1: "제44조의3(기준) ① 식품의약품안전처장은", 9: "② 식품의약품안전처장은"}
+_ACT_HEADS = {1: "제25조의3(지정 및 해제) ①", 2: "1. 직접구매", 3: "2. 인터넷 구매", 4: "② 해제", 5: "③ 공개", 6: "④ 총리령"}
+
+
+def _text(work_id, n):
+    if work_id == ACT_WORK:
+        return _ACT_HEADS[n]
+    if n in _RULE_HEADS:
+        return _RULE_HEADS[n]
+    return f"{n - 1 if n < 9 else n - 9}. 호 본문"
+
+
+def _work(work_id, count, effective_from=date(2023, 6, 9), effective_to=None, texts=None):
+    texts = texts or {}
     return {
         "work_id": work_id,
         "version_id": f"{work_id}-{effective_from:%Y%m%d}",
         "effective_from": effective_from,
         "effective_to": effective_to,
         "chunks": [
-            {"doc_id": f"{work_id}-{n:03d}", "url": f"https://law/{work_id}", "text": f"{work_id} 청크 {n}"}
+            {"doc_id": f"{work_id}-{n:03d}", "url": f"https://law/{work_id}", "text": texts.get(n, _text(work_id, n))}
             for n in range(1, count + 1)
         ],
     }
@@ -411,3 +424,13 @@ def test_chunks_of_excluded_cited_articles_are_dropped_but_the_path_keeps_them()
 
     assert [c["evidence_id"] for c in rows[0]["chunks"]] == ["D-PHARM"]
     assert "LAW-FOOD_SANIT-제2조-ALL-20230101" in rows[0]["paths"][0]["node_ids"]
+
+
+def test_a_chunk_whose_head_does_not_match_the_expected_ho_is_not_added():
+    # 청크를 다시 나눠 번호가 밀리면 엉뚱한 호가 붙지 않도록, 본문 머리가 "2. "가 아니면 규칙 제2호 청크를 붙이지 않습니다.
+    shifted = [_work(RULE_WORK, 13, texts={3: "3. 밀린 호"}), _work(ACT_WORK, 6)]
+
+    ids = _chunk_ids("44조의3①-2", context=shifted)
+
+    assert f"{RULE_WORK}-003" not in ids
+    assert f"{RULE_WORK}-001" in ids

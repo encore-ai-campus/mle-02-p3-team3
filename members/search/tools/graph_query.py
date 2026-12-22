@@ -56,6 +56,9 @@ _RULE_ID = re.compile(r"^44조의3([①②])-(\d+)$")
 _RULE_PARAGRAPH = {"①": 1, "②": 9}
 # 법 제25조의3: ①(지정)은 머리·제1호·제2호, ②(해제)는 제2항, ④는 기준·절차를 총리령에 위임합니다.
 _ACT_CHUNKS = {"①": (1, 2, 3, 6), "②": (4, 6)}
+# 청크 번호에 기댄 대응이라, 청크를 다시 나누면 어긋납니다. 붙이기 전에 본문 머리가 기대한 항·호 표시와 같은지 봅니다(다르면 붙이지 않습니다).
+_ACT_PREFIX = {1: "제25조의3", 2: "1. ", 3: "2. ", 4: "② ", 6: "④ "}
+_RULE_HEAD = {1: "제44조의3", 9: "② "}
 
 
 def _date(value: Any) -> date | None:
@@ -125,17 +128,18 @@ def _context_chunks(rule_id: str, context: Sequence[dict[str, Any]], as_of: date
     paragraph, ho = match.group(1), int(match.group(2))
     base = _RULE_PARAGRAPH[paragraph]
     wanted = {
-        _RULE_WORK: {base, base + ho},
-        _ACT_WORK: set(_ACT_CHUNKS[paragraph]),
+        _RULE_WORK: {base: _RULE_HEAD[base], base + ho: f"{ho}. "},
+        _ACT_WORK: {number: _ACT_PREFIX[number] for number in _ACT_CHUNKS[paragraph]},
     }
     found: list[Evidence] = []
     for item in context:
         start, end = _date(item["effective_from"]), _date(item["effective_to"])
         if (start is not None and start > as_of) or (end is not None and as_of >= end):
             continue
-        numbers = wanted.get(item["work_id"], set())
+        prefixes = wanted.get(item["work_id"], {})
         for chunk in sorted(item["chunks"], key=lambda chunk: chunk["doc_id"]):
-            if int(chunk["doc_id"].rsplit("-", 1)[1]) in numbers:
+            prefix = prefixes.get(int(chunk["doc_id"].rsplit("-", 1)[1]))
+            if prefix is not None and chunk["text"].lstrip().startswith(prefix):
                 found.append(
                     Evidence(
                         evidence_id=chunk["doc_id"],

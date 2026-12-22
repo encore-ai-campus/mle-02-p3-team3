@@ -157,10 +157,18 @@ def period_in_question(question: str, today: date | None = None) -> tuple[date, 
 def describe_changes(retrieval: RetrievalResult, start: date, end: date) -> list[str]:
     """기간 안에서 판정 기준(성분 상태, 시행 중인 조문)이 달라진 날을 문장으로 돌려줍니다. 비어 있으면 내내 같습니다."""
 
+    # 경로가 있으면 경로의 조문 버전에 이어진 청크만 셉니다. 규칙 원문·위임 조문처럼 문맥으로만 더한 청크는 판정 근거가 아니므로,
+    # 시행일이 달라도 "적용되는 조문이 다릅니다"를 만들지 않습니다. 경로가 없는 질문(law)은 청크 전체를 그대로 봅니다.
+    on_path = {node_id for path in retrieval.paths for node_id in path.node_ids}
+    evidence = [
+        *retrieval.nodes,
+        *(chunk for chunk in retrieval.chunks if not on_path or chunk.node_id in on_path),
+    ]
+
     def basis(day: date):
         laws = frozenset(
             item.evidence_id
-            for item in [*retrieval.nodes, *retrieval.chunks]
+            for item in evidence
             if item.source == "law_article"
             and (item.effective_date is None or item.effective_date <= day)
             and (item.effective_to is None or day < item.effective_to)
