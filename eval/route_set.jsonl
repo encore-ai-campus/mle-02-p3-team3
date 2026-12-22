@@ -2,8 +2,8 @@
 {"file": "shared/data/golden_set.jsonl", "id": "g09", "kind": "판정(기간)", "question_type": "status", "used": "graph"}
 {"file": "eval/drafts/mh_ingredient_dev_seungwoo.jsonl", "id": "mhi-01", "kind": "근거(성분 Multi-hop)", "question_type": "basis", "profile": "answer", "used": "hybrid"}
 {"file": "eval/sets/verify_new20.jsonl", "id": "v01", "kind": "근거(성분 Multi-hop)", "question_type": "basis", "profile": "answer", "used": "hybrid"}
-{"file": "eval/drafts/mh_product_dev_seungwoo.jsonl", "id": "mhp-01", "kind": "제품 시작 Multi-hop", "question_type": "basis", "profile": "answer", "used": "hybrid", "note": "알려진 어긋남 가능: 설계 5.3.4는 제품명 질문을 basis로 두지만 질문 해석 지시문은 status로 분류합니다. 또 승인 안 된 원료(Agmatine) 때문에 지금 코드는 R1 보류를 냅니다."}
-{"file": "eval/drafts/mh_product_dev_seungwoo.jsonl", "id": "mhp-03", "kind": "제품 시작 Multi-hop", "question_type": "basis", "profile": "answer", "used": "hybrid", "note": "알려진 어긋남 가능: 설계 5.3.4는 제품명 질문을 basis로 두지만 질문 해석 지시문은 status로 분류합니다."}
+{"file": "eval/drafts/mh_product_dev_seungwoo.jsonl", "id": "mhp-01", "kind": "제품 시작 Multi-hop", "question_type": "status", "profile": "answer", "used": "graph", "note": "설계 5.3.4는 제품명 질문을 basis(hybrid)로 두지만, 질문 해석 지시문과 `eval/interpretation_set.jsonl`(s3)은 반입 여부 질문을 status(graph)로 분류해 기대값을 status로 적었습니다. 판정 기대 BLOCKED는 설계 5.9의 목표이며, 승인 안 된 원료(Agmatine)가 있어 지금 코드는 보류합니다."}
+{"file": "eval/drafts/mh_product_dev_seungwoo.jsonl", "id": "mhp-03", "kind": "제품 시작 Multi-hop", "question_type": "status", "profile": "answer", "used": "graph", "note": "설계 5.3.4는 제품명 질문을 basis(hybrid)로 두지만, 질문 해석 지시문과 `eval/interpretation_set.jsonl`(s3)은 반입 여부 질문을 status(graph)로 분류해 기대값을 status로 적었습니다."}
 {"file": "eval/drafts/law_general_dev_hyungeun.jsonl", "id": "gen-01", "kind": "법·제도 일반", "question_type": "law", "profile": "law_answer", "used": "hybrid"}
 {"file": "eval/drafts/law_general_dev_hyungeun.jsonl", "id": "gen-05", "kind": "법·제도 일반", "question_type": "law", "profile": "law_answer", "used": "hybrid"}
 {"file": "eval/drafts/no_evidence_dev_hyungeun.jsonl", "id": "noe-01", "kind": "미확인 성분", "question_type": "status", "profile": "hold_gate1", "used": null}
