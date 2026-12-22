@@ -62,24 +62,37 @@ def _ymd(s: str) -> date:
 
 
 def _past_versions(path: Path, current: list[ArticleVersion]) -> list[ArticleVersion]:
-    """manifest의 과거 버전을 ArticleVersion으로 바꾼다. 현재 버전과 구간이 이어지지 않으면 적재하지 않고 멈춘다."""
+    """manifest의 과거 버전을 ArticleVersion으로 바꾼다.
+
+    한 조문의 과거 버전은 시작일 순으로 서로 이어지고(앞의 종료일 = 다음의 시작일), 마지막은 현재 버전 시행일에서
+    끝나야 한다. 겹치거나 비면 적재하지 않고 멈춘다.
+    """
     by_id = {v.version_id: v for v in current}
     past: list[ArticleVersion] = []
+    current_of: dict[str, ArticleVersion] = {}
     for entry in json.loads(path.read_text(encoding="utf-8")):
-        vid = entry["version_id"]
+        vid, work_id = entry["version_id"], entry["work_id"]
         start, end = date.fromisoformat(entry["effective_from"]), date.fromisoformat(entry["effective_to"])
         now = by_id.get(entry["current_id"])
-        if now is None or now.work_id != entry["work_id"]:
+        if now is None or now.work_id != work_id:
             raise ValueError(f"과거 버전 {vid}의 현재 버전 {entry['current_id']}이 articles.json에 없습니다")
-        if end != now.effective_from:
-            raise ValueError(f"과거 버전 {vid}의 종료일 {end}이 현재 버전 시행일 {now.effective_from}과 이어지지 않습니다")
+        if current_of.setdefault(work_id, now) is not now:
+            raise ValueError(f"조문 {work_id}의 과거 버전이 서로 다른 현재 버전을 가리킵니다")
         if not start < end:
             raise ValueError(f"과거 버전 {vid}의 시작일 {start}이 종료일 {end}보다 이르지 않습니다")
-        if vid != f"{entry['work_id']}-{start:%Y%m%d}":
+        if vid != f"{work_id}-{start:%Y%m%d}":
             raise ValueError(f"과거 버전 ID {vid}가 조문과 시작일에서 만든 값과 다릅니다")
         if vid in by_id or any(v.version_id == vid for v in past):
             raise ValueError(f"과거 버전 ID가 중복됩니다: {vid}")
-        past.append(ArticleVersion(vid, entry["work_id"], start, end, entry["text"], entry["title"]))
+        past.append(ArticleVersion(vid, work_id, start, end, entry["text"], entry["title"]))
+    for work_id, now in current_of.items():
+        chain = sorted((v for v in past if v.work_id == work_id), key=lambda v: v.effective_from)
+        for earlier, later in zip(chain, chain[1:] + [now], strict=True):
+            if earlier.effective_to != later.effective_from:
+                raise ValueError(
+                    f"과거 버전 {earlier.version_id}의 종료일 {earlier.effective_to}이 "
+                    f"다음 버전 {later.version_id}의 시행일 {later.effective_from}과 이어지지 않습니다(겹치거나 빕니다)"
+                )
     return past
 
 

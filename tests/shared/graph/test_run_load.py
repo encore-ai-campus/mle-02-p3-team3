@@ -172,7 +172,8 @@ def test_with_law_dry_run_reports_skipped_rules_without_driver(monkeypatch, caps
 
 
 def test_with_law_write_runs_law_after_bundle_and_counts(stub_bundle, monkeypatch, capsys, law_data):
-    monkeypatch.setattr(run_load, "build_law", lambda **_: law_data)
+    built = []
+    monkeypatch.setattr(run_load, "build_law", lambda **kw: built.append(kw) or law_data)
     order = []
     driver = FakeDriver()
     monkeypatch.setattr(
@@ -194,6 +195,7 @@ def test_with_law_write_runs_law_after_bundle_and_counts(stub_bundle, monkeypatc
     )
     assert code == 0
     assert order == ["bundle", ("law", True)]
+    assert built == [{"past_versions": run_load.PAST_VERSIONS}]  # 쓰기 경로도 manifest를 넘긴다
     out = capsys.readouterr().out
     assert "'Article': 10" in out and "BASED_ON_skipped" in out
     assert driver.closed
