@@ -9,8 +9,8 @@
 >
 > | 구분 | 상태 |
 > | --- | --- |
-> | ✅ 구현됨 | 공통 State 계약, Neo4j 스키마와 적재 스크립트, 검증 Gate 1·2(R1~R7)와 law 관문, 입력·출력 레일(키워드 규칙 + LLM 점검 층, 점검 층은 기본 꺼짐, 입력 2층은 질의 분석과 동시에 실행), 질문 해석(LLM), Supervisor 정책(화면에서 항상 켜짐, LLM 사용 시 LLM이 고르고 아니면 규칙표, 고른 검색 방식대로 실행했는지 trace에 기록), 조문 청크 임베딩·벡터 인덱스와 vector·hybrid 검색, 근거 질문의 상위 법 조문 주장과 Gate 2 대조, Gate 2 근거 부족 시 재검색, law Writer(기본 꺼짐), 성분명 후보 안내, Langfuse 추적, 골든셋 문항과 평가 실행기, 최소 Streamlit 화면 |
-> | 🔧 진행 중 | 제품-성분 연결을 Aura에서 읽는 검색, RAGAS 측정 코드(리뷰 중), 평가셋 확장, 측정 |
+> | ✅ 구현됨 | 공통 State 계약, Neo4j 스키마와 적재 스크립트, 검증 Gate 1·2(R1~R7)와 law 관문, 입력·출력 레일(키워드 규칙 + LLM 점검 층, 점검 층은 기본 꺼짐, 입력 2층은 질의 분석과 동시에 실행, NeMo Guardrails 연결: 1층은 항상, 2층은 `RAIL_ENGINE=nemo`로 선택), 질문 해석(LLM), Supervisor 정책(화면에서 항상 켜짐, LLM 사용 시 LLM이 고르고 아니면 규칙표, 고른 검색 방식대로 실행했는지 trace에 기록), 조문 청크 임베딩·벡터 인덱스와 vector·hybrid 검색, 근거 질문의 상위 법 조문 주장과 Gate 2 대조, Gate 2 근거 부족 시 재검색, law Writer(기본 꺼짐), 성분명 후보 안내, Langfuse 추적, 골든셋 문항과 평가 실행기, RAGAS 측정 실행기(답변 유형별 지표, 판정 반복), 최소 Streamlit 화면 |
+> | 🔧 진행 중 | 제품-성분 연결을 Aura에서 읽는 검색, 평가셋 확장, 시험용 문항 측정 |
 > | ⏳ 예정 | 멀티홉 경로 검색 확장, 시험용 문항 측정과 RAGAS 평가 결과, 비교 실험 |
 >
 > 일정: 12/21 중간 점검(CP3) → 12/23 코드 프리즈 → 12/24 v1.0.
@@ -121,7 +121,7 @@ flowchart TB
 | 에이전트 흐름 | LangGraph (Supervisor, 재시도·보류 라우팅) |
 | LLM / 임베딩 | OpenAI GPT (질문 해석·law Writer·레일 점검, 모두 선택 사항), 임베딩 text-embedding-3-small(1536차원) |
 | 가드레일 / 추적 | 키워드 규칙 + LLM 점검 입력·출력 레일, Langfuse Cloud (Hobby 플랜: 사용자 2명, 기록 조회 30일) |
-| 평가 | pytest, ruff, 골든셋 실행기, RAGAS 연결(결과는 측정 후) |
+| 평가 | pytest, ruff, 골든셋 실행기, RAGAS 연결(개발용 문항 측정 완료, 시험용 결과는 측정 후) |
 | 앱 | Streamlit (최소 시연 화면) |
 | 협업 | GitHub (브랜치 · PR · 리뷰), Notion |
 
