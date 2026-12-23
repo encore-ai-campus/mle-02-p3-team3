@@ -4,10 +4,13 @@ Streamlit과 LLM을 쓰지 않습니다. 답변 문장은 다시 쓰지 않습�
 여기서는 State에 이미 있는 값(검색 방식, 결정 기록, 근거의 URL·시행일)만 읽어 보여 줄 모양으로 바꿉니다.
 """
 
-from collections.abc import Iterable
+import json
+import re
+from collections.abc import Iterable, Mapping
+from pathlib import Path
 from typing import Any
 
-from shared.answer import source_label
+from shared.answer import article_label, source_label
 from shared.contracts.schemas import Evidence
 
 MODE_LABELS = {"graph": "그래프", "vector": "벡터", "hybrid": "결합"}
@@ -71,11 +74,95 @@ def cited_sources(draft: Any) -> list[dict[str, str | None]]:
             continue
         seen.add(evidence_id)
         effective = _get(evidence, "effective_date")
-        sources.append(
-            {
-                "label": source_label(Evidence.model_validate(evidence) if isinstance(evidence, dict) else evidence),
-                "url": _get(evidence, "url"),
-                "effective_date": effective.isoformat() if hasattr(effective, "isoformat") else effective,
+        source = {
+            "label": source_label(Evidence.model_validate(evidence) if isinstance(evidence, dict) else evidence),
+            "url": _get(evidence, "url"),
+            "effective_date": effective.isoformat() if hasattr(effective, "isoformat") else effective,
+        }
+        # 조문 버전 ID를 알면 "식품위생법 제2조"처럼 법령 이름으로 보입니다.
+        if name := article_label(_get(evidence, "node_id") or evidence_id):
+            source["label"] = name
+        # 규칙(호) 근거는 그래프 노드라 URL이 비어 있습니다. 법령 원천의 현행 시행규칙 주소와 시행일로 채웁니다.
+        if not source["url"] and (rule := rule_text(evidence_id)):
+            source = {
+                "label": f"{rule_name(evidence_id)} (현행 조문)",
+                "url": rule["url"],
+                "effective_date": rule["effective_from"],
             }
-        )
+        sources.append(source)
     return sources
+
+
+ARTICLES_PATH = Path(__file__).resolve().parents[1] / "shared/data/raw/law/articles.json"
+_NODE_ID = re.compile(r"(ING-\d+|MFDS-PRD-[0-9A-Za-z\-]*\d)([은이])?")
+_RULE_ID = re.compile(r"(\d+조(?:의\d+)?)([①-⑳])-(\d+)")
+_VERSION_ID = re.compile(r"LAW-[A-Z_]+-제\d+조(?:의\d+)?-ALL-\d{8}")
+_BRACKET_ID = re.compile(r"\s?\((?:DOC-[0-9A-Za-z\-]+|LAW-[A-Z_]+-제\d+조(?:의\d+)?-ALL-\d{8})\)")
+_JOSA = {"은": ("은", "는"), "이": ("이", "가")}
+
+
+def with_josa(name: str, josa: str) -> str:
+    """이름 뒤에 붙일 조사("은"·"이")를 받침에 맞춰 고릅니다. 한글로 끝나지 않으면 "은(는)"처럼 둘 다 적습니다."""
+    with_batchim, without = _JOSA[josa]
+    last = name[-1]
+    if not "가" <= last <= "힣":
+        return f"{with_batchim}({without})"
+    return with_batchim if (ord(last) - ord("가")) % 28 else without
+
+
+def rule_name(rule_id: str) -> str:
+    """"44조의3①-2"를 "시행규칙 제44조의3 제1항 제2호"로 씁니다. 형식이 다르면 그대로 둡니다."""
+    match = _RULE_ID.fullmatch(rule_id)
+    if match is None:
+        return rule_id
+    article, paragraph, item = match.groups()
+    return f"시행규칙 제{article} 제{ord(paragraph) - ord('①') + 1}항 제{item}호"
+
+
+def readable(text: str, names: Mapping[str, str]) -> str:
+    """화면에 보이는 문장의 내부 번호를 이름으로 바꿉니다. 판정과 검증이 끝난 문장에만 씁니다.
+
+    이름을 모르는 번호는 그대로 둡니다. 지어내지 않습니다.
+    """
+
+    def node(match: re.Match) -> str:
+        name = names.get(match[1])
+        if name is None:
+            return match[0]
+        return name + (with_josa(name, match[2]) if match[2] else "")
+
+    text = _BRACKET_ID.sub("", text)
+    text = _NODE_ID.sub(node, text)
+    text = _VERSION_ID.sub(lambda m: article_label(m[0]) or m[0], text)
+    # "규칙 44조의3①-2의"는 "규칙 시행규칙 …"으로 겹치지 않게 앞의 "규칙"을 함께 바꿉니다.
+    return re.sub(rf"(?:(?<![가-힣])규칙 )?({_RULE_ID.pattern})", lambda m: rule_name(m[1]), text)
+
+
+def rule_text(rule_id: str, path: Path = ARTICLES_PATH) -> dict[str, str] | None:
+    """규칙(호)의 원문을 법령 원천에서 잘라 옵니다. 원천이 없거나 그 호를 못 찾으면 None입니다(요약하거나 지어내지 않습니다)."""
+    match = _RULE_ID.fullmatch(rule_id)
+    if match is None:
+        return None
+    article, paragraph, item = match.groups()
+    try:
+        rows = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    for row in rows:
+        if row.get("law_key") != "IMPORT_RULE" or row.get("article") != f"제{article}":
+            continue
+        inside = False
+        for line in row.get("text", "").splitlines():
+            # ①항은 조 제목과 같은 줄에서 시작합니다("제44조의3(…) ① …").
+            if line.startswith(paragraph) or (line.startswith("제") and f") {paragraph}" in line):
+                inside = True
+            elif inside and line[:1] and "①" <= line[0] <= "⑳":
+                return None
+            elif inside and line.startswith(f"{item}. "):
+                day = row.get("effective_from", "")
+                return {
+                    "text": line,
+                    "url": row.get("url", ""),
+                    "effective_from": f"{day[:4]}-{day[4:6]}-{day[6:]}" if len(day) == 8 else "",
+                }
+    return None

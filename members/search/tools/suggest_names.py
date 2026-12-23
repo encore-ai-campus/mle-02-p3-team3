@@ -118,3 +118,62 @@ def suggest_for_question(question: str) -> list[str]:
         return suggest_ingredient_names(question, agent._resolver())
     except (OSError, ValueError):
         return []
+
+
+def named_ingredient(question: str, resolver: EntityResolver) -> str | None:
+    """질문에 정확히 적힌 승인 성분이 하나뿐이면 대조표에 등록된 이름을 돌려줍니다. 둘 이상이거나 없으면 None입니다.
+
+    "우슬(꽃)"처럼 부위가 붙은 이름은 떼지 않습니다. "우슬"이라고 적었어도 사용자가 "우슬(꽃)"이 맞는지 보고 확인합니다.
+
+    화면의 "이 성분을 물으신 건가요?" 확인에만 씁니다. 여기서 확정하지 않고, 사용자가 확인하면 새 질문으로 처음부터 검사합니다.
+    """
+    text = normalize_name(question)
+    found = {
+        key: entity_id
+        for key, entity_id in _keys(resolver).items()
+        if len(key) >= (4 if key.isascii() else 2) and key in text
+    }
+    # "요힘빈"처럼 더 긴 이름 안에 든 짧은 이름은 빼고 셉니다.
+    ids = {entity_id for key, entity_id in found.items() if not any(key != other and key in other for other in found)}
+    if len(ids) != 1:
+        return None
+    name = resolver.ingredients[ids.pop()]["name"].split("*")[0].strip()
+    # 법 조항 설명은 떼고 부위 표시는 남깁니다. 짧은 이름이 대조표에 없으면(예: 대마) 등록된 이름을 그대로 씁니다.
+    short = display_name(name)
+    known = resolver.ingredient_names.keys() | resolver.ingredient_aliases.keys()
+    return short if "「" in name and normalize_name(short) in known else name
+
+
+def names_listed_ingredient(question: str, resolver: EntityResolver) -> bool:
+    """질문에 대조표의 이름(검수 대기 포함)이 하나라도 적혀 있는지 봅니다."""
+    text = normalize_name(question)
+    return any(len(key) >= (4 if key.isascii() else 2) and key in text for key in _known_names(resolver))
+
+
+def is_released(name: str, resolver: EntityResolver) -> bool:
+    """지정이 해제된 성분의 이름인지 봅니다(원천의 목록 상태 N).
+
+    해제 성분은 잘못 확정하면 "반입차단 목록에 해당 없음"이 나가므로, 화면이 확인 버튼을 두지 않습니다.
+    """
+    key = normalize_name(name)
+    return any(
+        ingredient.get("source_listing_status") == "N"
+        for entity_id, ingredient in resolver.ingredients.items()
+        if _keys(resolver).get(key) == entity_id
+    )
+
+
+def name_in_question(question: str) -> tuple[str | None, bool, bool]:
+    """(적혀 있는 성분 이름, 목록의 이름이 적혀 있는지, 그 성분이 해제 성분인지)입니다.
+
+    원천 파일을 읽지 못하면 안내를 빼도록 (None, True, False)입니다.
+    """
+    from members.search import agent
+
+    try:
+        resolver = agent._resolver()
+        name = named_ingredient(question, resolver)
+        released = name is not None and is_released(name, resolver)
+        return name, names_listed_ingredient(question, resolver), released
+    except (OSError, ValueError):
+        return None, True, False
