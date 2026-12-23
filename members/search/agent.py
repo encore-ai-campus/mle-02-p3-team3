@@ -130,6 +130,18 @@ _OTHER_SUBSTANCE_BEFORE = re.compile(
     rf"(?<![a-z0-9])(?!{_ENGLISH_FILLER}\s*$)[0-9]*\-?[a-z][a-z0-9\-]*{_NAME_SEPARATORS}$"
 )
 
+# 제품명은 뒤에 판·종류를 나타내는 말이 붙거나, 묻는 것이 그 제품이 아니면 목록의 그 제품이 아닐 수 있습니다.
+_OTHER_EDITION = (
+    r"(?:플러스|프로|맥스|골드|실버|블랙|화이트|울트라|슈퍼|엑스트라|포르테|스트롱|라이트|미니|프리미엄|디럭스|나이트|데이|키즈|"
+    r"에디션|버전|시즌|리뉴얼|개정|신제품|신형|구형|후속|시리즈|라인|세트)"
+)
+_OTHER_PRODUCT_NEXT = re.compile(rf"^\s*(?:[&+]|{_OTHER_EDITION})|^\s*(?:[가-힣]+\s*)?(?:맛|향)(?=$|[^가-힣]|이|만|의|은|을)")
+_OTHER_PRODUCT_AFTER = re.compile(
+    r"다른\s*(?:제품|상품|거|것|건|걸|게|영양제|보충제|맛|종류|회사|브랜드|버전)|아니(?:라|고)|아닌|"
+    r"짝퉁|가품|가짜|모조|복제|카피|유사품|후속|리뉴얼|케이스|빈\s*(?:병|통|용기|캡슐)|(?:만든|만드는|파는)\s*(?:회사|곳|데|업체|브랜드)|제조사"
+)
+_OTHER_PRODUCT_BEFORE = re.compile(rf"(?:^|\s)(?:{_OTHER_EDITION}|뉴|네오|신|구|가짜|짝퉁)\s*$|[&+]\s*$")
+
 
 # 해석 없이 규칙만으로 확정할 때 이름 앞에 올 수 있는 자리입니다.
 _CLEAR_START = re.compile(
@@ -202,6 +214,43 @@ def _interpreted_ids(
         else:
             unresolved.append(name)
     return found, unresolved
+
+
+def _interpreted_product(question: str, interpretation: Interpretation, resolver: EntityResolver) -> str | None:
+    """질문 해석이 뽑은 제품명을 목록의 제품 ID 하나로 바꿉니다. 말투는 가리지 않고, 조금이라도 다른 제품일 수 있으면 None입니다.
+
+    - 이름이 질문에 그대로 있고 목록의 제품 하나와 같아야 합니다. 성분 이름과도 같으면 무엇을 묻는지 몰라 쓰지 않습니다.
+    - 이름을 뺀 나머지에 다른 제품이 또 적혀 있으면 쓰지 않습니다(두 제품 비교, "A 말고 B").
+    - 해제된 성분이 연결된 제품은 쓰지 않습니다. 잘못 확정하면 "차단 대상 아님"으로 나갈 수 있어 정해진 끝말로만 확정합니다.
+    """
+    if interpretation.failed or len(interpretation.products) != 1:
+        return None
+    key = normalize_name(interpretation.products[0])
+    ids = resolver.product_names.get(key, set())
+    if len(ids) != 1 or key in resolver.ingredient_names or key in resolver.ingredient_aliases:
+        return None
+    product_id = next(iter(ids))
+    if any(resolver.ingredients[i].get("released_at") for i in resolver.approved(product_id)[0]):
+        return None
+    # 목록에 있는 더 긴 이름이 질문에 적혀 있으면("Calm"과 "Calm Kids") 해석이 이름을 잘라 읽은 것입니다.
+    compact = normalize_name(question)
+    if any(key in name and name != key and name in compact for name in resolver.product_names):
+        return None
+    query = unicodedata.normalize("NFKC", question).casefold()
+    spelling = re.compile(_NAME_SEPARATORS.join(map(re.escape, key)))
+    found = list(spelling.finditer(query))
+    if not found:
+        return None
+    for at in found:
+        before, after = query[: at.start()], re.sub(r"""^\s*["'”’)\]]+""", "", query[at.end():])
+        if not _clearly_named(query, at.start(), at.end()):
+            return None
+        if _OTHER_PRODUCT_BEFORE.search(before) or _OTHER_PRODUCT_NEXT.search(after) or _OTHER_PRODUCT_AFTER.search(after):
+            return None
+    rest = spelling.sub(" , ", query)
+    if any(item["kind"] == "제품" and item["tier"] <= 3 for item in resolve_entity(rest, resolver)):
+        return None
+    return product_id
 
 
 def _all_confirmed(name: str, confirmed: set[str], resolver: EntityResolver) -> bool:
@@ -544,6 +593,10 @@ def _identify(question: str, state, resolver: EntityResolver) -> _Identified:
     # 글자 매칭이 이미 확정한 성분의 이름은 뒤따르는 말 때문에 위에서 못 바꿨어도 확인 못 한 이름이 아닙니다.
     unresolved = [name for name in unresolved if not _all_confirmed(name, positive_ids, resolver)]
     positive_ids |= interpreted_ids - negated_ids - covered_ids
+    product_id = _interpreted_product(question, interpretation, resolver)
+    if product_id:
+        # 해석이 제품명을 성분 칸에도 적으면, 제품으로 확정한 이름이므로 확인 못 한 성분으로 세지 않습니다.
+        unresolved = [name for name in unresolved if normalize_name(name) != normalize_name(interpretation.products[0])]
     # 해석이 불확실·제외로 본 이름과 대조표에서 찾지 못한 이름은 버리지 않고 R1 근거로 넘깁니다.
     doubtful = [*unresolved, *interpretation.unclear, *interpretation.excluded]
     if interpretation.failed:
@@ -552,6 +605,10 @@ def _identify(question: str, state, resolver: EntityResolver) -> _Identified:
         item for item in resolve_entity(question, resolver)
         if item["kind"] != "성분" or item["id"] not in covered_ids
     ]
+    if product_id:
+        # 짧은 이름의 다른 제품은 이 이름 안에서 걸린 것이라 뺍니다(나머지 글자에 다른 제품이 없음을 위에서 봤습니다).
+        named = next(i for i in resolve_entity(resolver.products[product_id]["name"], resolver) if i["id"] == product_id)
+        candidates = [{**named, "tier": 3, "confirmed": True}, *(item for item in candidates if item["kind"] != "제품")]
     if not interpretation.products:
         # "5-HTP"처럼 성분과 이름이 같은 제품이 있어도, 해석이 제품으로 보지 않았고 그 제품의 성분도 같으면 성분 질문입니다.
         asked = {normalize_name(name) for name in interpretation.included}
