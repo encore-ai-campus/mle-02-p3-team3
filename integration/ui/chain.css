@@ -1,0 +1,19 @@
+.path { position: relative; font-family: var(--st-font); color: var(--st-text-color); }
+button {
+  display: inline-flex; margin: 0 0 14px; padding: 5px 14px; border-radius: 999px; cursor: pointer; font: inherit; font-size: .85rem;
+  color: #B9CDC4; background: transparent; border: 1px solid #2A453A;
+}
+button:hover { border-color: #1FBF7A; color: #fff; }
+button:focus-visible { outline: 2px solid #6FE3B2; outline-offset: 2px; }
+ol { list-style: none; margin: 0; padding: 0; }
+li { position: relative; padding: 0 0 22px 28px; line-height: 1.5; word-break: keep-all; overflow-wrap: anywhere; animation: on .4s ease-out var(--delay) both; }
+li::before { content: ""; position: absolute; left: 0; top: 5px; width: 13px; height: 13px; border-radius: 50%; background: #1FBF7A; box-shadow: 0 0 16px #1FBF7A; }
+li:not(:last-child)::after {
+  content: ""; position: absolute; left: 5.5px; top: 21px; bottom: -4px; width: 2px; background: #2A8A62; transform-origin: top;
+  animation: grow .26s linear var(--delay) both;
+}
+li:last-child { padding-bottom: 4px; }
+.off li, .off li::after { animation: none; }
+@keyframes on { from { opacity: .18; } to { opacity: 1; } }
+@keyframes grow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@media (prefers-reduced-motion: reduce) { li, li:not(:last-child)::after { animation: none; } }

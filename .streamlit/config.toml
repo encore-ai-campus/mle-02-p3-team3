@@ -1,0 +1,27 @@
+[client]
+toolbarMode = "minimal"
+
+# 화면 색과 글꼴입니다. 저장소 루트에서 `streamlit run`을 실행할 때 읽힙니다.
+[theme]
+base = "dark"
+primaryColor = "#1FBF7A"
+backgroundColor = "#030706"
+secondaryBackgroundColor = "#0C1714"
+textColor = "#E4EEE9"
+linkColor = "#6FE3B2"
+borderColor = "#22352E"
+codeBackgroundColor = "#07100D"
+codeTextColor = "#9DB8AC"
+redColor = "#FF5B4D"
+yellowColor = "#E9B44C"
+greenColor = "#2BE08F"
+blueColor = "#8FB4C9"
+font = "'Noto Sans KR':https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap"
+baseRadius = "14px"
+headingFontWeights = [900, 700, 700, 600, 600, 600]
+showSidebarBorder = false
+paddingTop = "1.5rem"
+
+[theme.sidebar]
+backgroundColor = "#060D0B"
+secondaryBackgroundColor = "#0F1D18"
