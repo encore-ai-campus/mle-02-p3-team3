@@ -41,6 +41,8 @@ picks: answerable이 true일 때만 채운다(최대 {MAX_EXPLANATIONS}개). fal
   chunk_id: 목록에 있는 chunk_id만 쓴다. 지어내지 않는다.
   from_segment, to_segment: 근거가 되는 문장 조각 번호(둘 다 포함). 한 조각이면 같은 번호. 최대 {MAX_SEGMENTS_PER_PICK}조각까지 잇는다.
   explanation: 그 구절을 풀어 쓴 한 문장({MAX_SENTENCE_CHARS}자 이내). 구절에 없는 숫자·조문 번호·기관·예외를 더하지 않는다. 반입 가능 여부를 판단하지 않는다.
+    explanation에는 그 pick이 고른 구절에 있는 낱말과 내용만 쓴다. 구절이 "제1호"처럼 다른 호를 번호로만 가리키면, 설명도 번호로만 말한다.
+    그 호가 무엇인지 답에 필요하면 그 호의 청크를 따로 pick으로 골라, 그 pick의 설명에서 말한다.
 억지로 채우지 않는다. 확신이 없으면 answerable을 false로 한다."""
 
 
