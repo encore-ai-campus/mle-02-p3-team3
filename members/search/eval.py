@@ -69,7 +69,11 @@ def _retrieved_path_node_ids(state: GraphState) -> Sequence[Iterable[str]] | Non
     retrieval = state.get("retrieval")
     if retrieval is None:
         return None
-    return [path.node_ids for path in retrieval.paths]
+    if retrieval.paths:
+        return [path.node_ids for path in retrieval.paths]
+    # 법령 질문은 경로 없이 조문 청크만 찾습니다. 앞 5개 청크의 조문 버전을 한 결과로 봅니다.
+    versions = [chunk.node_id for chunk in retrieval.chunks[:5] if chunk.source == "law_article" and chunk.node_id]
+    return [versions] if versions else []
 
 
 METRICS = {

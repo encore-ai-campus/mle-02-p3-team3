@@ -5,7 +5,7 @@ import pytest
 from eval.golden import GoldenItem
 from eval.metrics import discover_metrics
 from members.search.eval import hit_at_k, make_hit_at_k_metric
-from shared.contracts.schemas import EvidencePath, RetrievalResult
+from shared.contracts.schemas import Evidence, EvidencePath, RetrievalResult
 
 
 def test_hit_at_k_hits_when_one_result_has_every_expected_id():
@@ -73,3 +73,12 @@ def test_metric_factory_uses_the_supplied_comparison_fields():
 
 def test_search_hit_metric_is_discoverable():
     assert "hit_at_5_path_ids" in discover_metrics(agents=("search",)).metrics
+
+
+def test_search_hit_metric_uses_law_chunk_versions_when_there_are_no_paths():
+    version = "LAW-T-제1조-ALL-20260930"
+    chunk = Evidence(evidence_id="DOC-MOLEG-aaaaaaaaaaaa-001", source="law_article", text="t", node_id=version)
+    item = GoldenItem(question="q", ground_truth="a", expected_status="ANSWERED", expected_path=[version])
+    state = {"retrieval": RetrievalResult(entities=[], match_tier=None, chunks=[chunk], paths=[])}
+
+    assert discover_metrics(agents=("search",)).metrics["hit_at_5_path_ids"](item, state) == 1.0

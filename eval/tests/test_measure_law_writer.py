@@ -28,7 +28,7 @@ def test_context_has_gold_and_is_deterministic():
     evidence, keys = m.build_evidence()
     first = m.pick_context(items["l8"], evidence, keys)
     assert [c.evidence_id for c in first] == [c.evidence_id for c in m.pick_context(items["l8"], evidence, keys)]
-    assert len(first) == m.MAX_CHUNKS_IN_PROMPT
+    assert len(first) == m.CONTEXT_CHUNKS
     assert m.gold_ids(items["l8"], keys) & {c.evidence_id for c in first}
 
 

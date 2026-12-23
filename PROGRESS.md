@@ -47,7 +47,7 @@
 - [x] M5 평가 실행기 뼈대(RAGAS 연결 전) | 12/14
 - [x] M5 RAGAS 연결(의존성·측정 실행기) (#137) | 12/22
 - [x] M5 RAGAS 측정 설계 보강: 답변 유형별 지표, 거절·보류 실패 분리, 판정 반복, 지표 검증 (#164) | 12/22
-- [ ] M5 RAGAS 시험용 문항 측정과 `docs/ragas_report.md` 작성: 개발용 결과 초안은 #177, 시험용은 프리즈 뒤 한 번 | 12/23
+- [x] M5 RAGAS 시험용 문항 측정(19문항 1회)과 `docs/ragas_report.md` 작성 | 12/23
 
 ### M6 Guardrails
 
@@ -64,8 +64,8 @@
 - [x] M7 화면에서 Supervisor 항상 켜기(LLM 사용 시 LLM이 고름), 질문 분해 결정·검색 방식 불일치 trace 기록 | 12/22
 - [x] M7 결정 ③을 Gate 2 근거 부족 재검색까지 넓힘(#153), 결정 실행 여부 trace 점수(#152), trajectory 기대 경로 확장(#157) | 12/22
 - [x] M7 R1 보류 문항(g05~g08)의 trajectory 기대 유형을 `hold_gate1`로 바로잡음(#180) | 12/22
-- [ ] M7 실제 trace로 일치율 2차 측정: 규칙표 Supervisor 1차(골든 16문항, trace 21개)는 `docs/trajectory.md`(#177), LLM Supervisor 2차와 최종 코드 재측정은 12/23 | 12/23
-- [ ] M7 trajectory 리포트 `docs/trajectory.md` (선택, 가산점): 초안 #177, 최종본은 12/23 | 12/23
+- [ ] M7 실제 trace로 일치율 2차 측정: 규칙표 Supervisor는 12/22 1차와 12/23 `2412555` 재측정(골든 16/16)까지 `docs/trajectory.md`에 있음. LLM Supervisor 2차는 측정 전 | 12/23
+- [x] M7 trajectory 리포트 `docs/trajectory.md` (선택, 가산점) | 12/23
 
 ### M8 Streamlit · README
 
@@ -85,14 +85,16 @@
 - Guardrails 명세서: docs/guardrails.md
 - 보류 사유 R1~R7 시험 표: docs/hold_reasons_tests.md
 - 경로 테스트 표: docs/route_tests.md
-- RAGAS 품질 평가 리포트(초안): docs/ragas_report.md
-- Trajectory 디버깅 리포트(초안): docs/trajectory.md
+- RAGAS 품질 평가 리포트: docs/ragas_report.md
+- Trajectory 디버깅 리포트: docs/trajectory.md
 
-> RAGAS 리포트와 trajectory는 12/22 개발용 결과만 담은 초안이고, 시험용 측정은 프리즈 뒤에 채웁니다.
+> RAGAS 리포트는 개발용 결과와 12/23 시험용 19문항 1회 결과를, trajectory는 12/22·12/23 결과를 담고 있습니다.
 
 ## 일지
 
 ### 12/23
+
+- 시험용 19문항을 `2412555` 코드로 한 번 쟀습니다(그 뒤 #194로 법령 검색과 법령 답 지시문이 바뀌었고 다시 재지 않았습니다. 판정 상태 16/19, 보류 7/7, 근거 경로 3/10). 골든 16문항 경로 일치는 16/16입니다. 결과와 한계는 `docs/ragas_report.md` 3.4, `docs/trajectory.md` 4.3에 있습니다.
 
 - 버전을 `1.0.0rc1`로 올렸습니다(#186).
 - Aura CONTAINS 대조 스위치(#184), 경로 테스트 표(#185), 호출 상한 협의안(#176), 보류 사유 시험 표 보완(#182), 검증 기록(#187)을 병합했습니다.

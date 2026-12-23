@@ -77,6 +77,16 @@ uv run python -m eval.measure_rails <파일들> --out report.json              #
 - 2층 결과는 `LLM 실패`가 0건일 때만 씁니다. 실패는 통과로 처리되므로 실패가 있으면 차단률이 낮게 나옵니다.
 - I6(주제 밖)은 2층에서만 잡으므로 1층만 돌리면 0으로 나오는 것이 정상입니다. O6(법령 관문 L3)은 이 측정 범위 밖이라 따로 셉니다.
 
+## 할루시네이션 점검
+
+    uv run python -m eval.inject_hallucinations                       # 거짓 답을 관문에 주입 (LLM·DB 호출 없음)
+    uv run --env-file .env python -m eval.compare_no_gate \
+        --golden shared/data/golden_set.jsonl eval/drafts/no_evidence_dev_hyungeun.jsonl --out eval/reports/no_gate.json
+
+- `compare_no_gate`는 실제 OpenAI 호출입니다. 12/23 측정은 우리 시스템 94회, 관문 없는 쪽 22회였습니다(상한 150 · 30).
+- 측정 설정: `RAIL_ENGINE=code`, `INPUT_RAIL_LLM=1`, `OUTPUT_RAIL_LLM=1`, `PRODUCT_LINKS_BULK=1`. `RAIL_ENGINE=nemo`이면 호출을 다 세지 못하므로 쓰지 않습니다.
+- `holdout` 표시가 있는 문항이 섞이면 멈춥니다. 결과와 한계는 [README 3장](../README.md)에 있습니다.
+
 ## 리포트
 
 `meta`(골든셋, 문항 수, 반복, 파이프라인, 시작 시각), `summary`(지표별 `n`, `mean`, `std`, `total`, `per_repeat_mean`),

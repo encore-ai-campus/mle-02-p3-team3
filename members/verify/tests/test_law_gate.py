@@ -446,6 +446,16 @@ def test_gate2_node_answers_law_question_not_r1(monkeypatch):
     assert verdict.status == "ANSWERED", verdict
 
 
+@pytest.mark.parametrize("node", [gate1_node, gate2_node])
+def test_law_question_about_future_date_is_held_r4(monkeypatch, node):
+    monkeypatch.setattr(check_law_module, "approved_names", lambda: NAMES)
+    state = _state()
+    state["draft"] = draft_of([explanation()], state["retrieval"])
+    state["as_of"] = date(2028, 3, 1)
+    verdict = node(state, today=AS_OF)["verdict"]
+    assert verdict.status == "HOLD" and verdict.hold_reasons == [ReasonCode.R4]
+
+
 def test_gate2_node_merges_stale_warning_with_url_warning(monkeypatch):
     monkeypatch.setattr(check_law_module, "approved_names", lambda: NAMES)
     state = _state(retrieval_=retrieval(chunk(url=None, source_updated_at=date(2025, 1, 1))))

@@ -1002,6 +1002,43 @@ def test_gate1_before_draft_still_retries_or_holds(state):
     assert (last.status, last.hold_reasons) == ("HOLD", [ReasonCode.R2])
 
 
+# --- 오지 않은 날짜 ---------------------------------------------------------------
+
+
+@pytest.mark.parametrize("node", [gate1_node, gate2_node])
+@pytest.mark.parametrize("changes", [{}, {"valid_to": D("2024-04-15")}], ids=["designated", "revoked"])
+def test_future_as_of_is_held_r4_not_answered(state, node, changes):
+    """앞으로 지정되거나 해제될 수 있어, 지금 데이터로 미래의 상태를 확정하지 않습니다."""
+    _with_paths(state, [_edge(state, valid_from=D("2023-07-03"), **changes)])
+    state["as_of"] = D("2028-03-01")
+
+    verdict = node(state, today=D("2026-12-23"))["verdict"]
+
+    assert verdict.status == "HOLD" and verdict.hold_reasons == [ReasonCode.R4]
+    assert "2028-03-01" in verdict.message and "2026-12-23" in verdict.message
+
+
+def test_as_of_today_is_not_future(state):
+    assert verify_node(state, today=state["as_of"])["verdict"].status == "BLOCKED"
+
+
+def test_future_as_of_is_not_retried_when_no_path_was_found(state):
+    _with_paths(state, [])
+    state["as_of"] = D("2028-03-01")
+
+    verdict = gate1_node(state, today=D("2026-12-23"))["verdict"]
+
+    assert verdict.status == "HOLD" and verdict.hold_reasons == [ReasonCode.R4]
+
+
+def test_other_hold_reason_stays_first_for_future_as_of(state):
+    """이름을 확인하지 못한 질문은 날짜보다 이름을 먼저 알려야 합니다."""
+    state["retrieval"] = state["retrieval"].model_copy(update={"unmatched_mentions": ["모르는성분"]})
+    state["as_of"] = D("2028-03-01")
+
+    assert gate1_node(state, today=D("2026-12-23"))["verdict"].hold_reasons == [ReasonCode.R1]
+
+
 # --- 180일 경고(수정본 8쪽: 출처 최종 갱신일 기준) ---------------------------------
 
 
