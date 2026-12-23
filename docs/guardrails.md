@@ -132,7 +132,7 @@
 | 2층이 꺼져 있음(기본) | 1층 결과만 씀. 외부 호출 없음 | 2층 점수 없음 |
 | 입력 2층 LLM 호출·응답 해석 실패 | **통과**(fail-open). 1층은 이미 지났음 | `input_rail_llm=failed` |
 | 출력 2층 호출·응답 해석 실패 | 1층 결과만 씀(fail-open) | `output_rail_llm=failed` |
-| 위와 같은데 법 질문 답변(ANSWERED) | LLM 설명 문장은 점검 못 한 채 내보내지 않고 **뺌**(fail-closed). 다 빠지면 근거 없음 보류(R2). **PR #169, 리뷰 중** | `output_rail_llm=failed` |
+| 위와 같은데 법 질문 답변(ANSWERED) | LLM 설명 문장은 점검 못 한 채 내보내지 않고 **뺌**(fail-closed). 다 빠지면 근거 없음 보류(R2)(#169) | `output_rail_llm=failed` |
 | NeMo 패키지·설정을 쓸 수 없음 | 같은 규칙·지시문의 코드 경로로 대체. 경고 로그 1회 | `input_rail_engine`·`output_rail_engine=fallback` |
 | 2층이 모르는 레일 ID나 범위 밖 번호를 돌려줌 | 그 값을 버림(거절을 더하지 않음) | — |
 | 2층이 1층이 건 문장을 "괜찮다"고 함 | 1층 결과 유지. 2층은 거절을 **더하기만** 함 | — |
@@ -159,7 +159,7 @@
 | `OUTPUT_RAIL_LLM=1` | 출력 2층 켜기. 답변 문장이 OpenAI로 전송됨. 화면의 "LLM 사용"은 law Writer만 켜고 이 값은 켜지 않음 |
 | `RAIL_ENGINE=nemo` | 2층을 NeMo 설정으로 실행(없으면 코드 경로) |
 
-켠 뒤 질문 하나를 돌려 trace 점수 `input_rail_engine`이 `nemo`인지(`fallback`이 아닌지) 확인합니다. 로그 수준이 INFO이면 NeMo가 질문 문장을 로그에 남기므로 WARNING으로 둡니다. 시연에서 NeMo를 켤지는 팀 결정입니다.
+켠 뒤 질문 하나를 돌려 trace 점수 `input_rail_engine`이 `nemo`인지(`fallback`이 아닌지) 확인합니다. 로그 수준이 INFO이면 NeMo가 질문 문장을 로그에 남기므로 WARNING으로 둡니다. 시연에서는 NeMo를 켭니다(팀 결정, 12/23). RAGAS·경로 측정은 `RAIL_ENGINE=code`로 합니다. NeMo 경로의 호출은 RAGAS 측정의 호출 상한이 세지 못합니다(#183).
 
 ## 8. 추적(Langfuse) 기록
 
