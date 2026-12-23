@@ -315,3 +315,21 @@ def test_exact_parenthesized_name_is_not_covered_by_its_prefix(token, prefix_ali
     _, remaining = EntityResolver(ingredients, products, id_map, approved_links=links).approved("MFDS-PRD-1")
 
     assert remaining == ([] if "ING-000002" in linked else [token])
+
+
+def test_full_token_alias_is_checked_before_the_prefix():
+    ingredients = [
+        {"RAW_IRDNT_NM": "난드롤론", "RAW_IRDNT_ENG_NM": "Nandrolone"},
+        {"RAW_IRDNT_NM": "난드롤론대사체", "RAW_IRDNT_ENG_NM": "Metabolite", "RAW_IRDNT_ETC_NM": "Nandrolone(M1)"},
+    ]
+    id_map = {
+        "난드롤론": {"canonical_id": "ING-000001", "review_status": "APPROVED"},
+        "난드롤론대사체": {"canonical_id": "ING-000002", "review_status": "APPROVED"},
+    }
+    raw = "Nandrolone, Nandrolone(M1)"
+    products = [{"SELF_IMPORT_SEQ": "1", "PRDT_NM": "Two Forms", "INGR_NM_LST": raw}]
+    links = {"MFDS-PRD-1": [("ING-000001", raw)]}
+
+    _, remaining = EntityResolver(ingredients, products, id_map, approved_links=links).approved("MFDS-PRD-1")
+
+    assert remaining == ["Nandrolone(M1)"]
