@@ -279,7 +279,10 @@ def test_split_option_turns_on_the_supervisor(tmp_path, monkeypatch):
     assert meta["split"] is True and meta["supervise"] is True
 
 
-@pytest.mark.parametrize("flags, expected", [([], None), (["--llm-supervisor"], llm_ask)])
+@pytest.mark.parametrize(
+    "flags, expected",
+    [([], None), (["--supervise"], None), (["--llm-supervisor"], llm_ask), (["--llm-supervisor", "--split"], llm_ask)],
+)
 def test_llm_supervisor_option_hands_the_llm_to_the_graph(tmp_path, monkeypatch, flags, expected):
     seen = {}
 
@@ -295,19 +298,24 @@ def test_llm_supervisor_option_hands_the_llm_to_the_graph(tmp_path, monkeypatch,
     # 그래프를 만들지 않으므로 문항은 실행 실패로 남습니다. 여기서는 build_graph에 넘긴 값만 봅니다.
     assert main(["--golden", str(golden), "--set", str(profiles), "--out", str(out), *flags]) == 0
     assert seen["ask"] is expected and seen["supervise"] is bool(flags)
+    assert seen["split"] is ("--split" in flags)
+    assert json.loads(out.read_text(encoding="utf-8"))["meta"]["llm_supervisor"] is ("--llm-supervisor" in flags)
 
 
 def test_decision_sources_are_counted_including_sub_questions():
     def run(_):
         state = {
-            "decisions": [Decision(point="split", action="split", reason="r", source="llm")],
+            "decisions": [
+                Decision(point="split", action="split", reason="r", source="llm"),
+                Decision(point="first_search", action="search", search_mode="graph", reason="r", source="llm"),
+            ],
             "parts": [{"decisions": [Decision(point="first_search", action="search", search_mode="graph", reason="규칙표", source="rule")]}],
         }
         return state, [], None
 
     report = evaluate([(item("a"), "answer")], run)
-    assert report["summary"]["decision_sources"] == {"llm": 1, "rule": 1}
-    assert "결정 출처 llm 1건, rule 1건" in format_report(report)
+    assert report["summary"]["decision_sources"] == {"llm": 2, "rule": 1}
+    assert "결정 출처 llm 2건, rule 1건" in format_report(report)
 
 
 def test_report_line_names_the_sub_questions():
