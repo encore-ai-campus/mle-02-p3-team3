@@ -212,5 +212,6 @@ uv run python -m eval.check_trajectory --help
 uv run python -m eval.compare_pipelines --help
 ```
 
-- 환경 변수 `INPUT_RAIL_LLM=1`(2층), `PRODUCT_LINKS_BULK=1`(#132), `RAIL_ENGINE`(#166)은 `.env`에서 켜며 `.env`는 저장소에 없으므로 시연 PC마다 설정해야 합니다.
+- 환경 변수 `INPUT_RAIL_LLM=1`(2층), `PRODUCT_LINKS_BULK=1`(#132), `RAIL_ENGINE`(#166)은 `.env`에 적으며 `.env`는 저장소에 없으므로 시연 PC마다 설정해야 합니다.
+- `PRODUCT_LINKS_BULK`는 환경 변수에서만 읽습니다. `.env`에 적기만 해서는 켜지지 않으므로 `uv run --env-file .env …`로 실행합니다.
 - 검색 노드는 `.env`를 읽지 않으므로 `NEO4J_*`가 프로세스 환경 변수에도 있어야 합니다.
