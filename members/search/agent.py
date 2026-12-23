@@ -13,6 +13,7 @@ from neo4j.exceptions import DriverError, Neo4jError
 
 from members.reasoning.tools.interpret_question import name_candidates
 from members.verify import is_law_path
+from members.verify.tools.check_claims import APPROVED_LINKS_LABEL
 from shared.contracts.schemas import (
     Evidence,
     Interpretation,
@@ -41,7 +42,8 @@ _SNAPSHOT_DATE = date(2026, 12, 13)
 _RESOLVER: EntityResolver | None = None
 _DRIVER: Any = None
 _LOG = logging.getLogger(__name__)
-_APPROVAL_MARK = "검수 승인 성분"
+# 지울 때는 앞뒤 구두점 없이 문구만 봅니다. 원천 값은 구두점을 달리 붙일 수 있습니다.
+_APPROVAL_MARK = APPROVED_LINKS_LABEL.removeprefix("; ").removesuffix(": ")
 _ID_MARK = re.compile(r"\(ING-\d{6}\)")
 
 _MENTION_BOUNDARY = r"""[\s,.;:!?()\[\]{}<>"'“”‘’|/\\]"""
@@ -709,7 +711,7 @@ def _confirm(
                 names.append(f"{_source_text(resolver.ingredients[ingredient_id]['name'])}({ingredient_id})")
             product_node = nodes[entity_id]
             nodes[entity_id] = product_node.model_copy(
-                update={"text": f"{product_node.text}; 검수 승인 성분: {', '.join(names)}"}
+                update={"text": f"{product_node.text}{APPROVED_LINKS_LABEL}{', '.join(names)}"}
             )
             unmatched.extend(candidate["unapproved"])
         elif candidate.get("kind") == "제품":
