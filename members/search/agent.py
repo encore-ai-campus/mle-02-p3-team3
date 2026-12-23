@@ -71,6 +71,22 @@ _POSITIVE_MENTION_TAIL = re.compile(
     r"먹어도\s*(?:되나요|될까요|괜찮나요))[.!?]*\s*$|"
     r"(?:\d{4}년\s+\d{1,2}월\s+\d{1,2}일\s+기준\s+)?반입차단\s+대상)"
 )
+# "직구 되나요?", "차단인가요?"처럼 흔히 쓰는 질문 끝말입니다. 뒤집거나 덧붙이는 말이 오면 받지 않도록 문장 끝까지 맞춥니다.
+# 질문은 NFKC로 바꿔 비교하므로 "ㄱㄴ"·"ㅠㅠ" 같은 낱자도 같은 꼴로 바꿔 둡니다.
+# 이때 "ㅋㅠ"는 "큐"처럼 한 글자로 합쳐지므로 합쳐진 꼴도 넣습니다.
+_CHAT_CAN = unicodedata.normalize("NFKC", "ㄱㄴ")
+_CHAT_MOOD = "".join(unicodedata.normalize("NFKC", text) for text in ("ㅋ", "ㅎ", "ㅠ", "ㅜ", "ㅋㅠ", "ㅋㅜ", "ㅎㅠ", "ㅎㅜ"))
+_MAY = r"(?:되나요?|돼요?|되요|될까요?|됩니까|됨|괜찮나요|괜찮아요|괜찮을까요)"
+_TRADE = r"(?:직구|반입|수입|통관|구매|주문)"
+_PLAIN_QUESTION_TAIL = re.compile(
+    r"""^[\s"'“”‘’\)\]]*(?:(?:혹시|지금도?|아직도?|여전히|이제|요즘|왜|해외에서)\s+)*(?:"""
+    rf"(?:{_TRADE}(?:이|은|는)?\s*)?(?:{_MAY}|가능(?:한가요?|할까요?|해요?|합니까|함)?|{_CHAT_CAN})|"
+    rf"(?:사도|들여와도|가져와도|{_TRADE}\s*해도)\s*{_MAY}|"
+    r"(?:반입\s*)?차단\s*(?:대상|성분)?\s*(?:인가요?|이에요|이예요|입니까)|"
+    r"(?:반입\s*)?(?:차단|금지|해제)(?:되나요|돼요|됐나요|됐어요|되었나요)|"
+    r"막(?:히나요|혀요|혔나요|혔어요|혀\s*있나요|혀\s*있어요)|풀렸(?:나요|어요)"
+    rf")[\s.!?~{_CHAT_MOOD}]*$"
+)
 
 
 # 앞뒤에 다른 말이 붙으면 유도체·복합명처럼 다른 물질일 수 있습니다. 허용한 자리에 적힌 이름만 인정합니다.
@@ -170,7 +186,7 @@ def _ingredient_mentions(
                     continue
                 if _NEGATED_MENTION.match(after) or _NEGATED_ACTION_TAIL.match(after):
                     negated.update(ids)
-                elif _POSITIVE_MENTION_TAIL.match(after) or (
+                elif _POSITIVE_MENTION_TAIL.match(after) or _PLAIN_QUESTION_TAIL.match(after) or (
                     _CLEAR_START.search(before) and _LAW_QUESTION_TAIL.match(after)
                 ):
                     positive.add(span)

@@ -151,6 +151,46 @@ def _search(question, **interpretation):
 
 
 @pytest.mark.parametrize(
+    "tail",
+    [
+        " 직구 되나요?", " 되나요?", " 됨?", " 사도 돼요?", " 들여와도 되나요?", " 통관되나요?", " 차단인가요?",
+        " 아직도 차단이에요?", " 막혔나요?", "은 왜 막혔나요?", " 요즘 풀렸나요?", " 직구 ㄱㄴ?? ㅠㅠ", " 되나요ㅋㅋㅠㅠ",
+        " 해외에서 주문해도 괜찮아요?", "은 차단 성분인가요?",
+    ],
+)
+def test_everyday_question_endings_confirm_the_ingredient(tail):
+    retrieval = _search(f"에보디아민{tail}", included=["에보디아민"])
+
+    assert retrieval.entities == ["ING-000001"]
+    assert retrieval.unmatched_mentions == []
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "에보디아민 안 되나요?",
+        "에보디아민 직구 안 되나요?",
+        "에보디아민 없는 거 직구 되나요?",
+        "에보디아민 말고 다른 거 되나요?",
+        "에보디아민 유도체 되나요?",
+        "에보디아민 염산염 직구 되나요?",
+        "에보디아민산 되나요?",
+        "디하이드로 에보디아민 직구 되나요?",
+        "Dehydro evodiamine 되나요?",
+        "에보디아민 되나요? 안 들어간 제품이요",
+        "에보디아민 직구 되나요가 아니라 다른 성분이 궁금해요",
+        "에보디아민 석류피 되나요?",
+        "에보디아민 말고 석류피 되나요?",
+    ],
+)
+def test_everyday_endings_do_not_confirm_negated_or_other_names(question):
+    retrieval = _search(question)
+
+    assert retrieval.entities == []
+    assert retrieval.unmatched_mentions
+
+
+@pytest.mark.parametrize(
     ("question", "name"),
     [
         ("에보디아민 때문에 통관이 막힌 근거를 알려 주세요", "에보디아민"),
