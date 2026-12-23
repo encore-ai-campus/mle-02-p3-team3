@@ -156,6 +156,8 @@ def _search(question, **interpretation):
         ("에보디아민 때문에 통관이 막힌 근거를 알려 주세요", "에보디아민"),
         ("에보디아민은 무슨 조항으로 지정됐나요?", "에보디아민은"),
         ("Evo Test 관련 규정이 궁금해요", "Evo Test"),
+        ("에보디아민에 대해 알려 주세요", "에보디아민"),
+        ("에보디아민 반입되나요?", "에보디아민"),
     ],
 )
 def test_interpreted_name_confirms_an_approved_ingredient(question, name):

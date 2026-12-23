@@ -15,6 +15,7 @@
 | `04.4_graph_load.ipynb` | Aura 적재 계획과 현재 상태를 확인하는 조회 전용 노트북입니다. 로컬 적재 계획 셀은 DB에 연결하지 않습니다. |
 | `06_hybrid_search.ipynb` | 그래프·전문·벡터 검색을 실험합니다. 로컬 Bolt와 구 스키마를 전제하므로 production 코드로 바로 옮기지 마세요. |
 | `07_raw_check.ipynb` | 원본 성분 자료와 ID 대조표를 비교합니다. DB/API에는 연결하지 않습니다. |
+| `08_natural_question_diagnostic.ipynb` | 자연어 질문·부정·유도체 대조군을 로컬 검색과 mock Supervisor에 넣어 엔티티·미확인 언급·보류 사유를 비교합니다. LLM·Aura 연결 없이 실행합니다. |
 
 `05`와 `08`에 있던 작업은 각각 `04.2`와 `04.3`으로 옮겼고, Aura 점검 `09`는 `04.4`로 이름을 바꿨습니다.
 
