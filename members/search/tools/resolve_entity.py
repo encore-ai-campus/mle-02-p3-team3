@@ -390,6 +390,9 @@ class EntityResolver:
                 unlinked.append(raw_name)
         return sorted(linked), unlinked
 
+    def _listed(self, keys: set[str]) -> set[str]:
+        return set().union(*(self.ingredient_names.get(k, set()) | self.ingredient_aliases.get(k, set()) for k in keys))
+
     def approved(self, product_id: str) -> tuple[list[str], list[str]]:
         """승인 연결의 성분 ID와, 승인 연결이 덮지 못한 원재료 표기를 돌려줍니다.
 
@@ -406,10 +409,10 @@ class EntityResolver:
         )
         remaining = []
         for token in _split_names(raw):
+            # 표기 전체가 사전에 있으면 그 성분만 봅니다(정식 이름이 별칭보다 먼저). 괄호 앞 이름이 다른 성분일 수 있습니다(Nandrolone(M1)).
             keys = _variants(token) | {normalize_name(token.split("(", 1)[0])}
-            hits = set().union(
-                *(self.ingredient_names.get(k, set()) | self.ingredient_aliases.get(k, set()) for k in keys)
-            )
+            full = normalize_name(token)
+            hits = self.ingredient_names.get(full) or self.ingredient_aliases.get(full) or self._listed(keys)
             if not hits & set(ids):
                 remaining.append(token)
         return ids, remaining
