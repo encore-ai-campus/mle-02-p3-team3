@@ -82,6 +82,31 @@ def test_answered_shows_the_answer_without_a_verdict_colour(monkeypatch):
     assert not app.error and not app.success
 
 
+def test_warning_shows_names_instead_of_internal_ids(monkeypatch):
+    retrieval = {
+        "entities": ["ING-000092"],
+        "match_tier": 1,
+        "nodes": [{"source": "block_ingredient", "evidence_id": "ING-000092", "text": "라즈베리 케톤; 지정"}],
+        "chunks": [],
+        "paths": [],
+    }
+    real = supervisor.default_nodes()
+    nodes = {
+        **real,
+        "search": lambda state: {"retrieval": retrieval},
+        "gate1": lambda state: {"verdict": None},
+        "reasoning": lambda state: {"draft": {"answer": "답", "claims": []}},
+        "gate2": lambda state: {"verdict": Verdict(status="ANSWERED", warnings=["성분 ING-000092은 지정 해제 상태입니다."])},
+    }
+    monkeypatch.setattr(supervisor, "default_nodes", lambda: nodes)
+    app = AppTest.from_file(APP, default_timeout=30).run()
+    app.button[0].click().run()
+    next(b for b in app.button if b.label == "확인").click().run()
+
+    assert not app.exception
+    assert [w.value for w in app.warning] == ["성분 라즈베리 케톤은 지정 해제 상태입니다."]
+
+
 @pytest.mark.parametrize("exc", [FileNotFoundError("secret-path"), RuntimeError("bolt://secret-host")])
 def test_failure_shows_only_the_error_type(monkeypatch, exc):
     def search(state):
