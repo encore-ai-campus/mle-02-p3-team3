@@ -202,15 +202,26 @@ def test_index_ranking_and_graph_version_are_used_when_neo4j_is_set(corpus, monk
     assert found.text != "그래프 본문"  # 본문은 로컬 원문을 씁니다
 
 
-def test_index_wins_over_local_cache(corpus, monkeypatch):
+@pytest.mark.parametrize("mode", ["vector", "hybrid"])
+def test_index_wins_over_local_cache(corpus, monkeypatch, mode):
     law_embeddings.build_cache(*corpus, embed=_fake_embed)
     ids = [c.doc_id for c in build_chunks(corpus[0])]
     monkeypatch.setattr(agent, "_graph_driver", lambda: object())
     monkeypatch.setattr(agent, "vector_graph_search", lambda *a, **k: [_hit(i, "V-graph") for i in ids])
 
-    chunks, used = agent._law_search(QUESTION, "hybrid")
+    retrieval = _retrieve(mode)
 
-    assert used == "hybrid" and all(c.node_id == "V-graph" for c in chunks)
+    assert retrieval.search_mode == mode
+    assert [(c.evidence_id, c.node_id) for c in retrieval.chunks] == [(i, "V-graph") for i in ids]
+
+
+@pytest.mark.parametrize("step", [1, -1])
+def test_vector_search_keeps_the_index_order(corpus, monkeypatch, step):
+    ids = [c.doc_id for c in build_chunks(corpus[0])][::step]
+    monkeypatch.setattr(agent, "_graph_driver", lambda: object())
+    monkeypatch.setattr(agent, "vector_graph_search", lambda *a, **k: [_hit(i, "V-graph") for i in ids])
+
+    assert [c.evidence_id for c in _retrieve("vector").chunks] == ids
 
 
 def test_index_failure_falls_back_to_local_cache(corpus, monkeypatch):
