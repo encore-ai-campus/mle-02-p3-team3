@@ -15,6 +15,8 @@
 - [화면 목업](mockups/README.md)
 - [원본 데이터 안내](data_sources.md)
 - [에이전트별 보고서 초안](sections/)
+- [RAGAS 품질 평가 리포트(초안)](ragas_report.md)
+- [Trajectory 디버깅 리포트(초안)](trajectory.md)
 - [키 관리 안내](키_관리_안내.md)
 
 ## 개발 참고
