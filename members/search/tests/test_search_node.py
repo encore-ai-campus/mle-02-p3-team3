@@ -437,6 +437,17 @@ def test_exact_product_does_not_confirm_unreviewed_ingredient_links():
     assert verdict.hold_reasons == ["R1"]
 
 
+@pytest.mark.parametrize(
+    "question",
+    ["식물성 에보디아민 직구 되나요", "무 에보디아민 직구 되나요?", "발효 에보디아민 차단인가요?"],
+)
+def test_other_substance_prefix_is_held_by_the_rule_path_too(monkeypatch, question):
+    """앞말이 다른 물질을 가리키면 규칙 매칭으로도 확정하지 않습니다(#205 리뷰)."""
+    retrieval = _search(question, included=["에보디아민"])
+
+    assert retrieval.entities == []
+
+
 def test_empty_question_is_rejected():
     for question in ("", "   ", None):
         with pytest.raises(ValueError):

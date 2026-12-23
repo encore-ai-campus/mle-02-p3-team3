@@ -300,6 +300,8 @@ def _ingredient_mentions(
                     negated.update(ids)
                 elif _any_released(ids, resolver) and not _CLEAR_START.search(before):
                     continue  # "뉴 ○○"처럼 앞에 말이 붙으면 다른 물질일 수 있어, 해제 성분은 확정하지 않습니다.
+                elif _OTHER_SUBSTANCE_BEFORE.search(before):
+                    continue  # "식물성 ○○"·"발효 ○○"는 목록의 그 성분이 아닐 수 있습니다(해석 경로와 같은 검사).
                 elif _NEGATED_ACTION_TAIL.match(after):
                     continue  # "직구하면 안 되나요?"는 없다는 말이 아닙니다. 규칙만으로는 확정하지 않고 해석에 맡깁니다.
                 elif _POSITIVE_MENTION_TAIL.match(after) or _PLAIN_QUESTION_TAIL.match(after) or (
