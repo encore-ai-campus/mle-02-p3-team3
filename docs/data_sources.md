@@ -17,13 +17,13 @@
 
 `rule.txt`와 `act.txt`는 위 HTML의 텍스트본입니다.
 
-## Aura 적재 상태 (2026-12-22)
+## Aura 적재 상태 (2026-12-23)
 
 | 항목 | 건수 |
 | --- | --- |
 | Product / Ingredient / Rule | 5,395 / 318 / 5 |
 | Article / ArticleVersion / Chunk | 10 / 14 / 125 (청크 125개 모두 임베딩) |
-| CONTAINS / BLOCKED_BY / RELEASED_BY | 5,277 / 318 / 2 |
+| CONTAINS / BLOCKED_BY / RELEASED_BY | 6,062 / 318 / 2 |
 | BASED_ON / HAS_VERSION / EVIDENCED_BY | 7 / 14 / 125 |
 | 벡터 인덱스 `chunk_embedding` | ONLINE |
 
@@ -34,11 +34,17 @@
 MATCH ()-[e:CONTAINS {created_run: 'contains-2026-12-22-01'}]->() DELETE e
 ```
 
-이것으로 데이터 적재를 끝냅니다. `CONTAINS` 회차는 12-20-01(12), 12-20-02(60), 12-20-03(4,608), 12-22-01(597)입니다.
+2026-12-23에 괄호 표기 검수분 785건을 Aura에 적재했습니다(`created_run = contains-2026-12-23-01`, 입력 해시 `27e66bf841db6bab`). 담당자(저장소 주인)가 직접 실행했습니다. 되돌릴 때는 이 회차의 관계만 지웁니다.
+
+```cypher
+MATCH ()-[e:CONTAINS {created_run: 'contains-2026-12-23-01'}]->() DELETE e
+```
+
+`CONTAINS` 회차는 12-20-01(12), 12-20-02(60), 12-20-03(4,608), 12-22-01(597), 12-23-01(785)입니다.
 
 ## 알려진 한계
 
-1. `CONTAINS` 5,277건은 모두 `reviewed=true`로 적재돼 있지만 행마다 사람이 확인한 것은 아닙니다.
+1. `CONTAINS` 6,062건은 모두 `reviewed=true`로 적재돼 있지만 행마다 사람이 확인한 것은 아닙니다.
    AI 판정과 작업표의 연결은 프로젝트 담당자의 일괄 승인입니다(#132 본문). 검색은 이 속성이 아니라 검수 파일을 읽고,
    일괄 승인 연결을 읽는 스위치(#132)는 병합하지 않았습니다.
 2. 12-22-01의 `PEA` 10건(ING-000277 페닐에틸아민)은 원재료에 풀어 쓴 이름이 없어, 다른 물질(팔미토일에탄올아마이드)일 가능성이 남아 있습니다.
