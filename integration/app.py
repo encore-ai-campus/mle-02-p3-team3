@@ -345,7 +345,14 @@ def main() -> None:
 
     with st.form("ask"):
         question = st.text_input("질문", key="question")
-        as_of = st.date_input("기준일 (비우면 질문의 날짜, 없으면 오늘)", value=None, min_value=date(2000, 1, 1))
+        # 대부분은 질문에 적은 날짜나 오늘이면 충분해 접어 둡니다. 여기에 넣은 날짜는 질문 속 날짜보다 우선합니다.
+        with st.expander("날짜 직접 지정 (선택)"):
+            as_of = st.date_input(
+                "기준일",
+                value=None,
+                min_value=date(2000, 1, 1),
+                help="비우면 질문에 적은 날짜, 없으면 오늘을 씁니다. 넣으면 질문 속 날짜보다 우선합니다.",
+            )
         submitted = st.form_submit_button("확인")
 
     confirmed = st.session_state.pop("confirmed", None)
