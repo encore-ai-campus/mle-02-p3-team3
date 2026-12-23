@@ -64,7 +64,7 @@
 - [x] M7 화면에서 Supervisor 항상 켜기(LLM 사용 시 LLM이 고름), 질문 분해 결정·검색 방식 불일치 trace 기록 | 12/22
 - [x] M7 결정 ③을 Gate 2 근거 부족 재검색까지 넓힘(#153), 결정 실행 여부 trace 점수(#152), trajectory 기대 경로 확장(#157) | 12/22
 - [x] M7 R1 보류 문항(g05~g08)의 trajectory 기대 유형을 `hold_gate1`로 바로잡음(#180) | 12/22
-- [ ] M7 실제 trace로 일치율 2차 측정: 규칙표 Supervisor는 12/22 1차와 12/23 `2412555` 재측정(골든 16/16)까지 `docs/trajectory.md`에 있음. LLM Supervisor 2차는 측정 전 | 12/23
+- [x] M7 실제 trace로 일치율 2차 측정: 규칙표 Supervisor(12/22 1차, 12/23 `2412555` 재측정)와 LLM Supervisor(12/23 `ed42376`) 모두 골든 16문항, `docs/trajectory.md` 4장 | 12/23
 - [x] M7 trajectory 리포트 `docs/trajectory.md` (선택, 가산점) | 12/23
 
 ### M8 Streamlit · README
