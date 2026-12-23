@@ -254,14 +254,14 @@ def graph_run(graph: Any, calls: list[int], uses_interpret: bool, langfuse: bool
     return run
 
 
-def make_run(kind: str, supervise: bool, langfuse: bool = False, split: bool = False) -> Run:
+def make_run(kind: str, supervise: bool, langfuse: bool = False, split: bool = False, law_writer: Callable | None = None) -> Run:
     """실제 그래프를 돌리는 실행 함수를 만듭니다. split=True면 결정 ④(질문 분해)를 켭니다(supervise가 필요합니다)."""
     from functools import partial
 
     from integration.supervisor import build_graph, default_law_writer, default_nodes
 
     nodes = default_nodes()
-    nodes["law_writer"] = default_law_writer()
+    nodes["law_writer"] = law_writer or default_law_writer()
     if kind == "fake_path":
         from eval.fake_paths import with_fake_paths
         from eval.pipelines import _without_graph
