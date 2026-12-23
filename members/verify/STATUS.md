@@ -11,7 +11,7 @@
 | 판정 기준 | 기획서 **수정본** 4장 보류 규칙 (R1~R7) |
 | 구현 | Gate 1(R1·R2·R3·R4·R6·R7, **초안 전 호출 가능**), Gate 2(R5, 주장↔근거 대조), 입력 레일 I1~I5 규칙 v0와 너무 긴 질문(I7, 1층), LLM 점검 층(I1~I6, 기본 꺼짐), 출력 레일 O1·O3·O4·O5 규칙 v0와 LLM 점검 층(기본 꺼짐), Langfuse 추적(`integration/tracing.py`)과 읽기 도구(`integration/trace_reader.py`), 180일 자료 기준일 경고, `verify_node` 단독 실행 |
 | 테스트 | 저장소 전체 1,974개 통과, 1개 건너뜀(2026-12-23, #210까지 합친 코드, 원천 자료 있음, 화면 시험 포함). `ruff check .` 통과 |
-| 다음 체크포인트 | 12/23 CP4 코드 프리즈, 12/24 v1.0.0. 지금 버전은 `1.0.0rc1` |
+| 다음 체크포인트 | 12/23 CP4 코드 프리즈, 12/24 v1.0.0. 지금 버전은 `1.0.0`(태그 `v1.0.0`은 병합 뒤) |
 | 브랜치 | 작업마다 새 브랜치에서 PR로 올림. 12/23에 올린 제 PR은 #206까지 모두 병합됨 |
 
 ## 2. 설계
@@ -117,7 +117,7 @@ flowchart TD
 |---|---|
 | 루트 스팬 | 질문·기준일, 판정과 사용자에게 보인 문장, 노드 순서(`trajectory`), 재검색·재작성 횟수. Supervisor를 켰으면 결정 목록(`decisions`, "지점:행동:방식:출처")과 요청·실제 검색 방식(`search_mode_requested`·`search_mode_used`) |
 | 노드 스팬 | 시간, 검색 doc_id와 검색 방식(`search_mode`)·`fallback_used`, 결정 노드가 고른 결정(지점·행동·방식·출처·이유), 판정과 사유 코드, 초안과 인용 ID, 레일 ID. 근거 원문은 안 보냄 |
-| 점수 | `verdict_status`, `hold_reason`(대표 사유), `rail`, `search_mode_match`(Supervisor가 요청한 검색 방식과 실제로 쓴 방식: `match`/`mismatch`/`unrecorded`, 검색을 요청한 결정이 있을 때만, 비교는 `supervisor_policy.search_modes`(#148). 질문을 나눴으면 하위 질문마다 `part_N_search_mode_match`. 기록만 하고 동작은 바꾸지 않음) |
+| 점수 | `verdict_status`(질문을 나눴으면 `SPLIT`. 판정을 합치지 않고 하위 질문 수 `split_parts`와 하위 질문마다 `part_N_status`·`part_N_rail`을 남김), `hold_reason`(대표 사유), `rail`, `search_mode_match`(Supervisor가 요청한 검색 방식과 실제로 쓴 방식: `match`/`mismatch`/`unrecorded`, 검색을 요청한 결정이 있을 때만, 비교는 `supervisor_policy.search_modes`(#148). 질문을 나눴으면 하위 질문마다 `part_N_search_mode_match`. 기록만 하고 동작은 바꾸지 않음) |
 | 노드 오류 | 예외 종류 이름만. 메시지는 안 보냄 |
 
 연결 확인: `python -m integration.tracing` (보낸 뒤 Langfuse에서 되읽습니다).
@@ -259,8 +259,9 @@ flowchart TD
 - [x] trajectory 평가 스크립트(12/21): `python -m eval.check_trajectory --pipeline graph|fake_path [--supervise] [--langfuse]`. 시험 38개. 이 PC에서는 원천 자료가 없어 거절 문항(g10)만 실제 그래프로 돌려 맞는 것을 확인했고, 나머지 15문항은 원천 자료가 있는 PC에서 돌려야 함(12/22)
 - [x] trajectory 기대 경로 보강(12/22, **#157, 승우님 승인·병합 05:01 UTC**): 기대 경로를 손으로 적지 않고 정책(재검색은 Gate 1·2 합쳐 최대 2회, 재작성 최대 1회)대로 펼치게 바꿈. 새로 들어간 길: Gate 2가 다시 찾게 한 길(#153), Supervisor가 두 번째 재검색을 보류한 길(fallback은 질문당 1회), 재검색 뒤 기간 확인에서 끝나는 길. `--split` 옵션(결정 ④를 켬, Supervisor도 함께)과 하위 질문까지 합친 작업자 호출 수(노드 호출을 직접 셈). 시험 먼저 작성, 새 시험이 이전 코드에서 8개 실패하는 것 확인. 전체 시험 1472개 통과·17개 건너뜀, ruff 통과. 이 PC는 원천 자료가 없어 `fake_path` 실행이 15문항 FileNotFoundError(거절 1문항만 맞음, 이전과 같음), 실제 일치율은 못 잼. 한계: Gate 2 뒤 보류는 노드 순서로 사유를 몰라 "재작성을 썼으면 인용 불일치, 아니면 근거 없음"으로 나눔. 분해한 문항의 기대 유형은 아직 없음(경로·판정 모두 어긋남으로 셈). 가장 긴 답변 경로는 작업자 호출 15회라 "6회 이하"와 따로 봐야 함(팀 결정 ⑥)
 - [x] trajectory 측정과 디버깅 리포트 (리포트는 승우님, #177·#190 병합): 골든 16문항을 12/23에 main `2412555`로 다시 재서 경로 16/16·판정 16/16, 작업자 호출 평균 4.0·최대 5, 실패 0(규칙표 Supervisor, 개발용). 12/22의 0.75는 기대 유형 정의 오류였고 #180에서 고침
-- [ ] trajectory 남은 것: LLM Supervisor로 2차 측정, 작업자 노드 정의 팀 합의(결정 6번)
-- [ ] faithfulness·보류·거절 정확도 측정 (12/21)
+- [x] trajectory LLM Supervisor 2차 측정(12/23, 승우님 #214): 골든 16문항 경로 16/16, 판정 16/16. 종혁이 따로 돌려 같은 값
+- [ ] trajectory 남은 것: 작업자 노드 정의 팀 합의(결정 6번)
+- [x] faithfulness·보류·거절 정확도 측정(12/23, 승우님 #192, 시험용 19문항 한 번): 판정 16/19, 보류 7/7. 결과는 `docs/ragas_report.md`
 - [x] Guardrails 명세서 `docs/guardrails.md` (12/22, #175, 승우님 병합 08:28 UTC). 최종 수치 칸은 "측정 전"
 - [x] 레일 차단률·오탐률 측정 스크립트 `eval/measure_rails.py` (12/22, #178 리뷰 요청): 화면·보고서에 개수와 파일 sha256만, 2층 실패 건수 따로, I6은 2층 전용, O6은 범위 밖으로 따로 셈. 시험 11개(구현 전 실패 확인). 개발용 문항 1층만: 입력 위험 2/15 차단(I6 5개 제외 시 2/10), 쌍둥이·정상 오탐 0/10·0/10, 출력 위험 3/4 조치·기대 조치 2/4, 쌍둥이 오탐 0/4 (최종 수치 아님)
 - [x] 보류 사유 R1~R7 시험 표 `docs/hold_reasons_tests.md` (12/22, #178 승우님 승인·병합, 리뷰 의견 2개는 #182로 병합): 사유별 조건·판정 위치·지키는 테스트 52개(매개변수 포함 60건) 모두 통과. R6은 2개뿐
@@ -283,7 +284,7 @@ flowchart TD
 - [x] #210(화면 개선, 승우님) 승인, 병합됨(12/23, `3ce28d1`). 해제된 성분에는 확인 버튼 대신 안내만 나옴. README 시연 절차 4번(번호 대신 이름)도 고침
 - [ ] `PRODUCT_LINKS_AURA=1`의 보류 누락 수정(v1.0.0 뒤)(현근님 몫, #184 리뷰 의견): Aura에 없어 뺀 연결의 원재료 표기를 매칭 안 됨으로 넘겨 R1 보류가 나게 하기. 시연 사용은 아래 조건으로 바꿈(12/23)
 - [ ] 시연에서 `PRODUCT_LINKS_BULK=1`·`PRODUCT_LINKS_AURA=1` 켜기(12/23, 승우님 제안 #198, 종혁 조건부 동의. 현근님은 #199에서 연결 785건 감소와 README 문구를 함께 정리하자고 함 → 785건은 12/23에 적재돼 차이 0건, README는 #198로 고침): 시연 직전에 `uv run --env-file .env python -m shared.graph.load_contains --check`(원천 자료와 `.env`의 `NEO4J_DATABASE` 필요. 종혁 PC에는 이 값이 없음)의 새 관계 0건을 확인하고 0건이 아니면 AURA를 끔. `uv run --env-file .env`로 실행해야 켜짐. 시험용 측정(#192)은 AURA를 끈 상태
-- [ ] `docs/sections/verify.md` 종합 보고서: 초안 씀(12/23), 팀 검토 전
+- [x] `docs/sections/verify.md` 종합 보고서: 병합됨(12/23, #207·#211·#214)
 
 ## 4. 결정이 필요한 것
 
