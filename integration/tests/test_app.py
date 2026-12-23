@@ -510,3 +510,27 @@ def test_date_input_is_tucked_away_and_still_passed_on(monkeypatch):
 
     assert not app.exception
     assert asked == [date(2024, 5, 1)]
+
+
+def test_kept_date_is_shown_and_example_button_clears_it(monkeypatch):
+    asked = []
+
+    def search(state):
+        asked.append(state["as_of"])
+        return {"retrieval": {"entities": [], "match_tier": None, "chunks": [], "paths": []}}
+
+    real = supervisor.default_nodes()
+    monkeypatch.setattr(supervisor, "default_nodes", lambda: {**real, "search": search})
+    app = AppTest.from_file(APP, default_timeout=30).run()
+    app.text_input[0].set_value(QUESTION)
+    app.date_input[0].set_value(date(2025, 6, 1))
+    next(b for b in app.button if b.label == "확인").click().run()
+    assert "날짜 직접 지정: 2025-06-01" in [e.label for e in app.expander]
+
+    app.button[0].click().run()  # 첫 예시 버튼
+    assert app.date_input[0].value is None
+    assert "날짜 직접 지정 (선택)" in [e.label for e in app.expander]
+    next(b for b in app.button if b.label == "확인").click().run()
+
+    assert not app.exception
+    assert asked[0] == date(2025, 6, 1) and asked[-1] != date(2025, 6, 1)
