@@ -275,7 +275,7 @@ flowchart TD
 - [x] #192 승인(12/23): 제 의견 4개가 `8f7a341`에 반영됨(사전 확인 86회는 개발용 4문항)
 - [x] #195 승인, #194 의견 리뷰(12/23): #194는 효과가 있으나 `gen-01` 답이 인용하지 않은 조각의 말("마약류")을 씀. 병합은 v1.0.0 뒤로 제안했고 승우님도 동의했으나 12/23 02:13 UTC에 병합됨. 시험용 수치(`2412555`)는 #194 전 코드의 값
 - [ ] `PRODUCT_LINKS_AURA=1`의 보류 누락 수정(v1.0.0 뒤)(현근님 몫, #184 리뷰 의견): Aura에 없어 뺀 연결의 원재료 표기를 매칭 안 됨으로 넘겨 R1 보류가 나게 하기. 시연 사용은 아래 조건으로 바꿈(12/23)
-- [ ] 시연에서 `PRODUCT_LINKS_BULK=1`·`PRODUCT_LINKS_AURA=1` 켜기(12/23, 승우님 제안 #198, 종혁 조건부 동의. 현근님은 #199에서 연결 785건 감소와 README 문구를 함께 정리하자고 함 → 785건은 12/23에 적재돼 차이 0건, README는 #198로 고침): 시연 직전에 `python -m shared.graph.load_contains --check`의 새 관계 0건을 확인하고 0건이 아니면 AURA를 끔. `uv run --env-file .env`로 실행해야 켜짐. 시험용 측정(#192)은 AURA를 끈 상태
+- [ ] 시연에서 `PRODUCT_LINKS_BULK=1`·`PRODUCT_LINKS_AURA=1` 켜기(12/23, 승우님 제안 #198, 종혁 조건부 동의. 현근님은 #199에서 연결 785건 감소와 README 문구를 함께 정리하자고 함 → 785건은 12/23에 적재돼 차이 0건, README는 #198로 고침): 시연 직전에 `uv run --env-file .env python -m shared.graph.load_contains --check`(원천 자료와 `.env`의 `NEO4J_DATABASE` 필요. 종혁 PC에는 이 값이 없음)의 새 관계 0건을 확인하고 0건이 아니면 AURA를 끔. `uv run --env-file .env`로 실행해야 켜짐. 시험용 측정(#192)은 AURA를 끈 상태
 - [ ] `docs/sections/verify.md` + 종합 리포트 (12/23)
 
 ## 4. 결정이 필요한 것
