@@ -2,8 +2,8 @@
 // 판정이 나오면 색이 바뀝니다. 반입차단이면 입자가 선에 막혀 눌리고, 확정하지 않은 판정(보류)은 흩어집니다.
 // 반입할 수 있다고 읽히지 않도록, 어떤 판정에서도 입자가 선을 넘어가지는 않습니다.
 const MODES = {
-  idle:       { color: [0.08, 0.80, 0.52], spread: 0.0,  dim: 1.0,  press: 0.0 },
-  BLOCKED:    { color: [1.00, 0.20, 0.14], spread: 0.0,  dim: 1.0,  press: 1.0 },
+  idle:       { color: [0.20, 0.79, 0.50], spread: 0.0,  dim: 1.0,  press: 0.0 },
+  BLOCKED:    { color: [0.92, 0.26, 0.20], spread: 0.0,  dim: 1.0,  press: 1.0 },
   NOT_LISTED: { color: [0.16, 0.95, 0.58], spread: 0.0,  dim: 0.9,  press: 0.0 },
   ANSWERED:   { color: [0.38, 0.68, 0.86], spread: 0.0,  dim: 0.9,  press: 0.0 },
   HOLD:       { color: [0.95, 0.62, 0.16], spread: 0.95, dim: 0.9,  press: 0.0 },

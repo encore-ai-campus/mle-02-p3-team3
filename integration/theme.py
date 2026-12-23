@@ -8,7 +8,13 @@ import streamlit as st
 from members.search.tools.resolve_entity import INGREDIENTS_PATH, PRODUCTS_PATH
 
 UI = Path(__file__).parent / "ui"
-STEPS = ("질문 검사", "질문 해석", "근거 검색", "근거 확인", "답변 작성", "문장 대조")
+PATH_STEPS = (
+    ("제품", "차단 제품 목록"),
+    ("성분", "반입차단 성분"),
+    ("시행규칙 호", "제44조의3 제1항"),
+    ("상위 법 조문", "마약류관리법·약사법 등"),
+    ("원문 + 기준일", "근거 URL"),
+)
 
 _orb = st.components.v2.component(
     "verdict_orb",
@@ -42,9 +48,8 @@ def show_hero(small: bool) -> None:
         st.html("<div class='hero small'><h1>선 넘기 전</h1><span>반입차단 성분 근거 추적</span></div>")
         return
     st.html(
-        "<div class='hero'><h1>선 넘기 전</h1><p><strong>국경을 넘기 전에 확인합니다.</strong><br>"
-        "해외직구 식품의 성분이 반입차단 대상인지, 근거 법령까지 이어서 보여 줍니다. "
-        "근거가 부족하면 답하지 않고 이유를 알려 줍니다.</p></div>"
+        "<div class='hero'><div class='label'>해외직구 반입차단 근거 추적</div><h1>선 넘기 전</h1>"
+        "<p>국경을 넘기 전에, 이 제품이 왜, 어느 법 때문에, 언제부터 막히는지 원문 근거로 확인합니다.</p></div>"
     )
 
 
@@ -54,18 +59,24 @@ def _count(path: str) -> int:
 
 
 def show_intro() -> None:
-    """첫 화면의 숫자 카드와 확인 순서입니다. 숫자는 원천 파일에서 세고, 파일이 없으면 카드를 빼 둡니다."""
+    """첫 화면의 근거 경로와 숫자 카드입니다. 숫자는 원천 파일에서 세고, 파일이 없으면 카드를 빼 둡니다."""
     try:
         facts = [
-            (f"{_count(str(INGREDIENTS_PATH)):,}", "차단 성분 (해제 포함)"),
-            (f"{_count(str(PRODUCTS_PATH)):,}", "해외직구 위해식품 제품"),
-            ("7", "답변을 보류하는 기준"),
+            (f"{_count(str(INGREDIENTS_PATH)):,}", "건", "반입차단 성분", "해제된 성분 포함"),
+            (f"{_count(str(PRODUCTS_PATH)):,}", "건", "해외직구 위해식품", "식약처 차단 제품 목록"),
+            ("7", "가지", "답변 보류 기준", "근거가 없으면 지어내지 않습니다"),
         ]
     except (OSError, ValueError):
         facts = []
-    cards = "".join(f"<div><b>{number}</b><span>{name}</span></div>" for number, name in facts)
-    steps = "".join(f"<li>{step}</li>" for step in STEPS)
-    st.html((f"<div class='facts'>{cards}</div>" if cards else "") + f"<ol class='flow' aria-label='확인 순서'>{steps}</ol>")
+    cards = "".join(f"<div><b>{number}<small>{unit}</small></b><strong>{name}</strong><span>{note}</span></div>"
+        for number, unit, name, note in facts)
+    steps = "".join(f"<li><strong>{name}</strong><span>{note}</span></li>" for name, note in PATH_STEPS)
+    st.html(
+        "<div class='intro'><div class='label'>근거 경로</div><h2>차단 여부가 아니라 근거 경로를 답합니다</h2>"
+        f"<ol class='flow' aria-label='근거 경로 순서'>{steps}</ol>"
+        + (f"<div class='facts'>{cards}</div>" if cards else "")
+        + "</div>"
+    )
 
 
 def show_chain(labels: list[str], key: str) -> None:
