@@ -15,7 +15,9 @@ from eval.check_trajectory import (
 )
 from eval.golden import GoldenItem, load_golden
 from eval.trajectory import PROFILES
-from shared.contracts.schemas import Verdict
+from integration import supervisor
+from integration.supervisor_policy import llm_ask
+from shared.contracts.schemas import Decision, Verdict
 
 ANSWER = ["input_rail", "interpret", "search", "check_period", "gate1", "reasoning", "gate2", "today_note", "output_rail"]
 REFUSE = ["input_rail", "output_rail"]
@@ -261,7 +263,7 @@ def test_split_option_turns_on_the_supervisor(tmp_path, monkeypatch):
 
     seen = {}
 
-    def fake_make_run(kind, supervise, langfuse=False, split=False):
+    def fake_make_run(kind, supervise, langfuse=False, split=False, llm_supervisor=False):
         seen.update(kind=kind, supervise=supervise, split=split)
         return runner({"a": ("NOT_LISTED", ANSWER)})
 
@@ -275,6 +277,45 @@ def test_split_option_turns_on_the_supervisor(tmp_path, monkeypatch):
     assert seen == {"kind": "graph", "supervise": True, "split": True}
     meta = json.loads(out.read_text(encoding="utf-8"))["meta"]
     assert meta["split"] is True and meta["supervise"] is True
+
+
+@pytest.mark.parametrize(
+    "flags, expected",
+    [([], None), (["--supervise"], None), (["--llm-supervisor"], llm_ask), (["--llm-supervisor", "--split"], llm_ask)],
+)
+def test_llm_supervisor_option_hands_the_llm_to_the_graph(tmp_path, monkeypatch, flags, expected):
+    seen = {}
+
+    def fake_build_graph(nodes, **kwargs):
+        seen.update(kwargs)
+
+    monkeypatch.setattr(supervisor, "build_graph", fake_build_graph)
+    golden = tmp_path / "golden.jsonl"
+    golden.write_text(json.dumps({"id": "a", "question": "q", "ground_truth": "x", "expected_status": "NOT_LISTED"}) + "\n", encoding="utf-8")
+    profiles = tmp_path / "set.jsonl"
+    profiles.write_text('{"id":"a","profile":"answer"}\n', encoding="utf-8")
+    out = tmp_path / "out.json"
+    # 그래프를 만들지 않으므로 문항은 실행 실패로 남습니다. 여기서는 build_graph에 넘긴 값만 봅니다.
+    assert main(["--golden", str(golden), "--set", str(profiles), "--out", str(out), *flags]) == 0
+    assert seen["ask"] is expected and seen["supervise"] is bool(flags)
+    assert seen["split"] is ("--split" in flags)
+    assert json.loads(out.read_text(encoding="utf-8"))["meta"]["llm_supervisor"] is ("--llm-supervisor" in flags)
+
+
+def test_decision_sources_are_counted_including_sub_questions():
+    def run(_):
+        state = {
+            "decisions": [
+                Decision(point="split", action="split", reason="r", source="llm"),
+                Decision(point="first_search", action="search", search_mode="graph", reason="r", source="llm"),
+            ],
+            "parts": [{"decisions": [Decision(point="first_search", action="search", search_mode="graph", reason="규칙표", source="rule")]}],
+        }
+        return state, [], None
+
+    report = evaluate([(item("a"), "answer")], run)
+    assert report["summary"]["decision_sources"] == {"llm": 2, "rule": 1}
+    assert "결정 출처 llm 2건, rule 1건" in format_report(report)
 
 
 def test_report_line_names_the_sub_questions():

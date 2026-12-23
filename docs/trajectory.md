@@ -188,7 +188,7 @@ Supervisor의 결정과 실제 실행을 한 질문 단위로 대조하면서 �
 | `g16` | hold_early | HOLD | 일치 | search → check_period → output_rail | 재검색 0·재작성 0, fallback 없음 | 2 | `390feb52a3bb27ddb508cce0dfb05d20` |
 
 - 원본 JSON은 `tmp/`(저장소에 올리지 않음)에 있고, Langfuse 프로젝트에서 위 ID로 찾을 수 있습니다.
-- **LLM Supervisor로 재는 2차 측정: 측정 전.** 이 도구의 `--supervise`는 규칙표이므로 옵션을 더해야 하고, 약 70회의 호출이 필요합니다. 실행 전에 알립니다.
+- **LLM Supervisor로 재는 2차 측정: 측정 전.** `check_trajectory`에 `--llm-supervisor` 옵션은 있고, 실측에는 약 70회의 호출이 필요합니다. 실행 전에 알립니다.
 - `2412555` 코드로 다시 잰 값은 4.3에 있습니다.
 
 ### 4.2 검색 방식·보류 사유까지 보는 표
