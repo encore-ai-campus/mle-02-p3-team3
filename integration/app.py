@@ -320,8 +320,8 @@ def show(state: dict) -> None:
     for item in [*items, *nodes]:
         with st.expander(label(_get(item, "evidence_id"), names)):
             st.text(_get(item, "text"))
-            if _get(item, "url"):
-                st.text(_get(item, "url"))
+            if url := _get(item, "url") or (rule_text(_get(item, "evidence_id")) or {}).get("url"):
+                st.text(url)
             if chunk_ids := folded.get(_get(item, "evidence_id")):
                 st.caption(f"원문 조각 {len(chunk_ids)}개: {', '.join(chunk_ids)}")
 

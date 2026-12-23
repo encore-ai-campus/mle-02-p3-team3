@@ -101,7 +101,7 @@ def draft(evidence_path) -> Draft:
 def test_cited_sources_lists_law_chunks_with_link_and_date():
     sources = cited_sources(draft([chunk()]))
     assert sources == [
-        {"label": "제44조의3 (DOC-MOLEG-aaaaaaaaaaaa-001)", "url": URL, "effective_date": "2026-09-30"}
+        {"label": "수입식품안전관리 특별법 시행규칙 제44조의3", "url": URL, "effective_date": "2026-09-30"}
     ]
 
 
@@ -113,7 +113,7 @@ def test_cited_sources_marks_missing_url_and_date():
 def test_cited_sources_skips_non_law_evidence_and_dedupes():
     node = chunk(evidence_id="LAW-X", source="block_ingredient")
     sources = cited_sources(draft([node, chunk(), chunk()]))
-    assert [s["label"] for s in sources] == ["제44조의3 (DOC-MOLEG-aaaaaaaaaaaa-001)"]
+    assert [s["label"] for s in sources] == ["수입식품안전관리 특별법 시행규칙 제44조의3"]
 
 
 def test_cited_sources_without_draft_is_empty():
@@ -146,3 +146,19 @@ def test_rule_text_cuts_only_the_cited_item(tmp_path):
     assert rule_text("44조의3①-2", articles) == {"text": "2. 의약품의 유효성분", "url": "u", "effective_from": "2026-09-30"}
     assert rule_text("44조의3①-3", articles) is None  # ②항의 3호를 ①항으로 읽지 않습니다
     assert rule_text("44조의3①-2", tmp_path / "missing.json") is None
+
+
+def test_rule_evidence_gets_the_current_rule_url(monkeypatch):
+    from integration import display
+
+    rule = {"text": "2. 본문", "url": "https://example.test/rule", "effective_from": "2026-09-30"}
+    monkeypatch.setattr(display, "rule_text", lambda rule_id: rule if rule_id == "44조의3①-2" else None)
+    evidence = {"evidence_id": "44조의3①-2", "source": "law_article", "text": "지정"}
+
+    assert display.cited_sources({"evidence_path": [evidence]}) == [
+        {
+            "label": "시행규칙 제44조의3 제1항 제2호 (현행 조문)",
+            "url": "https://example.test/rule",
+            "effective_date": "2026-09-30",
+        }
+    ]

@@ -74,13 +74,22 @@ def cited_sources(draft: Any) -> list[dict[str, str | None]]:
             continue
         seen.add(evidence_id)
         effective = _get(evidence, "effective_date")
-        sources.append(
-            {
-                "label": source_label(Evidence.model_validate(evidence) if isinstance(evidence, dict) else evidence),
-                "url": _get(evidence, "url"),
-                "effective_date": effective.isoformat() if hasattr(effective, "isoformat") else effective,
+        source = {
+            "label": source_label(Evidence.model_validate(evidence) if isinstance(evidence, dict) else evidence),
+            "url": _get(evidence, "url"),
+            "effective_date": effective.isoformat() if hasattr(effective, "isoformat") else effective,
+        }
+        # 조문 버전 ID를 알면 "식품위생법 제2조"처럼 법령 이름으로 보입니다.
+        if name := article_label(_get(evidence, "node_id") or evidence_id):
+            source["label"] = name
+        # 규칙(호) 근거는 그래프 노드라 URL이 비어 있습니다. 법령 원천의 현행 시행규칙 주소와 시행일로 채웁니다.
+        if not source["url"] and (rule := rule_text(evidence_id)):
+            source = {
+                "label": f"{rule_name(evidence_id)} (현행 조문)",
+                "url": rule["url"],
+                "effective_date": rule["effective_from"],
             }
-        )
+        sources.append(source)
     return sources
 
 

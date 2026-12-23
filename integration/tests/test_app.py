@@ -334,7 +334,7 @@ def test_screen_shows_search_method_decisions_and_cited_source_links():
     ]
     assert [s.value for s in app.subheader] == ["인용 근거", "근거 경로"]
     assert any(
-        "[제44조의3 (DOC-MOLEG-aaaaaaaaaaaa-001)](https://www.law.go.kr/example) · 시행일 2026-09-30" in m.value
+        "[수입식품안전관리 특별법 시행규칙 제44조의3](https://www.law.go.kr/example) · 시행일 2026-09-30" in m.value
         for m in app.markdown
     )
 
