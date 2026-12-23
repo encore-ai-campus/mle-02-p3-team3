@@ -375,6 +375,50 @@ def test_danger_signs_hold_even_when_the_interpretation_cut_the_name(question):
     assert retrieval.unmatched_mentions
 
 
+@pytest.mark.parametrize(
+    "question",
+    [
+        "라즈베리 케톤 외에 다른 성분도 많은데 되나요?",
+        "라즈베리 케톤인 줄 알았는데 다른 거였어요. 되나요?",
+        "라즈베리 케톤 검사에서 안 나왔대요 되나요?",
+        "라즈베리 케톤에서 뽑아낸 성분인데 되나요?",
+        "라즈베리 케톤을 원료로 만든 새 물질이래요 되나요?",
+        "라즈베리 케톤 해독제는 되나요?",
+        "뉴 라즈베리 케톤 되나요?",
+        "네오 라즈베리 케톤 직구 되나요?",
+        "프로 라즈베리 케톤 반입되나요?",
+    ],
+)
+def test_released_ingredient_is_not_confirmed_from_interpretation_alone(monkeypatch, question):
+    """해제된 성분을 잘못 확정하면 "차단 대상 아님"으로 나갑니다(#205 리뷰)."""
+    _released_ketone(monkeypatch)
+    retrieval = _search(question, included=["라즈베리 케톤"])
+
+    assert retrieval.entities == []
+    assert retrieval.unmatched_mentions
+
+
+@pytest.mark.parametrize(
+    "question",
+    ["라즈베리 케톤 되나요?", "라즈베리 케톤 직구 되나요?", "라즈베리 케톤은 차단 성분인가요?", "안녕하세요, 라즈베리 케톤 반입되나요?"],
+)
+def test_released_ingredient_is_still_confirmed_by_plain_questions(monkeypatch, question):
+    _released_ketone(monkeypatch)
+    retrieval = _search(question, included=["라즈베리 케톤"])
+
+    assert retrieval.entities == ["ING-000002"]
+    assert retrieval.unmatched_mentions == []
+
+
+def _released_ketone(monkeypatch):
+    resolver = EntityResolver(
+        [{"RAW_IRDNT_NM": "라즈베리 케톤", "RAW_IRDNT_ENG_NM": "Raspberry Ketone", "APPN_RELS_DVS": "N"}],
+        [],
+        {"라즈베리케톤": {"canonical_id": "ING-000002", "review_status": "APPROVED"}},
+    )
+    monkeypatch.setattr(agent, "_RESOLVER", resolver)
+
+
 def test_exact_product_does_not_confirm_unreviewed_ingredient_links():
     state = {"question": "테스트 캡슐", "as_of": AS_OF}
     state.update(agent.search_node(state))

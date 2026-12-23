@@ -187,6 +187,10 @@ def _clearly_named(query: str, start: int, end: int) -> bool:
     return all(absent["subject"] for absent in _ABSENT.finditer(rest))
 
 
+def _any_released(ids: set[str], resolver: EntityResolver) -> bool:
+    return any(resolver.ingredients[i].get("source_listing_status") == "N" for i in ids)
+
+
 def _interpreted_ids(
     question: str, names: list[str], resolver: EntityResolver
 ) -> tuple[set[str], list[str]]:
@@ -205,6 +209,9 @@ def _interpreted_ids(
             hits = resolver.ingredient_names.get(key, set()) | resolver.ingredient_aliases.get(key, set())
             spellings = list(re.finditer(_NAME_SEPARATORS.join(map(re.escape, key)), query)) if hits else []
             if key in resolver.leading_only_names and any(query[: at.start()].strip() for at in spellings):
+                continue
+            # 해제된 성분은 잘못 확정하면 "차단 대상 아님"이 됩니다. 해석만으로는 확정하지 않고 규칙 매칭에 맡깁니다.
+            if _any_released(hits, resolver):
                 continue
             if spellings and all(_clearly_named(query, at.start(), at.end()) for at in spellings):
                 ids = hits
@@ -291,6 +298,8 @@ def _ingredient_mentions(
                     continue
                 if _NEGATED_MENTION.match(after):
                     negated.update(ids)
+                elif _any_released(ids, resolver) and not _CLEAR_START.search(before):
+                    continue  # "뉴 ○○"처럼 앞에 말이 붙으면 다른 물질일 수 있어, 해제 성분은 확정하지 않습니다.
                 elif _NEGATED_ACTION_TAIL.match(after):
                     continue  # "직구하면 안 되나요?"는 없다는 말이 아닙니다. 규칙만으로는 확정하지 않고 해석에 맡깁니다.
                 elif _POSITIVE_MENTION_TAIL.match(after) or _PLAIN_QUESTION_TAIL.match(after) or (
