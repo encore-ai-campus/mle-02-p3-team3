@@ -86,7 +86,7 @@
 - 보류 사유 R1~R7 시험 표: docs/hold_reasons_tests.md
 - 경로 테스트 표: docs/route_tests.md
 - RAGAS 품질 평가 리포트: docs/ragas_report.md
-- Trajectory 디버깅 리포트(초안): docs/trajectory.md
+- Trajectory 디버깅 리포트: docs/trajectory.md
 
 > RAGAS 리포트는 개발용 결과와 12/23 시험용 19문항 1회 결과를, trajectory는 12/22·12/23 결과를 담고 있습니다.
 
