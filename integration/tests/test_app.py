@@ -83,7 +83,11 @@ def test_answered_shows_the_answer_without_a_verdict_colour(monkeypatch):
 
 
 def test_product_evidence_does_not_claim_every_link_was_reviewed(monkeypatch):
-    product = {"source": "block_product", "evidence_id": "MFDS-PRD-1", "text": "제품; 검수 승인 성분: 석류피(ING-000005)"}
+    product = {
+        "source": "block_product",
+        "evidence_id": "MFDS-PRD-1",
+        "text": "제품; 검수 승인 성분: 석류피(ING-000005)",
+    }
     retrieval = {"entities": [], "match_tier": 1, "nodes": [product], "chunks": [], "paths": []}
     app = _run(monkeypatch, lambda state: {"retrieval": retrieval})
 
