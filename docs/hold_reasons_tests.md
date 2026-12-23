@@ -108,7 +108,7 @@
 | Gate 1 보류가 잘못된 주장보다 앞서지만 주장 문제도 기록 | `verify/test_verify.py::test_gate1_hold_wins_over_bad_claims_but_reports_them` |
 | 평가 기록에서 보류 사유는 보류 문항에만 붙음 | `eval/tests/test_golden.py::test_reasons_are_only_for_hold_items` |
 | trace 점수는 첫 번째 사유를 씀 | `integration/test_tracing.py::test_scores_for_a_hold_use_the_first_reason` |
-| 재시도 사유별로 Supervisor 허용 목록이 다름(R1은 vector, R2는 hybrid, R5는 재작성) | `integration/test_supervisor_policy.py::test_gate1_rule_r1_goes_vector_r2_goes_hybrid` · `integration/test_supervisor_policy.py::test_gate2_rule_rewrites_then_holds` |
+| 재시도 사유별로 Supervisor 허용 목록이 다름(R1은 vector, R2는 hybrid, R5는 재작성). **정책표 단위 시험**이며, 실제 Gate 1은 R1을 재시도로 내지 않아(R1 즉시 보류) "R1은 vector" 분기는 실제 Gate 1 결과로는 도달하지 않음 | `integration/test_supervisor_policy.py::test_gate1_rule_r1_goes_vector_r2_goes_hybrid` · `integration/test_supervisor_policy.py::test_gate2_rule_rewrites_then_holds` |
 
 ## 4. 실행 방법과 결과
 
@@ -133,6 +133,7 @@ env -u NEO4J_URI -u OPENAI_API_KEY python -m pytest -q -p no:cacheprovider \
 
 | 사유 | 빈 곳 | 메모 |
 |---|---|---|
+| R2 | 재검색 fallback은 실제 질문으로 재현된 적 없음 | 가짜 노드 시험으로만 확인. trajectory 리포트(#177)의 한계 "결정 ②(재검색)가 열리는 실제 질문을 찾지 못함"과 같은 내용 |
 | R6 | 핵심 테스트가 2개뿐 | 실제 데이터에서 호가 다른 사례가 나오면 그 사례로 하나 더 추가 |
 | R7 | 경계 날짜 데이터는 고정하지 않음 | 팀이 기준 날짜를 정하기 전까지 테스트는 합성 날짜만 씀 |
 | 전체 | 이 표는 **합성 State로 규칙을 지키는지** 보는 표 | 실제 문항에서 사유가 맞는지는 골든셋 평가(`eval/`)의 사유 일치로 따로 봄 |
