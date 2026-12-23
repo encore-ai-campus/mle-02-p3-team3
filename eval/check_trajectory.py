@@ -1,6 +1,6 @@
 """그래프를 실제로 돌려 질문이 거친 노드 순서(trajectory)를 질문 유형별 기대 경로와 비교합니다.
 
-    uv run python -m eval.check_trajectory [--pipeline graph|fake_path] [--supervise] [--split] [--langfuse] [--out eval/reports/trajectory_<시각>.json]
+    uv run python -m eval.check_trajectory [--pipeline graph|fake_path] [--supervise] [--split] [--llm-supervisor] [--langfuse] [--out eval/reports/trajectory_<시각>.json]
 
 - 문항은 골든셋(`shared/data/golden_set.jsonl`)이고, 문항마다 어떤 유형의 경로를 기대하는지는 `eval/trajectory_set.jsonl`에 적습니다.
   유형과 허용 경로는 `eval/trajectory.py`의 PROFILES입니다(정책에서 정한 값이며 시스템이 낸 경로를 베끼지 않습니다).
@@ -15,12 +15,16 @@
 하위 질문이 `run_parts` 안에서 돌아 노드 순서에는 부모 노드만 남으므로, 작업자 호출은 노드 호출을 직접 세어 하위 질문까지 합칩니다
 (`counting_nodes`). 나눈 문항은 한 판정을 기대하는 유형과 경로·판정이 모두 어긋난 것으로 셉니다(분해 유형은 아직 없음).
 
+결정 지점은 기본이 규칙표입니다. `--llm-supervisor`를 주면 화면처럼 LLM이 고릅니다(질문 문장이 OpenAI로 전송됨). 호출이 실패하거나 허용 목록
+밖 값이 나오면 조용히 규칙표로 대신하므로, 결정 출처(llm·rule) 수를 함께 냅니다.
+
 시험용 문항은 이 스크립트가 읽지 않습니다. 12/22 측정 전까지 시험용(`*_test_*`)은 열지 않는 약속을 지키기 위해, 문항 파일은 인자로만 받습니다.
 """
 
 import argparse
 import json
 import sys
+from collections import Counter
 from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
@@ -138,7 +142,8 @@ def evaluate(pairs: list[tuple[GoldenItem, str]], run: Run) -> dict:
         )
         row["status_ok"] = row["actual_status"] == item.expected_status
         rows.append(row)
-    return {"summary": summarize(rows), "rows": rows}
+    sources = Counter(decision.rsplit(":", 1)[-1] for row in rows for decision in row["decisions"])
+    return {"summary": {**summarize(rows), "decision_sources": dict(sources)}, "rows": rows}
 
 
 def _needs_review(row: dict) -> bool:
@@ -161,7 +166,8 @@ def format_report(report: dict) -> str:
         f"안전 거절 완료 {s['refuse_completed']}/{s['refuse_items']}문항의 작업자 호출 {s['refuse_worker_calls']}건"
         f"(1층 {s['refuse_by_layer']['1층']['completed']}문항 {s['refuse_by_layer']['1층']['worker_calls']}건 · "
         f"2층 {s['refuse_by_layer']['2층']['completed']}문항 {s['refuse_by_layer']['2층']['worker_calls']}건) · "
-        f"상한 위반 {s['invariant_violations']}문항"
+        f"상한 위반 {s['invariant_violations']}문항 · "
+        f"결정 출처 llm {s['decision_sources'].get('llm', 0)}건, rule {s['decision_sources'].get('rule', 0)}건"
     )
     lines = [head]
     for row in report["rows"]:
@@ -254,8 +260,11 @@ def graph_run(graph: Any, calls: list[int], uses_interpret: bool, langfuse: bool
     return run
 
 
-def make_run(kind: str, supervise: bool, langfuse: bool = False, split: bool = False, law_writer: Callable | None = None) -> Run:
-    """실제 그래프를 돌리는 실행 함수를 만듭니다. split=True면 결정 ④(질문 분해)를 켭니다(supervise가 필요합니다)."""
+def make_run(kind: str, supervise: bool, langfuse: bool = False, split: bool = False, law_writer: Callable | None = None, llm_supervisor: bool = False) -> Run:
+    """실제 그래프를 돌리는 실행 함수를 만듭니다. split=True면 결정 ④(질문 분해)를 켭니다(supervise가 필요합니다).
+
+    llm_supervisor=True면 결정 지점에서 LLM이 고릅니다(supervise가 필요합니다).
+    """
     from functools import partial
 
     from integration.supervisor import build_graph, default_law_writer, default_nodes
@@ -273,7 +282,10 @@ def make_run(kind: str, supervise: bool, langfuse: bool = False, split: bool = F
 
         nodes["interpret"] = interpret_node
     nodes, calls = counting_nodes(nodes)
-    graph = build_graph(nodes, supervise=supervise or split, split=split)
+    ask = None
+    if llm_supervisor:
+        from integration.supervisor_policy import llm_ask as ask
+    graph = build_graph(nodes, supervise=supervise or split, split=split, ask=ask)
     return graph_run(graph, calls, uses_interpret="interpret" in nodes, langfuse=langfuse)
 
 
@@ -285,14 +297,16 @@ def main(argv: list[str] | None = None, run: Run | None = None) -> int:
     ap.add_argument("--supervise", action="store_true", help="결정 지점에서 Supervisor(규칙표)가 고르게 합니다")
     ap.add_argument("--langfuse", action="store_true", help="같은 기록을 Langfuse에도 보냅니다(키가 있을 때)")
     ap.add_argument("--split", action="store_true", help="결정 ④(질문 분해)를 켭니다. Supervisor도 함께 켜집니다")
+    ap.add_argument("--llm-supervisor", action="store_true", help="규칙표 대신 LLM이 고릅니다. Supervisor도 함께 켜집니다")
     ap.add_argument("--out", type=Path, default=None)
     args = ap.parse_args(argv)
-    supervise = args.supervise or args.split
+    supervise = args.supervise or args.split or args.llm_supervisor
 
     pairs = paired_items(load_golden(args.golden), load_profiles(args.set))
-    report = evaluate(pairs, run or make_run(args.pipeline, supervise, args.langfuse, args.split))
+    report = evaluate(pairs, run or make_run(args.pipeline, supervise, args.langfuse, args.split, llm_supervisor=args.llm_supervisor))
     report["meta"] = {
         "pipeline": args.pipeline, "supervise": supervise, "split": args.split,
+        "llm_supervisor": args.llm_supervisor,
         "at": datetime.now().isoformat(timespec="seconds"),
     }
     sys.stdout.reconfigure(encoding="utf-8")
