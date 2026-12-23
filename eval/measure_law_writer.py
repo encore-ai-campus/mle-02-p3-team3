@@ -31,7 +31,6 @@ from pathlib import Path
 from integration.supervisor import build_graph, initial_state
 from members.reasoning.agent import law_writer_node
 from members.reasoning.tools.write_law import (
-    MAX_CHUNKS_IN_PROMPT,
     LawPicks,
     claims_from_picks,
     llm_complete,
@@ -45,6 +44,7 @@ from shared.graph.law import ARTICLES, build_law
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_SET = ROOT / "eval" / "law_writer_set.jsonl"
 AS_OF = date(2026, 12, 20)
+CONTEXT_CHUNKS = 5  # 지난 측정과 비교하려고 고정합니다. Writer의 상한(MAX_CHUNKS_IN_PROMPT)을 따르지 않습니다.
 GOLD_IN_CONTEXT = 3
 POSITION_VALID_TARGET = 0.8  # 이보다 낮으면 위치 방식을 문구 방식으로 바꾸는 것을 검토합니다(계획).
 
@@ -95,7 +95,7 @@ def pick_context(item: dict, evidence: list[Evidence], keys: dict[str, tuple]) -
     gold = gold_ids(item, keys)
     by_overlap = sorted(evidence, key=lambda c: (-overlap(item["question"], c), c.evidence_id))
     chosen = [c for c in by_overlap if c.evidence_id in gold][:GOLD_IN_CONTEXT]
-    chosen += [c for c in by_overlap if c.evidence_id not in {x.evidence_id for x in chosen}][: MAX_CHUNKS_IN_PROMPT - len(chosen)]
+    chosen += [c for c in by_overlap if c.evidence_id not in {x.evidence_id for x in chosen}][: CONTEXT_CHUNKS - len(chosen)]
     random.Random(item["id"]).shuffle(chosen)
     return chosen
 
