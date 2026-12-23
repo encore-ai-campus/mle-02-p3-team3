@@ -89,13 +89,51 @@ _PLAIN_QUESTION_TAIL = re.compile(
 )
 
 
-# 앞뒤에 다른 말이 붙으면 유도체·복합명처럼 다른 물질일 수 있습니다. 허용한 자리에 적힌 이름만 인정합니다.
+# 질문 해석(LLM)이 뽑은 이름은 말투를 가리지 않고 인정하고, 아래의 위험 신호가 하나라도 있을 때만 보류합니다.
+# LLM이 긴 이름을 잘라 읽었을 수 있으므로 코드가 질문 원문에서 이름의 앞뒤를 따로 확인합니다.
+_NAME_PARTICLE = re.compile(
+    r"(?:이라는|이라고|이라서|이라면|이란|이라|라는|라고|이에요|이예요|예요|입니다|인데|이랑|랑|하고|이나|나|이든|이면|"
+    r"만으로|으로|에서|한테|까지|부터|조차|마저|은|는|이|가|을|를|의|도|만|과|와|로|에|인)?(?:은|는|도|만|요)?"
+    r"(?=$|[^0-9a-z가-힣_\-‐‑‒–—―−·ㆍ])"
+)
+_ENGLISH_FILLER = (
+    r"(?:is|are|was|the|a|an|can|could|i|we|you|do|does|buy|import|bring|order|about|for|of|with|contains?|containing|"
+    r"allowed|banned|blocked|legal|illegal|ok|okay|possible|in|into|to|from|and|please|pls|now|still|today)"
+)
+_DOSE = r"\d+(?:\.\d+)?\s*(?:mg|mcg|μg|g|iu|%|밀리|그램|정|알|캡슐|개|년|월|일)"
+# 이름 뒤 첫 낱말이 염·유도체·추출물이나 다른 부위를 가리키면 목록의 그 성분이 아닐 수 있습니다.
+_OTHER_SUBSTANCE_NEXT = re.compile(
+    r"^[^0-9a-z가-힣]*(?:"
+    r"[가-힣]*(?:염|산염|수화물|무수물|화물|이드|아이드|이트|에이트|에스테르|에테르|배당체|유도체|유사체|이성질체|대사체|전구체|"
+    r"결정체|복합체|중합체|착물|추출물|추출액|농축액|농축물|분말|오일|알코올|알콜|아민|라제|신)"
+    r"(?:이|가|은|는|을|를|의|도|만|이나|나|이랑|랑|과|와|로|으로|인데|이라는|라는|이라고|라고|이래요|래요|이에요|예요|요)?(?=$|[^가-힣])|"
+    r"(?:산|염|씨|씨앗|잎|뿌리|껍질|줄기|꽃|열매|오일|계열|유사|비슷|유도|변형|합성|같은|처럼|류|성분\s*(?:과|이랑|하고)\s*비슷)(?=$|[^가-힣]|한|한테|물질|성분)|"
+    r"(?:맛|향|이름|상표|브랜드|모양|색)(?=$|[^가-힣]|이|만|의|은|을)|"
+    rf"(?!{_ENGLISH_FILLER}(?=$|[^a-z0-9])|{_DOSE})[0-9]*[\-]?[a-z][a-z0-9]*|"
+    rf"(?!{_DOSE})\d+)"
+)
+_RELATED_ONLY = re.compile(r"유도체|유사체|유사\s*(?:물질|성분)|비슷한|닮은|계열|친척|대체\s*(?:물질|성분|품)|사촌|친척뻘|흉내|모방|본떠|본뜬|따라\s*만|변형|개량|바꾼\s*(?:거|건|것|성분|물질|버전)|바꿔\s*만|"
+    r"(?:^|\s)같은\s*(?:성분|물질|거|것|종류)")
+_NOT_CONTENT = r"(?:문제|상관|탈|이상|필요|근거|규정|조항|이유|효과|부작용|기준|목록|명단|리스트|수|일|적|법|걱정|관계|관련|답|시간|돈|말)"
+# "문제없다", "목록에 없다"처럼 들어 있는지가 아닌 "없다"는 부정으로 보지 않습니다.
+_NOT_CONTAINED = re.compile(
+    r"안\s*(?:들|든|넣|쓴|썼|포함|함유)|(?:들|들어가|들어\s*있|들어가\s*있|포함되|포함하|함유되|함유하|넣|쓰)(?:지|진|지는|지도)\s*(?:는\s*)?않|"
+    r"제거|불검출|미검출|검출\s*(?:안|되지)|(?<![\d.])0(?:\.0+)?\s*(?:mg|mcg|g|%|밀리|퍼센트)|"
+    r"무첨가|미함유|불포함|미포함|(?<![가-힣])프리(?![가-힣])|(?<![a-z])free(?![a-z])|제로|"
+    r"(?<!지)(?<!지\s)말고|대신|빼고|뺀|뺐|뺄|"
+    r"(?<!목록에서\s)(?<!대상에서\s)(?<!명단에서\s)(?<!지정에서\s)(?:제외|빠진|빠졌)"
+)
+_ABSENT = re.compile(rf"(?P<subject>{_NOT_CONTENT}(?:이|가|은|는|에|에는|엔|도)?\s*)?없")
+_ALTERED_BEFORE = re.compile(r"(?:합성|유사|변형|개량|가짜)\s*$")
+_OTHER_SUBSTANCE_BEFORE = re.compile(
+    r"(?:식물성|천연|볶은|발효|무|비|탈)\s*$|"
+    rf"(?<![a-z0-9])(?!{_ENGLISH_FILLER}\s*$)[0-9]*\-?[a-z][a-z0-9\-]*{_NAME_SEPARATORS}$"
+)
+
+
+# 해석 없이 규칙만으로 확정할 때 이름 앞에 올 수 있는 자리입니다.
 _CLEAR_START = re.compile(
     r"""(?:(?:^|[.!?,])[\s"'“”‘’(\[]*|\d{1,2}\s*[일월](?:\s*(?:기준|시점))?(?:에|로)?\s+)$"""
-)
-_CLEAR_END = re.compile(
-    r"""^(?:(?:은|는|이|가|을|를|도|만|만으로도)(?=$|[\s.!?,])|"""
-    r"""["'”’)\]]*(?:\s*(?:$|[.!?,])|\s+(?:때문|관련|근거)))"""
 )
 # "어느 법 때문인지가 아니라"처럼 뒤에서 뒤집는 문장은 받지 않도록 끝까지 맞춥니다.
 _LAW_QUESTION_TAIL = re.compile(
@@ -105,7 +143,8 @@ _LAW_QUESTION_TAIL = re.compile(
 
 # 이름 앞에 띄어 쓴 화학 접두어는 목록에 없는 유도체를 가리킵니다. 모든 접두어를 담은 목록은 아닙니다.
 _CHEMICAL_PREFIX = re.compile(
-    r"(?:하이드로|하이드록시|메틸|에틸|아세틸|옥소|이소|아이소|데스|노르|알파|베타|감마|시스|트랜스)"
+    r"(?:하이드로|하이드록시|메틸|에틸|아세틸|옥소|이소|아이소|데스|노르|알파|베타|감마|시스|트랜스|"
+    r"메톡시|에톡시|프로필|부틸|페닐|벤질|벤조일|플루오로|클로로|브로모|니트로|아미노|포밀|카르복시|글루코실|디|트리|테트라|모노)"
     + _NAME_SEPARATORS
     + "$"
 )
@@ -119,12 +158,30 @@ def _mention_pattern(name: str) -> str:
     )
 
 
+def _clearly_named(query: str, start: int, end: int) -> bool:
+    """질문의 그 자리에 적힌 이름이 다른 물질의 일부가 아니고, 없다·뺐다고 한 말도 아닌지 봅니다."""
+    before, after = query[:start], re.sub(r"""^\s*["'”’)\]]+""", "", query[end:])
+    if before and re.search(r"[0-9a-z가-힣_\-‐‑‒–—―−·ㆍ]$", before):
+        return False
+    if any(pattern.search(before) for pattern in (_CHEMICAL_PREFIX, _ALTERED_BEFORE, _OTHER_SUBSTANCE_BEFORE)):
+        return False
+    if not (particle := _NAME_PARTICLE.match(after)):
+        return False
+    rest = after[particle.end():]
+    if _NEGATED_MENTION.match(after) or _NEGATED_MENTION.match(rest):
+        return False
+    if _OTHER_SUBSTANCE_NEXT.match(rest) or _RELATED_ONLY.search(rest) or _NOT_CONTAINED.search(rest):
+        return False
+    return all(absent["subject"] for absent in _ABSENT.finditer(rest))
+
+
 def _interpreted_ids(
     question: str, names: list[str], resolver: EntityResolver
 ) -> tuple[set[str], list[str]]:
     """질문 해석이 뽑은 포함 성분명을 대조표의 ID로 바꿉니다. 바꾸지 못한 이름은 따로 돌려줍니다.
 
-    질문에 그 이름이 온전히 적혀 있을 때만 인정합니다. 모델이 긴 이름을 잘라 읽으면 다른 물질이 확정될 수 있습니다.
+    질문에 그 이름이 온전히 적혀 있고, 적힌 자리마다 위험 신호(염·유도체, 더 긴 이름, 없다는 말)가 없을 때만 인정합니다.
+    모델이 긴 이름을 잘라 읽으면 다른 물질이 확정될 수 있습니다.
     """
     query = unicodedata.normalize("NFKC", question).casefold()
     found: set[str] = set()
@@ -134,11 +191,10 @@ def _interpreted_ids(
         for candidate in name_candidates(name):
             key = normalize_name(candidate)
             hits = resolver.ingredient_names.get(key, set()) | resolver.ingredient_aliases.get(key, set())
-            spellings = re.finditer(_NAME_SEPARATORS.join(map(re.escape, key)), query) if hits else ()
-            if any(
-                _CLEAR_START.search(query[: found_at.start()]) and _CLEAR_END.match(query[found_at.end() :])
-                for found_at in spellings
-            ):
+            spellings = list(re.finditer(_NAME_SEPARATORS.join(map(re.escape, key)), query)) if hits else []
+            if key in resolver.leading_only_names and any(query[: at.start()].strip() for at in spellings):
+                continue
+            if spellings and all(_clearly_named(query, at.start(), at.end()) for at in spellings):
                 ids = hits
                 break
         if ids:
@@ -180,12 +236,14 @@ def _ingredient_mentions(
                     rf"[a-z][a-z0-9]*{_NAME_SEPARATORS}$", before
                 ):
                     continue
-                if _CHEMICAL_PREFIX.search(before):
+                if _CHEMICAL_PREFIX.search(before) or _ALTERED_BEFORE.search(before):
                     continue
                 if name in resolver.leading_only_names and before.strip():
                     continue
-                if _NEGATED_MENTION.match(after) or _NEGATED_ACTION_TAIL.match(after):
+                if _NEGATED_MENTION.match(after):
                     negated.update(ids)
+                elif _NEGATED_ACTION_TAIL.match(after):
+                    continue  # "직구하면 안 되나요?"는 없다는 말이 아닙니다. 규칙만으로는 확정하지 않고 해석에 맡깁니다.
                 elif _POSITIVE_MENTION_TAIL.match(after) or _PLAIN_QUESTION_TAIL.match(after) or (
                     _CLEAR_START.search(before) and _LAW_QUESTION_TAIL.match(after)
                 ):
@@ -494,6 +552,18 @@ def _identify(question: str, state, resolver: EntityResolver) -> _Identified:
         item for item in resolve_entity(question, resolver)
         if item["kind"] != "성분" or item["id"] not in covered_ids
     ]
+    if not interpretation.products:
+        # "5-HTP"처럼 성분과 이름이 같은 제품이 있어도, 해석이 제품으로 보지 않았고 그 제품의 성분도 같으면 성분 질문입니다.
+        asked = {normalize_name(name) for name in interpretation.included}
+        candidates = [
+            item for item in candidates
+            if not (
+                item["kind"] == "제품"
+                and normalize_name(item["name"]) in asked
+                and item.get("linked")
+                and set(item["linked"]) <= interpreted_ids
+            )
+        ]
     ingredient_ids = {item["id"] for item in candidates if item["kind"] == "성분"}
     for entity_id in sorted(positive_ids - ingredient_ids):
         candidates.append({"kind": "성분", "id": entity_id, "tier": 3})
