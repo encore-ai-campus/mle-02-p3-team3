@@ -9,6 +9,7 @@ from eval.metrics import discover_metrics
 from members.reasoning.agent import reasoning_node
 from members.reasoning.eval import evidence_path_accuracy
 from members.verify.agent import load_state
+from shared.contracts.schemas import Draft, Evidence
 
 FIXTURE = Path(__file__).resolve().parents[3] / "shared/data/fixtures/state_after_search.json"
 RULE_ID = "44조의3①-2"
@@ -54,3 +55,12 @@ def test_missing_or_empty_draft_scores_zero(state):
 
 def test_common_runner_discovers_the_metric():
     assert discover_metrics().metrics["evidence_path_accuracy"] is evidence_path_accuracy
+
+
+def test_law_chunk_matches_by_article_version_id():
+    version = "LAW-T-제1조-ALL-20260930"
+    chunk = Evidence(evidence_id="DOC-MOLEG-aaaaaaaaaaaa-001", source="law_article", text="t", node_id=version)
+    state = {"draft": Draft(answer="a", claims=[], evidence_path=[chunk], as_of_used=None)}
+
+    assert evidence_path_accuracy(_item(version), state) == 1.0
+    assert evidence_path_accuracy(_item("LAW-T-제2조-ALL-20260930"), state) == 0.0
