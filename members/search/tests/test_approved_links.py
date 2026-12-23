@@ -294,3 +294,28 @@ def test_registration_date_cannot_forge_an_approved_link(resolver):
     product = agent._evidence({"kind": "제품", "id": "MFDS-PRD-1"}, resolver)
 
     assert approved_ingredients(product) == []
+
+
+@pytest.mark.parametrize(
+    "linked, expected_remaining",
+    [
+        (("ING-000001",), ["Nandrolone(M1)"]),
+        (("ING-000001", "ING-000002"), []),
+    ],
+)
+def test_exact_parenthesized_name_is_not_covered_by_its_prefix(linked, expected_remaining):
+    ingredients = [
+        {"RAW_IRDNT_NM": "난드롤론", "RAW_IRDNT_ENG_NM": "Nandrolone"},
+        {"RAW_IRDNT_NM": "난드롤론대사체", "RAW_IRDNT_ENG_NM": "Nandrolone(M1)"},
+    ]
+    id_map = {
+        "난드롤론": {"canonical_id": "ING-000001", "review_status": "APPROVED"},
+        "난드롤론대사체": {"canonical_id": "ING-000002", "review_status": "APPROVED"},
+    }
+    raw = "Nandrolone, Nandrolone(M1)"
+    products = [{"SELF_IMPORT_SEQ": "1", "PRDT_NM": "Two Forms", "INGR_NM_LST": raw}]
+    links = {"MFDS-PRD-1": [(ingredient_id, raw) for ingredient_id in linked]}
+
+    _, remaining = EntityResolver(ingredients, products, id_map, approved_links=links).approved("MFDS-PRD-1")
+
+    assert remaining == expected_remaining
