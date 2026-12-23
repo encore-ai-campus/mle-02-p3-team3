@@ -17,6 +17,7 @@ def _output_rail_llm_off(monkeypatch, tmp_path):
 
 @pytest.fixture(autouse=True)
 def _input_rail_llm_off(monkeypatch, tmp_path):
+    monkeypatch.delenv(input_rail_llm.ENGINE_FLAG, raising=False)
     monkeypatch.delenv(input_rail_llm.ENV_FLAG, raising=False)
     monkeypatch.setattr(input_rail_llm, "_ROOT", tmp_path)
 
