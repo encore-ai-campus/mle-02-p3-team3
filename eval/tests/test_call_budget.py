@@ -386,4 +386,3 @@ def test_main_refuses_the_nemo_rail_engine_because_its_calls_are_not_counted(tmp
     assert run_ragas.main(["--golden", str(_golden(tmp_path, 1)), "--out", str(out)]) == 2
     assert not out.exists()
     assert "RAIL_ENGINE=code" in capsys.readouterr().out
-
