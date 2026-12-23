@@ -31,6 +31,7 @@ from eval.ragas_adapter import (
     item_key,
     score_with_ragas,
 )
+from members.verify.tools.input_rail_llm import engine as rail_engine
 
 REPORT_DIR = Path(__file__).resolve().parent / "reports"
 DEFAULT_LIMIT = 10
@@ -271,6 +272,10 @@ def main(argv: list[str] | None = None) -> int:
     args = _parse(argv)
     sys.stdout.reconfigure(encoding="utf-8")
 
+    if rail_engine() == "nemo":
+        # NeMo는 OpenAI SDK의 httpx2가 아니라 httpx로 보내서 상한과 기록에 잡히지 않습니다
+        print("NeMo 레일 호출은 호출 상한에 잡히지 않습니다. 정식 측정은 RAIL_ENGINE=code로 돌리세요")
+        return 2
     try:
         items = load_golden(args.golden)
     except FileNotFoundError:

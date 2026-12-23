@@ -376,3 +376,14 @@ def test_main_keeps_the_runs_finished_before_the_limit_in_the_report(
         {"id": "i0", "repeat": 0, "status": "BLOCKED"},
         {"id": "i1", "repeat": 0, "status": "BLOCKED"},
     ]
+
+
+def test_main_refuses_the_nemo_rail_engine_because_its_calls_are_not_counted(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("RAIL_ENGINE", "nemo")
+    monkeypatch.setattr(run_ragas, "resolve_pipeline", lambda name: pytest.fail("측정을 시작하면 안 됩니다"))
+    out = tmp_path / "report.json"
+
+    assert run_ragas.main(["--golden", str(_golden(tmp_path, 1)), "--out", str(out)]) == 2
+    assert not out.exists()
+    assert "RAIL_ENGINE=code" in capsys.readouterr().out
+

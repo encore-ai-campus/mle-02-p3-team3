@@ -21,7 +21,7 @@ uv run --no-project --python 3.12 --with-requirements requirements.txt python -m
 | `--ragas-max-samples` | 판정할 답변 수 상한(기본 200). 넘으면 판정하지 않습니다 |
 | `--out` | 리포트 경로. 기본 `eval/reports/ragas_<시각>.json` |
 
-종료 코드: 0 정상, 2 입력 문제(골든셋 없음·비어 있음·잘못된 줄, 파이프라인 오류, RAGAS 미연결).
+종료 코드: 0 정상, 2 입력 문제(골든셋 없음·비어 있음·잘못된 줄, 파이프라인 오류, RAGAS 미연결, `RAIL_ENGINE=nemo`). NeMo 레일 호출은 호출 상한에 잡히지 않아 측정은 `RAIL_ENGINE=code`로 합니다.
 한 문항의 파이프라인·지표 오류는 그 문항만 오류로 기록하고 전체 실행은 계속합니다.
 
 ## 골든셋 형식 (`shared/data/golden_set.jsonl`, 한 줄에 한 문항)
