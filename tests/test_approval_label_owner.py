@@ -12,13 +12,21 @@ OWNER = "members/verify/tools/check_claims.py"
 MARK = "검수 승인 성분"
 
 
-def lines_writing_the_mark(source: str) -> list[int]:
-    """docstring을 뺀 문자열 상수 가운데 표기 문구가 든 줄 번호를 돌려줍니다."""
+def lines_writing_the_mark(source: str, allowed: str | None = None) -> list[int]:
+    """docstring을 뺀 문자열 상수 가운데 표기 문구가 든 줄 번호를 돌려줍니다.
+
+    allowed 이름에 대입하는 상수는 세지 않습니다. 문자열을 나눠 이어 붙인 것은 찾지 못합니다.
+    """
     tree = ast.parse(source)
     docstrings = {
         id(node.value)
         for node in ast.walk(tree)
         if isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant)
+    }
+    definitions = {
+        id(node.value)
+        for node in tree.body
+        if isinstance(node, ast.Assign) and [getattr(t, "id", None) for t in node.targets] == [allowed]
     }
     return sorted(
         node.lineno
@@ -26,7 +34,7 @@ def lines_writing_the_mark(source: str) -> list[int]:
         if isinstance(node, ast.Constant)
         and isinstance(node.value, str)
         and MARK in node.value
-        and id(node) not in docstrings
+        and id(node) not in docstrings | definitions
     )
 
 
@@ -35,9 +43,10 @@ def test_only_the_owner_writes_the_approval_mark():
     for top in ("members", "integration", "shared", "eval"):
         for path in (ROOT / top).rglob("*.py"):
             name = path.relative_to(ROOT).as_posix()
-            if name == OWNER or "tests" in path.parts or path.name.startswith("test_"):
+            if "tests" in path.parts or path.name.startswith("test_"):
                 continue
-            if lines := lines_writing_the_mark(path.read_text(encoding="utf-8")):
+            allowed = "APPROVED_LINKS_LABEL" if name == OWNER else None
+            if lines := lines_writing_the_mark(path.read_text(encoding="utf-8"), allowed):
                 found[name] = lines
 
     assert not found, f"승인 표기를 직접 적었습니다: {found}. {OWNER}의 APPROVED_LINKS_LABEL을 가져다 쓰세요."
@@ -47,3 +56,9 @@ def test_the_check_sees_fstrings_and_skips_docstrings():
     source = '"""검수 승인 성분"""\nx = f"{a}; 검수 승인 성분: {b}"\n'
 
     assert lines_writing_the_mark(source) == [2]
+
+
+def test_the_owner_may_write_the_mark_only_in_its_constant():
+    source = 'APPROVED_LINKS_LABEL = "; 검수 승인 성분: "\nCOPY = "검수 승인 성분"\n'
+
+    assert lines_writing_the_mark(source, "APPROVED_LINKS_LABEL") == [2]
