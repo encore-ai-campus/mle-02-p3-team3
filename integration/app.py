@@ -293,7 +293,7 @@ def show(state: dict) -> None:
     if state.get("as_of"):
         st.caption(f"기준일: {state['as_of']}")
     for warning in _get(verdict, "warnings") or []:
-        st.warning(warning)
+        st.warning(readable(warning, names))
 
     nodes = _get(retrieval, "nodes") or []
 

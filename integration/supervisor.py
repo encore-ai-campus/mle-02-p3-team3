@@ -339,7 +339,7 @@ def after_keyword_rail(state: GraphState) -> str | list[str]:
 
 
 def default_nodes() -> dict[str, NodeFn]:
-    """실제 에이전트 노드입니다. 검색 노드는 성분을 찾지만 그래프 경로(paths)는 비워 반환하므로, 그대로 돌리면 R2로 보류됩니다."""
+    """실제 에이전트 노드입니다. 검색 노드의 그래프 경로(paths)는 `NEO4J_URI`가 있을 때만 채워지고, 없으면 성분·제품 질문은 R2로 보류됩니다."""
     from members.reasoning.agent import reasoning_node
     from members.search.agent import search_node
     from members.verify.agent import gate1_node, gate2_node
