@@ -342,10 +342,21 @@ def main() -> None:
     for example in EXAMPLES:
         if st.button(example):
             st.session_state["question"] = example
+            st.session_state["as_of"] = None  # 앞 질문에 넣은 날짜가 예시의 날짜를 덮지 않게 비웁니다.
 
     with st.form("ask"):
         question = st.text_input("질문", key="question")
-        as_of = st.date_input("기준일 (비우면 질문의 날짜, 없으면 오늘)", value=None, min_value=date(2000, 1, 1))
+        # 대부분은 질문에 적은 날짜나 오늘이면 충분해 접어 둡니다. 여기에 넣은 날짜는 질문 속 날짜보다 우선합니다.
+        # 넣은 날짜는 다음 질문에도 남으므로, 있으면 제목에 적고 펼쳐 둡니다.
+        chosen = st.session_state.get("as_of")
+        with st.expander(f"날짜 직접 지정: {chosen}" if chosen else "날짜 직접 지정 (선택)", expanded=chosen is not None):
+            as_of = st.date_input(
+                "기준일",
+                key="as_of",
+                value=None,
+                min_value=date(2000, 1, 1),
+                help="비우면 질문에 적은 날짜, 없으면 오늘을 씁니다. 넣으면 질문 속 날짜보다 우선합니다.",
+            )
         submitted = st.form_submit_button("확인")
 
     confirmed = st.session_state.pop("confirmed", None)
