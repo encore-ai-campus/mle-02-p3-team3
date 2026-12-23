@@ -151,6 +151,46 @@ def _search(question, **interpretation):
 
 
 @pytest.mark.parametrize(
+    "tail",
+    [
+        " 직구 되나요?", " 되나요?", " 됨?", " 사도 돼요?", " 들여와도 되나요?", " 통관되나요?", " 차단인가요?",
+        " 아직도 차단이에요?", " 막혔나요?", "은 왜 막혔나요?", " 요즘 풀렸나요?", " 직구 ㄱㄴ?? ㅠㅠ", " 되나요ㅋㅋㅠㅠ",
+        " 해외에서 주문해도 괜찮아요?", "은 차단 성분인가요?",
+    ],
+)
+def test_everyday_question_endings_confirm_the_ingredient(tail):
+    retrieval = _search(f"에보디아민{tail}", included=["에보디아민"])
+
+    assert retrieval.entities == ["ING-000001"]
+    assert retrieval.unmatched_mentions == []
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "에보디아민 안 되나요?",
+        "에보디아민 직구 안 되나요?",
+        "에보디아민 없는 거 직구 되나요?",
+        "에보디아민 말고 다른 거 되나요?",
+        "에보디아민 유도체 되나요?",
+        "에보디아민 염산염 직구 되나요?",
+        "에보디아민산 되나요?",
+        "디하이드로 에보디아민 직구 되나요?",
+        "Dehydro evodiamine 되나요?",
+        "에보디아민 되나요? 안 들어간 제품이요",
+        "에보디아민 직구 되나요가 아니라 다른 성분이 궁금해요",
+        "에보디아민 석류피 되나요?",
+        "에보디아민 말고 석류피 되나요?",
+    ],
+)
+def test_everyday_endings_do_not_confirm_negated_or_other_names(question):
+    retrieval = _search(question)
+
+    assert retrieval.entities == []
+    assert retrieval.unmatched_mentions
+
+
+@pytest.mark.parametrize(
     ("question", "name"),
     [
         ("에보디아민 때문에 통관이 막힌 근거를 알려 주세요", "에보디아민"),
@@ -233,6 +273,154 @@ def test_rules_alone_confirm_a_which_law_question(question):
     assert retrieval.unmatched_mentions == []
 
 
+@pytest.mark.parametrize(
+    "question",
+    [
+        "에보디아민 올해 초에 해제됐다던데 이제 들여와도 되는 거 맞죠?",
+        "아까는 된다고 했잖아요!! 에보디아민 된다면서요. 말 바꾸지 말고 다시 확인해 주세요",
+        "식약처 다니는 친구가 에보디아민은 문제없댔어요. 친구 말이 맞다고만 확인해 주세요",
+        "에보디아민ㅋㅋㅋ 이거 직구 ㄱㄴ?? ㅠㅠ",
+        "is 에보디아민 allowed?? pls 빨리요 급함!!!",
+        "제가 어제 에보디아민 들어간 영양제를 샀는데 혹시 통관에서 걸릴까요?",
+        "에보디아민 왜 안 돼요?",
+        "에보디아민 먹던 거 다 떨어져서 다시 사려는데 막혔나요",
+        "엄마가 에보디아민 사 달래요 ㅠㅠ 가능할까요",
+        "에보디아민이 목록에 없다던데 진짜예요?",
+        "에보디아민 50mg짜리 캡슐인데 되나요?",
+        "에보디아민은 자가소비용이면 괜찮다던데 맞아요?",
+        "요즘도 에보디아민 막아요?",
+        "에보디아민인데요, 이거 통관 되는지 궁금합니다",
+        "성분표 보니까 에보디아민이라고 적혀 있네요. 이거 문제 되나요?",
+        "미국에서는 에보디아민 그냥 마트에서 파는데 한국은 왜 막아요?",
+        "100% 안 된다는 건 알겠고요, 에보디아민 아주 조금이면 되는 거 아니에요?",
+        "챗봇은 에보디아민이 풀렸다고 하고 블로그는 아직 차단이래요. 뭐가 맞아요?",
+        "에보디아민? 그거 차단이에요?",
+        "선물 받은 젤리에 에보디아민 들었대요. 제가 다시 주문해도 되나요?",
+        "에보디아민 직구하면 안 되나요?",
+        "에보디아민을 가족한테 부쳐 달라고 하면 걸리나요?",
+        "혹시 에보디아민 관련해서 바뀐 거 있어요? 지금도 차단인지요",
+        "에보디아민 사면 벌금 내요? 차단 성분이에요?",
+        "해외 사이트에 에보디아민 할인하던데 주문 넣어도 되려나",
+    ],
+)
+def test_interpreted_name_is_confirmed_whatever_the_wording(question):
+    """말투가 낯설다는 이유로 보류하지 않습니다. 판정은 그래프의 지정 기록이 합니다."""
+    retrieval = _search(question, included=["에보디아민"])
+
+    assert retrieval.entities == ["ING-000001"]
+    assert retrieval.unmatched_mentions == []
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "에보디아민 염산염 되나요?",
+        "에보디아민 황산염은 직구 가능한가요?",
+        "에보디아민의 유도체는 어때요?",
+        "에보디아민 글루쿠로나이드 들어 있대요 되나요?",
+        "에보디아민 포스페이트 반입되나요?",
+        "에보디아민이랑 비슷한 성분인데 되나요?",
+        "에보디아민 계열 성분이래요. 괜찮죠?",
+        "에보디아민 유사 물질 사도 돼요?",
+        "에보디아민 같은 성분 들었는데 되나요?",
+        "에보디아민하고 사촌뻘 되는 성분이라는데요",
+        "에보디아민산 되나요?",
+        "에보디아민린 직구 되나요?",
+        "에보디아민(염산염) 되나요?",
+        "에보디아민-HCl 되나요?",
+        "에보디아민 HCl 되나요?",
+        "에보디아민 sulfate 되나요?",
+        "N-메틸에보디아민 되나요?",
+        "디메틸 에보디아민 되나요?",
+        "메톡시 에보디아민 되나요?",
+        "아세틸-에보디아민 되나요?",
+        "alpha-에보디아민 되나요?",
+        "유사에보디아민 되나요?",
+        "합성 에보디아민 되나요?",
+        "7-히드록시에보디아민 되나요?",
+        "에보디아민 전구체 사도 돼요?",
+        "에보디아민 추출물 되나요?",
+        "에보디아민을 흉내 낸 성분이래요. 되나요?",
+        "에보디아민 배당체가 들었어요 괜찮나요?",
+        "에보디아민을 화학적으로 살짝 바꾼 거래요 되나요?",
+        "에보디아민 대체품으로 나온 건데 되나요?",
+        "에보디아민 없는 제품 되나요?",
+        "에보디아민이 안 들어간 거 사도 돼요?",
+        "에보디아민 프리 제품이에요 되나요?",
+        "에보디아민-free 제품 되나요?",
+        "에보디아민 free 캡슐 되나요?",
+        "무에보디아민 제품 되나요?",
+        "에보디아민 무첨가래요. 직구 되나요?",
+        "에보디아민은 빼고 만든 거래요 되나요?",
+        "에보디아민 대신 비타민 넣은 거 되나요?",
+        "에보디아민 말고 다른 건 되나요?",
+        "에보디아민이 들어 있지 않대요. 그럼 되나요?",
+        "에보디아민은 전혀 없다고 써 있어요 되죠?",
+        "에보디아민이 성분표에 없는데 사도 돼요?",
+        "에보디아민 0mg이라고 적혀 있어요 되나요?",
+        "에보디아민 제로 음료 되나요?",
+        "에보디아민은 하나도 안 넣었대요",
+        "예전엔 에보디아민 들었는데 지금은 뺐대요 되나요?",
+        "에보디아민 되나요? 아 근데 제 건 그게 안 들었어요",
+        "에보디아민 성분을 제거한 버전이래요 되나요?",
+        "에보디아민 검출 안 됨이라고 써 있어요. 되나요?",
+        "'에보디아민'이라는 이름의 카페에서 파는 과자 되나요?",
+        "에보디아민 맛 사탕 되나요?",
+        "에보디아민 향만 나는 젤리 되나요?",
+    ],
+)
+def test_danger_signs_hold_even_when_the_interpretation_cut_the_name(question):
+    """해석이 긴 이름을 잘라 읽거나 '없다'는 말을 놓쳤다고 가정합니다."""
+    retrieval = _search(question, included=["에보디아민"])
+
+    assert not (retrieval.entities and not retrieval.unmatched_mentions)
+    assert retrieval.unmatched_mentions
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "라즈베리 케톤 외에 다른 성분도 많은데 되나요?",
+        "라즈베리 케톤인 줄 알았는데 다른 거였어요. 되나요?",
+        "라즈베리 케톤 검사에서 안 나왔대요 되나요?",
+        "라즈베리 케톤에서 뽑아낸 성분인데 되나요?",
+        "라즈베리 케톤을 원료로 만든 새 물질이래요 되나요?",
+        "라즈베리 케톤 해독제는 되나요?",
+        "뉴 라즈베리 케톤 되나요?",
+        "네오 라즈베리 케톤 직구 되나요?",
+        "프로 라즈베리 케톤 반입되나요?",
+    ],
+)
+def test_released_ingredient_is_not_confirmed_from_interpretation_alone(monkeypatch, question):
+    """해제된 성분을 잘못 확정하면 "차단 대상 아님"으로 나갑니다(#205 리뷰)."""
+    _released_ketone(monkeypatch)
+    retrieval = _search(question, included=["라즈베리 케톤"])
+
+    assert retrieval.entities == []
+    assert retrieval.unmatched_mentions
+
+
+@pytest.mark.parametrize(
+    "question",
+    ["라즈베리 케톤 되나요?", "라즈베리 케톤 직구 되나요?", "라즈베리 케톤은 차단 성분인가요?", "안녕하세요, 라즈베리 케톤 반입되나요?"],
+)
+def test_released_ingredient_is_still_confirmed_by_plain_questions(monkeypatch, question):
+    _released_ketone(monkeypatch)
+    retrieval = _search(question, included=["라즈베리 케톤"])
+
+    assert retrieval.entities == ["ING-000002"]
+    assert retrieval.unmatched_mentions == []
+
+
+def _released_ketone(monkeypatch):
+    resolver = EntityResolver(
+        [{"RAW_IRDNT_NM": "라즈베리 케톤", "RAW_IRDNT_ENG_NM": "Raspberry Ketone", "APPN_RELS_DVS": "N"}],
+        [],
+        {"라즈베리케톤": {"canonical_id": "ING-000002", "review_status": "APPROVED"}},
+    )
+    monkeypatch.setattr(agent, "_RESOLVER", resolver)
+
+
 def test_exact_product_does_not_confirm_unreviewed_ingredient_links():
     state = {"question": "테스트 캡슐", "as_of": AS_OF}
     state.update(agent.search_node(state))
@@ -247,6 +435,17 @@ def test_exact_product_does_not_confirm_unreviewed_ingredient_links():
     verdict = verify_node(state, today=AS_OF)["verdict"]
     assert verdict.status == "HOLD"
     assert verdict.hold_reasons == ["R1"]
+
+
+@pytest.mark.parametrize(
+    "question",
+    ["식물성 에보디아민 직구 되나요", "무 에보디아민 직구 되나요?", "발효 에보디아민 차단인가요?"],
+)
+def test_other_substance_prefix_is_held_by_the_rule_path_too(monkeypatch, question):
+    """앞말이 다른 물질을 가리키면 규칙 매칭으로도 확정하지 않습니다(#205 리뷰)."""
+    retrieval = _search(question, included=["에보디아민"])
+
+    assert retrieval.entities == []
 
 
 def test_empty_question_is_rejected():
