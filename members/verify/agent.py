@@ -13,7 +13,7 @@ from pathlib import Path
 
 from pydantic import TypeAdapter
 
-from shared.contracts.schemas import Draft, RetrievalResult, Verdict
+from shared.contracts.schemas import Draft, ReasonCode, RetrievalResult, Verdict
 from shared.contracts.state import GraphState
 
 from .tools.check_claims import check_claims
@@ -24,7 +24,11 @@ from .tools.check_law import (
     decide_law_gate1,
     is_law_path,
 )
-from .tools.decide_hold import decide_gate1_verdict, decide_hold
+from .tools.decide_hold import (
+    R4_FUTURE_DATE,
+    decide_gate1_verdict,
+    decide_hold,
+)
 from .tools.freshness import stale_warnings
 
 DEFAULT_FIXTURE = (
@@ -50,14 +54,30 @@ def _with_warnings(verdict: Verdict | None, retrieval, draft, today: date | None
     return verdict.model_copy(update={"warnings": [*verdict.warnings, *warnings]}) if warnings else verdict
 
 
+def _hold_future(verdict: Verdict | None, as_of: date, today: date | None) -> Verdict | None:
+    """기준일이 오늘보다 뒤면 확정하지 않고 R4로 보류합니다. 이미 다른 사유로 보류한 것은 그대로 둡니다.
+
+    지금 데이터로는 그날까지 지정·해제나 조문이 바뀔지 알 수 없습니다. 재검색해도 달라지지 않아 RETRY도 보류로 바꿉니다.
+    """
+    now = today or date.today()
+    if as_of <= now or (verdict is not None and verdict.status == "HOLD"):
+        return verdict
+    message = R4_FUTURE_DATE.format(as_of=as_of.isoformat(), today=now.isoformat())
+    return Verdict(
+        status="HOLD", hold_reasons=[ReasonCode.R4], message=message,
+        unsupported_claims=verdict.unsupported_claims if verdict else [],
+        claim_checks=verdict.claim_checks if verdict else [],
+    )
+
+
 def gate1_node(state, today: date | None = None) -> dict:
     """초안 전 판정(수정본 흐름: Verifier → Writer). 통과하면 verdict는 None이라 Writer로 진행합니다."""
     retrieval, draft, as_of = _read(state)
     if is_law_path(state):  # 법·제도 일반 질문: 성분 단위 Gate 1 대신 조문 청크 근거를 봅니다(명세 3절)
         verdict = decide_law_gate1(retrieval, as_of, retries=state.get("retries", 0))
-        return {"verdict": _with_warnings(verdict, retrieval, draft, today)}
+        return {"verdict": _with_warnings(_hold_future(verdict, as_of, today), retrieval, draft, today)}
     verdict = decide_gate1_verdict(retrieval, as_of, retries=state.get("retries", 0))
-    return {"verdict": _with_warnings(verdict, retrieval, draft, today)}
+    return {"verdict": _with_warnings(_hold_future(verdict, as_of, today), retrieval, draft, today)}
 
 
 def gate2_node(state, today: date | None = None) -> dict:
@@ -68,14 +88,14 @@ def gate2_node(state, today: date | None = None) -> dict:
         verdict = decide_law(
             retrieval, as_of, retries=state.get("retries", 0), rewrites=state.get("rewrites", 0), report=report,
         )
-        return {"verdict": _with_warnings(verdict, retrieval, draft, today)}
+        return {"verdict": _with_warnings(_hold_future(verdict, as_of, today), retrieval, draft, today)}
     since = state.get("as_of_start")
     report = check_claims(draft, retrieval, as_of, since) if draft is not None and retrieval is not None else None
     verdict = decide_hold(
         retrieval, as_of, retries=state.get("retries", 0), rewrites=state.get("rewrites", 0), report=report,
         since=since,
     )
-    return {"verdict": _with_warnings(verdict, retrieval, draft, today)}
+    return {"verdict": _with_warnings(_hold_future(verdict, as_of, today), retrieval, draft, today)}
 
 
 def verify_node(state, today: date | None = None) -> dict:

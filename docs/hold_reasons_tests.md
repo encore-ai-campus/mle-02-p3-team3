@@ -13,7 +13,7 @@
 | R1 | 성분 미확인 | 대표 ID 매칭 실패(`entities`가 비었거나 `unmatched_mentions`가 있음) | 즉시 보류 | `decide_hold.decide_gate1` | 6 |
 | R2 | 경로 없음 | 성분 중 하나라도 반입차단 규칙까지 경로가 없음(성분마다 판정) | 재검색 2회 뒤 보류 | `decide_gate1` · Supervisor | 8 |
 | R3 | 조건부 성분 | 지정 중인 경로에 `condition_text`가 있음 | 조건 문구를 그대로 보여 주고 보류 | `decide_gate1` · `follow_up` | 5 |
-| R4 | 시점 판정 불가 | 지정일이 없음 · 기준일에 조문이 시행 전이거나 종료됨 · 제품 질문인데 등록일이 없음 · 기준일을 못 읽음 | 그 시점 기준을 안내하고 보류 | `decide_gate1` · law 관문 L6 · Supervisor | 10 |
+| R4 | 시점 판정 불가 | 지정일이 없음 · 기준일에 조문이 시행 전이거나 종료됨 · 제품 질문인데 등록일이 없음 · 기준일을 못 읽음 · 기준일이 오늘보다 뒤 | 그 시점 기준을 안내하고 보류 | `decide_gate1` · law 관문 L6 · Supervisor · `gate1_node`/`gate2_node`(미래 날짜) | 15 |
 | R5 | 인용 불일치 | 초안이 검색 근거에 없는 ID를 인용하거나 문장과 주장이 어긋남 | 재작성 1회, 다시 실패하면 보류 | `check_claims` · `decide_hold` · Supervisor | 10 |
 | R6 | 출처 충돌 | 법과 데이터의 호가 다름 · 같은 성분의 유효 규칙이 동시에 둘 이상 | 두 근거를 나란히 보여 주고 보류 | `decide_gate1` | 2 |
 | R7 | 제도 이전 | 제품 등록일이 성분의 **가장 이른** 지정일보다 이름 | 제44조의3 경로를 사유로 쓰지 않고 현재 기준만 안내 | `decide_gate1` | 4 |
@@ -64,6 +64,8 @@
 | 지정일이 비어 있으면 R4 | `verify/test_verify.py::test_designation_date_missing_is_ambiguous_r4` |
 | 기준일에 조문이 아직 시행 전이면 R4 | `verify/test_verify.py::test_article_not_yet_in_force_is_r4` |
 | 기준일 전에 조문 버전이 끝났으면 R4 | `verify/test_verify.py::test_article_version_ended_before_as_of_is_r4` |
+| 기준일이 오늘보다 뒤면 R4(지정·해제·법령 질문, 재검색하지 않음) | `verify/test_verify.py::test_future_as_of_is_held_r4_not_answered` · `verify/test_verify.py::test_future_as_of_is_not_retried_when_no_path_was_found` · `verify/test_law_gate.py::test_law_question_about_future_date_is_held_r4` |
+| 기준일이 오늘이면 R4가 아님, 다른 보류 사유가 있으면 그 사유가 남음(경계) | `verify/test_verify.py::test_as_of_today_is_not_future` · `verify/test_verify.py::test_other_hold_reason_stays_first_for_future_as_of` |
 | 제품 질문인데 등록일이 없으면 R4(R7을 확인할 수 없음) | `verify/test_verify.py::test_product_question_without_registered_date_is_r4` |
 | 성분 질문은 등록일이 없어도 R4가 아님(경계) | `verify/test_verify.py::test_ingredient_question_without_registered_date_still_passes` |
 | 해제된 성분을 맞게 답하면 R4로 보류하지 않음(경계) | `verify/test_verify.py::test_correct_answer_for_revoked_ingredient_is_answered_not_held` |
@@ -128,6 +130,7 @@ env -u NEO4J_URI -u OPENAI_API_KEY python -m pytest -q -p no:cacheprovider \
 | 날짜 | 기준 커밋 | 결과 |
 |---|---|---|
 | 2026-12-22 | `ffabf44` + 이 문서 | 표에 적은 테스트 52개(매개변수 포함 60건) 모두 통과. 위 명령(파일 14개 전체)은 608건 통과 |
+| 2026-12-23 | `509bcea` + 미래 날짜 보류 | 새로 더한 테스트 5개(매개변수 포함 9건)를 포함해 전체 시험 1,791건 통과·1건 건너뜀(화면 시험 제외, 키 없이) |
 
 ## 5. 빈 곳
 
