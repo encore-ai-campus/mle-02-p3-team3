@@ -414,7 +414,7 @@ def test_screen_has_no_split_toggle_any_more():
 def test_unconfirmed_name_offers_a_button_that_searches_that_ingredient(monkeypatch):
     from members.search.tools import suggest_names
 
-    monkeypatch.setattr(suggest_names, "name_in_question", lambda question: ("에보디아민", True))
+    monkeypatch.setattr(suggest_names, "name_in_question", lambda question: ("에보디아민", True, False))
     monkeypatch.setattr(suggest_names, "suggest_for_question", lambda question: [])
     asked = []
 
@@ -451,3 +451,15 @@ def test_blocked_answer_shows_names_and_why(monkeypatch):
     answer = next(t.value for t in app.text if "[c1]" in t.value)
     assert "샘플성분A은(는)" in answer and "제44조의3 제1항 제2호" in answer
     assert "ING-" not in answer
+
+
+def test_released_ingredient_gets_no_confirm_button(monkeypatch):
+    from members.search.tools import suggest_names
+
+    monkeypatch.setattr(suggest_names, "name_in_question", lambda question: ("라즈베리 케톤", True, True))
+    monkeypatch.setattr(suggest_names, "suggest_for_question", lambda question: [])
+    empty = {"entities": [], "match_tier": None, "chunks": [], "paths": []}
+    app = _run(monkeypatch, lambda state: {"retrieval": empty})
+
+    assert not [b for b in app.button if b.label.endswith("성분으로 확인하기")]
+    assert any("지정이 해제된 성분" in i.value for i in app.info)

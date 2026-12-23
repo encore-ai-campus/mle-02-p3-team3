@@ -1,7 +1,6 @@
-import json
-
 """화면 표시용 순수 함수 시험: 검색 방식 줄, Supervisor 결정 표, 인용 출처 목록. Streamlit과 LLM을 쓰지 않습니다."""
 
+import json
 from datetime import date
 
 from integration.display import cited_sources, decision_rows, search_label
@@ -132,6 +131,7 @@ def test_readable_replaces_internal_ids_with_names():
     assert readable("출처: 제25조의3 (DOC-MOLEG-e329f11796af-004) (https://x.test)", names) == (
         "출처: 제25조의3 (https://x.test)"
     )
+    assert readable("규칙 44조의3①-2의 상위 법", names) == "시행규칙 제44조의3 제1항 제2호의 상위 법"
     assert readable("성분 ING-999999은", names) == "성분 ING-999999은"  # 이름을 모르면 지어내지 않습니다
 
 

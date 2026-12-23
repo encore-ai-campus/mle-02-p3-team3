@@ -4,6 +4,7 @@ from members.search import agent
 from members.search.tools.resolve_entity import EntityResolver
 from members.search.tools.suggest_names import (
     display_name,
+    is_released,
     named_ingredient,
     suggest_for_question,
     suggest_ingredient_names,
@@ -102,3 +103,12 @@ def test_exact_name_written_with_a_space_is_not_suggested_against():
 )
 def test_named_ingredient_returns_the_one_exact_name(question, expected):
     assert named_ingredient(question, _resolver()) == expected
+
+
+@pytest.mark.parametrize(("status", "expected"), [("N", True), ("Y", False)])
+def test_is_released_reads_the_source_listing_status(status, expected):
+    resolver = _resolver()
+    entity_id = next(i for i, v in resolver.ingredients.items() if v["name"] == "요힘빈")
+    resolver.ingredients[entity_id]["source_listing_status"] = status
+
+    assert is_released("요힘빈", resolver) is expected

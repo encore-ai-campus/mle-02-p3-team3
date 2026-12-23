@@ -150,12 +150,30 @@ def names_listed_ingredient(question: str, resolver: EntityResolver) -> bool:
     return any(len(key) >= (4 if key.isascii() else 2) and key in text for key in _known_names(resolver))
 
 
-def name_in_question(question: str) -> tuple[str | None, bool]:
-    """(확인받을 성분 이름, 목록의 이름이 적혀 있는지)입니다. 원천 파일을 읽지 못하면 안내를 빼도록 (None, True)입니다."""
+def is_released(name: str, resolver: EntityResolver) -> bool:
+    """지정이 해제된 성분의 이름인지 봅니다(원천의 목록 상태 N).
+
+    해제 성분은 잘못 확정하면 "반입차단 목록에 해당 없음"이 나가므로, 화면이 확인 버튼을 두지 않습니다.
+    """
+    key = normalize_name(name)
+    return any(
+        ingredient.get("source_listing_status") == "N"
+        for entity_id, ingredient in resolver.ingredients.items()
+        if _keys(resolver).get(key) == entity_id
+    )
+
+
+def name_in_question(question: str) -> tuple[str | None, bool, bool]:
+    """(적혀 있는 성분 이름, 목록의 이름이 적혀 있는지, 그 성분이 해제 성분인지)입니다.
+
+    원천 파일을 읽지 못하면 안내를 빼도록 (None, True, False)입니다.
+    """
     from members.search import agent
 
     try:
         resolver = agent._resolver()
-        return named_ingredient(question, resolver), names_listed_ingredient(question, resolver)
+        name = named_ingredient(question, resolver)
+        released = name is not None and is_released(name, resolver)
+        return name, names_listed_ingredient(question, resolver), released
     except (OSError, ValueError):
-        return None, True
+        return None, True, False

@@ -101,7 +101,8 @@ _BRACKET_ID = re.compile(r"\s?\((?:DOC-[0-9A-Za-z\-]+|LAW-[A-Z_]+-제\d+조(?:�
 _JOSA = {"은": ("은", "는"), "이": ("이", "가")}
 
 
-def _josa(name: str, josa: str) -> str:
+def with_josa(name: str, josa: str) -> str:
+    """이름 뒤에 붙일 조사("은"·"이")를 받침에 맞춰 고릅니다. 한글로 끝나지 않으면 "은(는)"처럼 둘 다 적습니다."""
     with_batchim, without = _JOSA[josa]
     last = name[-1]
     if not "가" <= last <= "힣":
@@ -128,12 +129,13 @@ def readable(text: str, names: Mapping[str, str]) -> str:
         name = names.get(match[1])
         if name is None:
             return match[0]
-        return name + (_josa(name, match[2]) if match[2] else "")
+        return name + (with_josa(name, match[2]) if match[2] else "")
 
     text = _BRACKET_ID.sub("", text)
     text = _NODE_ID.sub(node, text)
     text = _VERSION_ID.sub(lambda m: article_label(m[0]) or m[0], text)
-    return _RULE_ID.sub(lambda m: rule_name(m[0]), text)
+    # "규칙 44조의3①-2의"는 "규칙 시행규칙 …"으로 겹치지 않게 앞의 "규칙"을 함께 바꿉니다.
+    return re.sub(rf"(?:(?<![가-힣])규칙 )?({_RULE_ID.pattern})", lambda m: rule_name(m[1]), text)
 
 
 def rule_text(rule_id: str, path: Path = ARTICLES_PATH) -> dict[str, str] | None:

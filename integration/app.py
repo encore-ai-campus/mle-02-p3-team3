@@ -24,6 +24,7 @@ from integration.display import (
     rule_name,
     rule_text,
     search_label,
+    with_josa,
 )
 from integration.supervisor import build_graph, default_nodes, initial_state
 from integration.supervisor_policy import llm_ask
@@ -199,8 +200,16 @@ def confirm_ingredient(name: str, as_of: Any) -> None:
 def show_name_guidance(state: dict, typo_hint: list[str]) -> None:
     """성분 미확인(R1) 보류에 다음에 할 일을 안내합니다. 판정은 바꾸지 않습니다."""
     question = state.get("question") or ""
-    name, listed = name_in_question(question)
-    if name and not state.get("since"):
+    name, listed, released = name_in_question(question)
+    if name and released:
+        # 버튼을 두지 않습니다. 다른 성분·제품을 물은 질문에 "해당 없음"이 나갈 수 있습니다.
+        subject = name + with_josa(name, "은")
+        st.info(
+            f"{subject} 지정이 해제된 성분이라, 다른 성분이나 제품을 해제된 것으로 잘못 안내하지 않도록 "
+            f"확정하지 않았습니다. 이 성분 자체가 궁금하시면 '{subject} 반입차단 대상인가요?'처럼 "
+            "성분명만 앞에 적어 다시 질문해 주세요."
+        )
+    elif name and not state.get("since"):
         st.info(
             f"'{name}' 성분 자체를 물으신 건가요? 맞으면 아래 버튼을 눌러 주세요. "
             "이름이 비슷한 다른 성분이나 제품을 물으신 것이라면 성분표에 적힌 이름 그대로 다시 질문해 주세요."
