@@ -17,8 +17,9 @@ from shared.contracts.schemas import Evidence, SearchMode
 
 from .chunk_law import LawChunk, build_chunks
 
-# law Writer가 프롬프트에 싣는 청크 수(MAX_CHUNKS_IN_PROMPT)와 같게 둡니다.
-LAW_TOP_K = 5
+LAW_TOP_K = 5  # 순위로 고르는 청크 수
+# 고른 항에 딸린 호를 덧붙인 뒤의 상한. law Writer가 프롬프트에 싣는 청크 수(MAX_CHUNKS_IN_PROMPT)와 같게 둡니다.
+LAW_MAX_CHUNKS = 20
 RRF_K = 60  # RRF의 관례값입니다. 평가로 정한 값이 아닙니다.
 # "제44조의3 제1항 제2호", "44조의3 1항 2호" 꼴의 지목. 항·호는 조 번호 바로 뒤에 온 것만 읽습니다.
 _REFERENCE = re.compile(
@@ -46,6 +47,31 @@ def _is_referenced(chunk: LawChunk, references: list[re.Match[str]]) -> bool:
     return False
 
 
+def _with_items(picked: list[LawChunk], chunks: list[LawChunk]) -> list[LawChunk]:
+    """고른 항 청크에 딸린 호 청크를 뒤에 덧붙입니다. 고른 청크의 순서는 그대로입니다.
+
+    호 청크에는 "다음 각 호의 경우" 같은 상위 항의 말이 없어 질문과 잘 겹치지 않기 때문입니다.
+    한 항의 호를 다 담을 수 없으면 그 항은 건너뜁니다. 일부만 담으면 전부인 것처럼 읽힐 수 있습니다.
+    """
+    selected = list(picked)
+    taken = {c.doc_id for c in selected}
+    for head in picked:
+        if head.paragraph is None or head.item is not None:
+            continue
+        items = [
+            c
+            for c in chunks
+            if c.version_id == head.version_id
+            and c.paragraph == head.paragraph
+            and c.item is not None
+            and c.doc_id not in taken
+        ]
+        if len(selected) + len(items) <= LAW_MAX_CHUNKS:
+            selected += items
+            taken.update(c.doc_id for c in items)
+    return selected
+
+
 def _cosine(a: list[float], b: list[float]) -> float:
     norm = math.hypot(*a) * math.hypot(*b)
     return sum(x * y for x, y in zip(a, b, strict=True)) / norm if norm else 0.0
@@ -70,6 +96,8 @@ def search_law_chunks(
     semantic: list[str] | None = None,
 ) -> list[Evidence]:
     """질문이 지목한 조문 청크를 앞에, 검색 순위의 청크를 그 뒤에 돌려줍니다. 둘 다 없으면 빈 목록입니다.
+
+    앞의 k개를 고른 뒤, 그중 항 청크에 딸린 호를 덧붙입니다(합쳐서 LAW_MAX_CHUNKS까지). 그래서 k개보다 많을 수 있습니다.
 
     mode가 없으면 글자 겹침, `vector`·`hybrid`면 query_vector와 vectors(청크 ID -> 벡터)가 필요합니다.
     semantic(가까운 순 청크 ID, 벡터 인덱스 결과)을 넘기면 query_vector·vectors 대신 그 순위를 씁니다.
@@ -114,5 +142,5 @@ def search_law_chunks(
             effective_date=date.fromisoformat(chunk.version_id.rsplit("-", 1)[1]),
             node_id=chunk.version_id,
         )
-        for chunk in ranked[:k]
+        for chunk in _with_items(ranked[:k], list(chunks.values()))
     ]

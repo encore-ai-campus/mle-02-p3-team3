@@ -181,3 +181,17 @@ def test_ingredient_name_misread_as_law_question_gets_no_law_chunks(articles, mo
 
     assert retrieval.entities == []
     assert retrieval.chunks == []
+
+
+def test_items_of_a_picked_paragraph_follow_the_top_k(tmp_path):
+    text = "제1조(해제) ① 다음 각 호의 경우 지정을 해제할 수 있다.\n1. 고시된 원료\n2. 인정된 원료\n② 과태료를 부과한다."
+    row = {
+        "law_key": "T", "law": "시험법", "article": "제1조", "effective_from": "20261008",
+        "text": text, "url": "https://example.test", "observed_at": "2026-12-13",
+    }
+    path = tmp_path / "articles.json"
+    path.write_text(json.dumps([row], ensure_ascii=False), encoding="utf-8")
+
+    found = search_law_chunks("지정 해제", path, k=1)
+
+    assert [c.text.split()[0] for c in found] == ["제1조(해제)", "1.", "2."]

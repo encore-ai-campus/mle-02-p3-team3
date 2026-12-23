@@ -26,7 +26,7 @@ from shared.answer import cut_quote
 from shared.contracts.schemas import Claim, Evidence, RetrievalResult
 from shared.contracts.state import GraphState
 
-MAX_CHUNKS_IN_PROMPT = 5  # 프롬프트에 싣는 청크 수. 검색 순서 그대로 앞에서부터 자릅니다.
+MAX_CHUNKS_IN_PROMPT = 20  # 프롬프트에 싣는 청크 수. 검색 순서 그대로 앞에서부터 자릅니다. 검색의 LAW_MAX_CHUNKS와 같게 둡니다.
 MAX_SEGMENTS_PER_PICK = 3  # 한 인용이 이을 수 있는 문장 조각 수. 길게 이을수록 설명이 인용의 뜻을 넘기 쉽습니다.
 
 # 문장 끝: 한글·닫는 괄호·따옴표 뒤의 마침표. "1." 같은 번호와 "2026. 5. 26." 같은 날짜의 점은 숫자 뒤라 자르지 않고, 목 번호 "가."는 아래에서 뺍니다.
