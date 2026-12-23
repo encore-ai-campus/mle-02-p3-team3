@@ -82,6 +82,14 @@ def test_answered_shows_the_answer_without_a_verdict_colour(monkeypatch):
     assert not app.error and not app.success
 
 
+def test_product_evidence_does_not_claim_every_link_was_reviewed(monkeypatch):
+    product = {"source": "block_product", "evidence_id": "MFDS-PRD-1", "text": "제품; 검수 승인 성분: 석류피(ING-000005)"}
+    retrieval = {"entities": [], "match_tier": 1, "nodes": [product], "chunks": [], "paths": []}
+    app = _run(monkeypatch, lambda state: {"retrieval": retrieval})
+
+    assert "제품; 승인 성분(AI 판정 포함 가능): 석류피(ING-000005)" in [t.value for t in app.text]
+
+
 def test_warning_shows_names_instead_of_internal_ids(monkeypatch):
     retrieval = {
         "entities": ["ING-000092"],

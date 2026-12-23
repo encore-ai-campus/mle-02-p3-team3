@@ -30,6 +30,7 @@ from integration.supervisor import build_graph, default_nodes, initial_state
 from integration.supervisor_policy import llm_ask
 from members.reasoning.agent import INTERPRET_FAILED_MESSAGE
 from members.search.tools.suggest_names import name_in_question, suggest_for_question
+from members.verify.tools.check_claims import APPROVED_LINKS_LABEL
 from shared.contracts.schemas import Interpretation
 
 EXAMPLES = (
@@ -37,6 +38,8 @@ EXAMPLES = (
     "석류씨는 2024년 5월 1일 기준 반입차단 대상인가요?",
     "라즈베리 케톤은 2024년 4월 14일 기준 반입차단 대상인가요?",
 )
+# 일괄 승인 연결(PRODUCT_LINKS_BULK=1)은 행마다 사람이 확인한 것이 아니라 화면에서만 바꿔 적습니다. 원문은 Gate 2가 읽습니다.
+SHOWN_LINKS_LABEL = "; 승인 성분(AI 판정 포함 가능): "
 STATUS_LABELS = {
     "BLOCKED": "반입차단 대상",
     "NOT_LISTED": "반입차단 목록에 해당 없음",
@@ -328,7 +331,7 @@ def show(state: dict) -> None:
             items.append(chunk)
     for item in [*items, *nodes]:
         with st.expander(label(_get(item, "evidence_id"), names)):
-            st.text(_get(item, "text"))
+            st.text(_get(item, "text").replace(APPROVED_LINKS_LABEL, SHOWN_LINKS_LABEL))
             if url := _get(item, "url") or (rule_text(_get(item, "evidence_id")) or {}).get("url"):
                 st.text(url)
             if chunk_ids := folded.get(_get(item, "evidence_id")):
