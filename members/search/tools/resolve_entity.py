@@ -409,9 +409,10 @@ class EntityResolver:
         )
         remaining = []
         for token in _split_names(raw):
-            # 표기 전체가 사전에 있으면 그 성분만 봅니다. 괄호 앞 이름이 다른 성분일 수 있습니다(Nandrolone(M1)).
+            # 표기 전체가 사전에 있으면 그 성분만 봅니다(정식 이름이 별칭보다 먼저). 괄호 앞 이름이 다른 성분일 수 있습니다(Nandrolone(M1)).
             keys = _variants(token) | {normalize_name(token.split("(", 1)[0])}
-            hits = self._listed({normalize_name(token)}) or self._listed(keys)
+            full = normalize_name(token)
+            hits = self.ingredient_names.get(full) or self.ingredient_aliases.get(full) or self._listed(keys)
             if not hits & set(ids):
                 remaining.append(token)
         return ids, remaining
