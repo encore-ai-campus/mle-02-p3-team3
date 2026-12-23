@@ -27,6 +27,8 @@ TEMPLATES = {
     "반입": lambda n: f"{n} 반입되나요?",
     "함유": lambda n: f"{n} 함유 제품 반입되나요?",
     "든": lambda n: f"{n}{_josa(n, '이', '가')} 든 제품 들여올 수 있나요?",
+    "직구": lambda n: f"{n} 직구 되나요?",
+    "차단": lambda n: f"{n} 차단인가요?",
     "날짜기준": lambda n: f"2026년 12월 15일 기준 {n} 반입되나요?",
 }
 

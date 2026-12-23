@@ -23,7 +23,7 @@
 - [x] M2 법령 조문 청크 분할·임베딩·Aura 적재와 안전장치 | 12/20
 - [x] M2 벡터 인덱스 생성·확인과 그래프+벡터 결합 검색 | 12/22
 - [x] M2 제품-성분 연결(CONTAINS) Aura 적재 (#102) | 12/21
-- [x] M2 Aura CONTAINS 연결 확인: 검색은 승인 연결 CSV를 읽고, Aura와 같은지 읽기 전용으로 대조하는 스위치를 둠(Aura에서 직접 읽어 검색하지는 않음, 기본 꺼짐, #184) | 12/23
+- [x] M2 검색이 Aura의 CONTAINS를 읽도록 연결 (PRODUCT_LINKS_AURA=1, 기본 꺼짐. CSV 승인 연결 중 Aura에도 있는 것만 사용. 따로 `PRODUCT_LINKS_AURA_CHECK=1`은 대조만 함, #184) | 12/23
 
 ### M3 검색 경로 · Multi-hop
 

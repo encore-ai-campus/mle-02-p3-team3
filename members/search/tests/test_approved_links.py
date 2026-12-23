@@ -74,6 +74,80 @@ def test_product_name_followed_by_other_words_is_not_confirmed():
     assert retrieval.entities == []
 
 
+def _interpreted(question, *products, **fields):
+    interpretation = {"products": list(products), "question_type": "basis", **fields}
+    return agent.search_node({"question": question, "as_of": AS_OF, "interpretation": interpretation})["retrieval"]
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Single Extract는 어느 법 때문에 막히나요?",
+        "Single Extract의 차단 근거를 알려 주세요",
+        "Single Extract라는 거 주문해도 돼요?",
+        "Single Extract 차단인가요?",
+        "'Single Extract' 이거 왜 안 돼요?",
+        "is single extract banned?",
+    ],
+)
+def test_interpreted_product_is_confirmed_whatever_the_wording(question):
+    retrieval = _interpreted(question, "Single Extract")
+
+    assert retrieval.entities == ["MFDS-PRD-1", "ING-000005"]
+    assert retrieval.unmatched_mentions == []
+
+
+def test_product_name_also_listed_as_an_ingredient_does_not_hold():
+    retrieval = _interpreted("Single Extract 왜 막혀요?", "Single Extract", included=["Single Extract"])
+
+    assert retrieval.entities == ["MFDS-PRD-1", "ING-000005"]
+    assert retrieval.unmatched_mentions == []
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Single Extract 말고 다른 제품은 되나요?",
+        "Single Extract Ultra는 왜 막혀요?",
+        "Super Single Extract는 왜 막혀요?",
+        "Single Extract 플러스는 왜 막혀요?",
+        "Single Extract + Zinc는 왜 막혀요?",
+        "뉴 Single Extract 왜 막혀요?",
+        "Single Extract 2는 왜 막혀요?",
+        "Single Extract랑 비슷한 제품인데 되나요?",
+        "Single Extract 만든 회사의 다른 제품은요?",
+        "Single Extract랑 Mixed Tablet 둘 다 막혀요?",
+        "Single Extract 짝퉁은 왜 막혀요?",
+    ],
+)
+def test_another_product_is_not_confirmed_even_when_the_interpretation_cut_the_name(question):
+    retrieval = _interpreted(question, "Single Extract")
+
+    assert "MFDS-PRD-1" not in retrieval.entities
+    assert retrieval.unmatched_mentions
+
+
+def test_longer_catalog_name_in_the_question_is_not_cut_to_the_shorter_product(resolver):
+    resolver.products["MFDS-PRD-4"] = {**resolver.products["MFDS-PRD-1"], "id": "MFDS-PRD-4", "name": "Single Extract (Kids)"}
+    resolver.product_names["singleextract(kids)"].add("MFDS-PRD-4")
+
+    assert _interpreted("Single Extract (Kids)는 왜 막혀요?", "Single Extract").entities == []
+
+
+def test_interpreted_product_needs_one_name_written_in_the_question():
+    assert _interpreted("이 제품은 왜 막혀요?", "Single Extract").entities == []
+    assert _interpreted("Single Extract 왜 막혀요?", "Single Extract", "Mixed Tablet").entities == []
+    assert _interpreted("Single Extract 왜 막혀요?", "Single Extract", failed=True).entities == []
+
+
+def test_interpreted_product_with_a_released_ingredient_is_held(resolver):
+    """잘못 확정하면 "차단 대상 아님"으로 나갈 수 있어, 해제된 성분이 든 제품은 정해진 끝말로만 확정합니다."""
+    resolver.ingredients["ING-000005"]["released_at"] = "20251101"
+
+    assert _interpreted("Single Extract 왜 막혀요?", "Single Extract").entities == []
+    assert _interpreted("Single Extract 반입되나요?", "Single Extract").entities == ["MFDS-PRD-1", "ING-000005"]
+
+
 def test_graph_paths_carry_product_registration_date(monkeypatch):
     path = {
         "node_ids": ["ING-000005", "44조의3①-2"],
