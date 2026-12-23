@@ -17,10 +17,20 @@ if ROOT not in sys.path:
 
 import streamlit as st
 
-from integration.display import cited_sources, decision_rows, search_label
+from integration.display import (
+    cited_sources,
+    decision_rows,
+    readable,
+    rule_name,
+    rule_text,
+    search_label,
+    with_josa,
+)
 from integration.supervisor import build_graph, default_nodes, initial_state
 from integration.supervisor_policy import llm_ask
-from members.search.tools.suggest_names import suggest_for_question
+from members.reasoning.agent import INTERPRET_FAILED_MESSAGE
+from members.search.tools.suggest_names import name_in_question, suggest_for_question
+from shared.contracts.schemas import Interpretation
 
 EXAMPLES = (
     "에보디아민 제품 직구해도 되나요?",
@@ -58,6 +68,28 @@ def label(node_id: str, names: dict[str, str]) -> str:
     if _RULE_ID.fullmatch(node_id):
         return f"시행규칙 {node_id}"
     return node_id
+
+
+def ask_confirmed(question: str, name: str, as_of: date | None, use_llm: bool) -> dict:
+    """사용자가 버튼으로 확인한 성분 이름을 해석 결과로 넘겨 처음부터 검사합니다.
+
+    해석 LLM을 부르지 않습니다. 입력 레일, 검색, 검증 관문, 출력 레일은 그대로 지납니다.
+    """
+
+    def confirmed_interpretation(state: dict) -> dict:
+        return {
+            "interpretation": Interpretation(included=[name], question_type="status"),
+            "as_of": state.get("as_of") or date.today(),
+            "as_of_start": None,
+            "verdict": None,
+        }
+
+    graph = build_graph(
+        {**default_nodes(), "interpret": confirmed_interpretation},
+        supervise=True,
+        ask=llm_ask if use_llm else None,
+    )
+    return graph.invoke(initial_state(question, as_of, read_question=False))
 
 
 def ask(question: str, as_of: date | None, use_llm: bool) -> dict:
@@ -117,6 +149,90 @@ def show_cited_sources(draft: Any) -> None:
             st.markdown(f"- {source['label']} (원문 URL 없음){date_text}")
 
 
+def node_names(retrieval: Any) -> dict[str, str]:
+    """성분·제품 번호 → 이름. 검색 근거의 첫 항목이 이름입니다(검색 노드의 원천 행)."""
+    names = {}
+    for node in _get(retrieval, "nodes") or []:
+        if _get(node, "source") in ("block_ingredient", "block_product"):
+            name = _get(node, "text").split("; ")[0]
+            if _get(node, "source") == "block_ingredient":
+                name = name.split("*")[0].strip()
+            names[_get(node, "evidence_id")] = name
+    return names
+
+
+def show_why(state: dict) -> None:
+    """차단 답변 아래에 "왜 안 되나요?"를 접어 둡니다. 지정일, 규칙 원문, 상위 법 조문을 State와 법령 원천에서 읽기만 합니다."""
+    claims = _get(state.get("draft"), "claims") or []
+    rule_ids = list(dict.fromkeys(
+        evidence_id for claim in claims if _get(claim, "kind") == "rule"
+        for evidence_id in _get(claim, "evidence_ids") or [] if rule_name(evidence_id) != evidence_id
+    ))
+    if not rule_ids:
+        return
+    retrieval = state.get("retrieval")
+    names = node_names(retrieval)
+    with st.expander("왜 안 되나요?"):
+        for path in _get(retrieval, "paths") or []:
+            edge = _get(path, "edge")
+            if _get(edge, "relation") == "BLOCKED_BY" and _get(edge, "valid_from"):
+                ingredient = _get(edge, "ingredient_id")
+                st.text(f"{names.get(ingredient, ingredient)}: {_get(edge, 'valid_from')}에 반입차단 성분으로 지정되었습니다.")
+        for rule_id in rule_ids:
+            st.markdown(f"**{rule_name(rule_id)}**")
+            if (rule := rule_text(rule_id)) is None:
+                st.text("규칙 원문을 불러오지 못했습니다.")
+                continue
+            st.text(rule["text"])
+            if state.get("as_of") and str(state["as_of"]) < rule["effective_from"]:
+                st.caption(f"위 문구는 {rule['effective_from']}부터 시행 중인 조문입니다. 기준일 당시 문구와 다를 수 있습니다.")
+            if rule["url"]:
+                st.markdown(f"[원문 보기]({rule['url']}) · 시행일 {rule['effective_from']}")
+
+
+def confirm_ingredient(name: str, as_of: Any) -> None:
+    """확인 버튼의 콜백: 확인받은 성분을 같은 기준일의 새 질문으로 처음부터 다시 검사합니다."""
+    question = f"{name} 반입되나요?"
+    st.session_state["question"] = question
+    st.session_state["confirmed"] = (question, name, as_of)
+
+
+def show_name_guidance(state: dict, typo_hint: list[str]) -> None:
+    """성분 미확인(R1) 보류에 다음에 할 일을 안내합니다. 판정은 바꾸지 않습니다."""
+    question = state.get("question") or ""
+    name, listed, released = name_in_question(question)
+    if name and released:
+        # 버튼을 두지 않습니다. 다른 성분·제품을 물은 질문에 "해당 없음"이 나갈 수 있습니다.
+        subject = name + with_josa(name, "은")
+        st.info(
+            f"{subject} 지정이 해제된 성분이라, 다른 성분이나 제품을 해제된 것으로 잘못 안내하지 않도록 "
+            f"확정하지 않았습니다. 이 성분 자체가 궁금하시면 '{subject} 반입차단 대상인가요?'처럼 "
+            "성분명만 앞에 적어 다시 질문해 주세요."
+        )
+    elif name and not state.get("since"):
+        st.info(
+            f"'{name}' 성분 자체를 물으신 건가요? 맞으면 아래 버튼을 눌러 주세요. "
+            "이름이 비슷한 다른 성분이나 제품을 물으신 것이라면 성분표에 적힌 이름 그대로 다시 질문해 주세요."
+        )
+        st.button(
+            f"{name} 성분으로 확인하기",
+            key=f"confirm-{question}",
+            on_click=confirm_ingredient,
+            args=(name, state.get("as_of")),
+        )
+    elif typo_hint:
+        # 안내만 합니다. 후보를 확정하거나 판정에 쓰지 않고, 다시 질문하면 새 질문으로 처음부터 확인합니다.
+        st.info(
+            "혹시 이 중 하나인가요? 정확한 이름으로 다시 질문해 주세요: " + ", ".join(typo_hint)
+            + "\n\n입력하신 이름이 맞다면 이 목록에서 확인되지 않은 성분입니다(반입할 수 있다는 뜻은 아닙니다)."
+        )
+    elif not listed:
+        st.info(
+            "질문에서 목록의 성분 이름을 찾지 못했습니다(반입할 수 있다는 뜻은 아닙니다). "
+            "성분표에 적힌 성분명을 한 번에 하나씩 넣어 다시 질문해 주세요."
+        )
+
+
 def show_parts(state: dict) -> None:
     """Supervisor가 나눈 질문을 하위 질문마다 따로 보입니다. 합친 판정은 없고, 결정 표에는 나눈 결정을 먼저 보입니다."""
     parts = state["parts"]
@@ -158,8 +274,12 @@ def show(state: dict) -> None:
 
     box = {"BLOCKED": st.error, "NOT_LISTED": st.success, "ANSWERED": st.info}.get(status, st.warning)
     box(STATUS_LABELS.get(status, f"알 수 없는 상태: {status}"))
+    retrieval = state.get("retrieval")
+    names = node_names(retrieval)
     if text:
-        st.text(text)
+        st.text(readable(text, names))
+    if status == "BLOCKED":
+        show_why(state)
     if reasons:
         st.caption(f"보류 사유: {', '.join(reasons)}")
     if (
@@ -167,26 +287,15 @@ def show(state: dict) -> None:
         and not same_name
         and status == "HOLD"
         and "R1" in reasons
-        and (names_hint := suggest_for_question(state.get("question") or ""))
+        and _get(verdict, "message") != INTERPRET_FAILED_MESSAGE
     ):
-        # 안내만 합니다. 후보를 확정하거나 판정에 쓰지 않고, 다시 질문하면 새 질문으로 처음부터 확인합니다.
-        st.info(
-            "혹시 이 중 하나인가요? 정확한 이름으로 다시 질문해 주세요: " + ", ".join(names_hint)
-            + "\n\n입력하신 이름이 맞다면 이 목록에서 확인되지 않은 성분입니다(반입할 수 있다는 뜻은 아닙니다)."
-        )
+        show_name_guidance(state, suggest_for_question(state.get("question") or ""))
     if state.get("as_of"):
         st.caption(f"기준일: {state['as_of']}")
     for warning in _get(verdict, "warnings") or []:
         st.warning(warning)
 
-    retrieval = state.get("retrieval")
     nodes = _get(retrieval, "nodes") or []
-    # 성분 근거의 첫 항목이 성분명입니다(검색 노드의 원천 행).
-    names = {
-        _get(node, "evidence_id"): _get(node, "text").split("; ")[0]
-        for node in nodes
-        if _get(node, "source") == "block_ingredient"
-    }
 
     show_search_and_decisions(retrieval, state.get("decisions"))
     if answered:
@@ -220,8 +329,8 @@ def show(state: dict) -> None:
     for item in [*items, *nodes]:
         with st.expander(label(_get(item, "evidence_id"), names)):
             st.text(_get(item, "text"))
-            if _get(item, "url"):
-                st.text(_get(item, "url"))
+            if url := _get(item, "url") or (rule_text(_get(item, "evidence_id")) or {}).get("url"):
+                st.text(url)
             if chunk_ids := folded.get(_get(item, "evidence_id")):
                 st.caption(f"원문 조각 {len(chunk_ids)}개: {', '.join(chunk_ids)}")
 
@@ -239,10 +348,14 @@ def main() -> None:
         as_of = st.date_input("기준일 (비우면 질문의 날짜, 없으면 오늘)", value=None, min_value=date(2000, 1, 1))
         submitted = st.form_submit_button("확인")
 
-    if not submitted or not question.strip():
+    confirmed = st.session_state.pop("confirmed", None)
+    if not confirmed and (not submitted or not question.strip()):
         return
     try:
-        state = ask(question.strip(), as_of, use_llm)
+        if confirmed:
+            state = ask_confirmed(*confirmed, use_llm)
+        else:
+            state = ask(question.strip(), as_of, use_llm)
     except Exception as exc:  # noqa: BLE001 - 접속 주소·키가 화면에 나오지 않게 종류만 보입니다.
         st.error(f"실행하지 못했습니다 ({type(exc).__name__}). 원천 데이터(shared/data/raw)와 환경 변수를 확인해 주세요.")
         return

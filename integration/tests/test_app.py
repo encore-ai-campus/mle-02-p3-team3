@@ -76,7 +76,9 @@ def test_answered_shows_the_answer_without_a_verdict_colour(monkeypatch):
 
     assert not app.exception
     assert [i.value for i in app.info] == ["법령 근거 안내 (반입 가능 여부 판정 아님)"]
-    assert fixture["draft"]["answer"] in [t.value for t in app.text]
+    from integration.display import readable
+
+    assert readable(fixture["draft"]["answer"], {}) in [t.value for t in app.text]  # 번호는 이름·호 표기로 바뀌어 보입니다
     assert not app.error and not app.success
 
 
@@ -332,7 +334,7 @@ def test_screen_shows_search_method_decisions_and_cited_source_links():
     ]
     assert [s.value for s in app.subheader] == ["인용 근거", "근거 경로"]
     assert any(
-        "[제44조의3 (DOC-MOLEG-aaaaaaaaaaaa-001)](https://www.law.go.kr/example) · 시행일 2026-09-30" in m.value
+        "[수입식품안전관리 특별법 시행규칙 제44조의3](https://www.law.go.kr/example) · 시행일 2026-09-30" in m.value
         for m in app.markdown
     )
 
@@ -407,3 +409,57 @@ def test_screen_has_no_split_toggle_any_more():
     """분해는 화면 토글이 아니라 Supervisor의 결정입니다."""
     app = AppTest.from_file(APP, default_timeout=30).run()
     assert not [t for t in app.sidebar.toggle if "질문 분해" in t.label]
+
+
+def test_unconfirmed_name_offers_a_button_that_searches_that_ingredient(monkeypatch):
+    from members.search.tools import suggest_names
+
+    monkeypatch.setattr(suggest_names, "name_in_question", lambda question: ("에보디아민", True, False))
+    monkeypatch.setattr(suggest_names, "suggest_for_question", lambda question: [])
+    asked = []
+
+    def search(state):
+        included = state["interpretation"].included if state.get("interpretation") else []
+        asked.append((state["question"], included))
+        return {"retrieval": {"entities": [], "match_tier": None, "chunks": [], "paths": []}}
+
+    app = _run(monkeypatch, search)
+    next(b for b in app.button if b.label == "에보디아민 성분으로 확인하기").click().run()
+
+    assert not app.exception
+    assert asked[-1] == ("에보디아민 반입되나요?", ["에보디아민"])
+
+
+def test_blocked_answer_shows_names_and_why(monkeypatch):
+    raw = (ROOT / "shared/data/fixtures/state_after_reasoning.json").read_text(encoding="utf-8")
+    fixture = json.loads(raw.replace("ING-TEST-001", "ING-000200").replace("샘플성분A, 상태", "샘플성분A; 상태"))
+    real = supervisor.default_nodes()
+    nodes = {
+        **real,
+        "search": lambda state: {"retrieval": fixture["retrieval"]},
+        "gate1": lambda state: {"verdict": None},
+        "reasoning": lambda state: {"draft": fixture["draft"]},
+        "gate2": lambda state: {"verdict": Verdict(status="BLOCKED")},
+    }
+    monkeypatch.setattr(supervisor, "default_nodes", lambda: nodes)
+    app = AppTest.from_file(APP, default_timeout=30).run()
+    app.button[0].click().run()
+    next(b for b in app.button if b.label == "확인").click().run()
+
+    assert not app.exception
+    assert "왜 안 되나요?" in [e.label for e in app.expander]
+    answer = next(t.value for t in app.text if "[c1]" in t.value)
+    assert "샘플성분A은(는)" in answer and "제44조의3 제1항 제2호" in answer
+    assert "ING-" not in answer
+
+
+def test_released_ingredient_gets_no_confirm_button(monkeypatch):
+    from members.search.tools import suggest_names
+
+    monkeypatch.setattr(suggest_names, "name_in_question", lambda question: ("라즈베리 케톤", True, True))
+    monkeypatch.setattr(suggest_names, "suggest_for_question", lambda question: [])
+    empty = {"entities": [], "match_tier": None, "chunks": [], "paths": []}
+    app = _run(monkeypatch, lambda state: {"retrieval": empty})
+
+    assert not [b for b in app.button if b.label.endswith("성분으로 확인하기")]
+    assert any("지정이 해제된 성분" in i.value for i in app.info)
