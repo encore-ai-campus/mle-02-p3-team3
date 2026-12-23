@@ -4,6 +4,7 @@ from members.search import agent
 from members.search.tools.resolve_entity import EntityResolver
 from members.search.tools.suggest_names import (
     display_name,
+    named_ingredient,
     suggest_for_question,
     suggest_ingredient_names,
 )
@@ -88,3 +89,16 @@ def test_exact_name_written_with_a_space_is_not_suggested_against():
     rows = [{"RAW_IRDNT_NM": "라즈베리 케톤", "RAW_IRDNT_ENG_NM": "Raspberry ketone", "RAW_IRDNT_ETC_NM": ""}]
     resolver = EntityResolver(rows, [], {"라즈베리케톤": {"canonical_id": "ING-000001", "review_status": "APPROVED"}})
     assert suggest_ingredient_names("라즈베리 케톤 직구해도 되나요?", resolver) == []
+
+
+@pytest.mark.parametrize(
+    ("question", "expected"),
+    [
+        ("에페드린 됨?", EPHEDRINE),  # 짧은 이름이 대조표에 없으면 등록된 이름
+        ("네/아니오로만, 에페드린ㅋㅋ ㄱㄴ?", EPHEDRINE),
+        ("에페드란 직구", None),
+        ("아무 말", None),
+    ],
+)
+def test_named_ingredient_returns_the_one_exact_name(question, expected):
+    assert named_ingredient(question, _resolver()) == expected

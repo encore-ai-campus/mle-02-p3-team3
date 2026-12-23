@@ -1,3 +1,5 @@
+import json
+
 """화면 표시용 순수 함수 시험: 검색 방식 줄, Supervisor 결정 표, 인용 출처 목록. Streamlit과 LLM을 쓰지 않습니다."""
 
 from datetime import date
@@ -116,3 +118,31 @@ def test_cited_sources_skips_non_law_evidence_and_dedupes():
 
 def test_cited_sources_without_draft_is_empty():
     assert cited_sources(None) == []
+
+
+def test_readable_replaces_internal_ids_with_names():
+    from integration.display import readable
+
+    names = {"ING-000200": "에보디아민", "ING-000092": "라즈베리 케톤", "ING-000011": "5-HTP"}
+    assert readable("기준 성분 ING-000200은 지정되어 있습니다.", names) == "기준 성분 에보디아민은 지정되어 있습니다."
+    assert readable("기준 성분 ING-000092은", names) == "기준 성분 라즈베리 케톤은"
+    assert readable("성분 ING-000011은", names) == "성분 5-HTP은(는)"
+    assert readable("규칙은 44조의3①-2입니다", names) == "규칙은 시행규칙 제44조의3 제1항 제2호입니다"
+    assert readable("약사법 제2조(LAW-PHARM-제2조-ALL-20261112).", names) == "약사법 제2조."
+    assert readable("출처: 제25조의3 (DOC-MOLEG-e329f11796af-004) (https://x.test)", names) == (
+        "출처: 제25조의3 (https://x.test)"
+    )
+    assert readable("성분 ING-999999은", names) == "성분 ING-999999은"  # 이름을 모르면 지어내지 않습니다
+
+
+def test_rule_text_cuts_only_the_cited_item(tmp_path):
+    from integration.display import rule_text
+
+    articles = tmp_path / "articles.json"
+    text = "제44조의3(국내 반입차단 대상 원료ㆍ성분의 지정 및 지정해제의 기준) ① 지정할 수 있다.\n1. 마약류\n2. 의약품의 유효성분\n② 해제할 수 있다.\n1. 기준이 고시된 원료\n3. 우려가 없는 원료"
+    row = {"law_key": "IMPORT_RULE", "article": "제44조의3", "effective_from": "20260930", "url": "u", "text": text}
+    articles.write_text(json.dumps([row], ensure_ascii=False), encoding="utf-8")
+
+    assert rule_text("44조의3①-2", articles) == {"text": "2. 의약품의 유효성분", "url": "u", "effective_from": "2026-09-30"}
+    assert rule_text("44조의3①-3", articles) is None  # ②항의 3호를 ①항으로 읽지 않습니다
+    assert rule_text("44조의3①-2", tmp_path / "missing.json") is None
