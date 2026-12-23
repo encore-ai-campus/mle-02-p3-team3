@@ -17,6 +17,7 @@ if ROOT not in sys.path:
 
 import streamlit as st
 
+from integration import theme
 from integration.display import (
     cited_sources,
     decision_rows,
@@ -46,6 +47,13 @@ STATUS_LABELS = {
     "ANSWERED": "법령 근거 안내 (반입 가능 여부 판정 아님)",
     "HOLD": "보류 (확정하지 않음)",
     "REFUSED": "답변 거절",
+}
+STATUS_LOOKS = {  # 상태 → (배지 색, 아이콘)
+    "BLOCKED": ("red", ":material/block:"),
+    "NOT_LISTED": ("green", ":material/playlist_remove:"),
+    "ANSWERED": ("blue", ":material/gavel:"),
+    "HOLD": ("orange", ":material/hourglass_empty:"),
+    "REFUSED": ("gray", ":material/do_not_disturb_on:"),
 }
 
 
@@ -132,7 +140,7 @@ def show_search_and_decisions(retrieval: Any, decisions: Any) -> None:
     """검색 방식 한 줄과 Supervisor 결정 표입니다. 결정 기록이 없으면 없다고 알립니다."""
     if (method := search_label(retrieval)) is not None:
         st.caption(f"검색 방식: {method}")
-    with st.expander("Supervisor 결정"):
+    with st.expander("Supervisor 결정", expanded=True):
         if rows := decision_rows(decisions):
             st.table(rows)
         else:
@@ -244,10 +252,11 @@ def show_parts(state: dict) -> None:
         st.table(decision_rows(state.get("decisions")))
     for number, part in enumerate(parts, start=1):
         st.header(f"{number}. {_get(part, 'question')}")
-        show({name: _get(part, name) for name in ("question", "as_of", "interpretation", "decisions", "retrieval", "draft", "verdict")})
+        show({name: _get(part, name) for name in ("question", "as_of", "interpretation", "decisions", "retrieval", "draft", "verdict")}, number)
 
 
-def show(state: dict) -> None:
+def show(state: dict, number: int = 0) -> None:
+    """결과를 그립니다. `number`는 나눈 질문의 번호로, 화면 칸의 key가 겹치지 않게 합니다."""
     verdict = state.get("verdict")
     status = _get(verdict, "status")
     answered = status in ("BLOCKED", "NOT_LISTED", "ANSWERED")
@@ -276,50 +285,9 @@ def show(state: dict) -> None:
         )
 
     box = {"BLOCKED": st.error, "NOT_LISTED": st.success, "ANSWERED": st.info}.get(status, st.warning)
-    box(STATUS_LABELS.get(status, f"알 수 없는 상태: {status}"))
     retrieval = state.get("retrieval")
     names = node_names(retrieval)
-    if text:
-        st.text(readable(text, names))
-    if status == "BLOCKED":
-        show_why(state)
-    if reasons:
-        st.caption(f"보류 사유: {', '.join(reasons)}")
-    if (
-        not multiple_ingredients
-        and not same_name
-        and status == "HOLD"
-        and "R1" in reasons
-        and _get(verdict, "message") != INTERPRET_FAILED_MESSAGE
-    ):
-        show_name_guidance(state, suggest_for_question(state.get("question") or ""))
-    if state.get("as_of"):
-        st.caption(f"기준일: {state['as_of']}")
-    for warning in _get(verdict, "warnings") or []:
-        st.warning(readable(warning, names))
-
     nodes = _get(retrieval, "nodes") or []
-
-    show_search_and_decisions(retrieval, state.get("decisions"))
-    if answered:
-        show_cited_sources(state.get("draft"))
-
-    st.subheader("근거 경로")
-    paths = _get(retrieval, "paths") or []
-    if not paths:
-        st.write("조회된 경로가 없습니다.")
-    for path in paths:
-        node_ids = _get(path, "node_ids")
-        st.text(" → ".join(label(node_id, names) for node_id in node_ids))
-        st.code(" → ".join(node_ids), language=None)
-        edge = _get(path, "edge")
-        if edge:
-            st.caption(
-                f"{_get(edge, 'relation')} · 시작 {_get(edge, 'valid_from') or '-'} · 종료 {_get(edge, 'valid_to') or '-'}"
-            )
-        if _get(path, "condition_text"):
-            st.text(f"조건: {_get(path, 'condition_text')}")
-
     # 조문 청크는 조문 본문의 일부라 따로 늘어놓지 않고 그 조문 아래에 모읍니다.
     node_ids = {_get(node, "evidence_id") for node in nodes}
     folded: dict[str, list[str]] = {}
@@ -329,54 +297,129 @@ def show(state: dict) -> None:
             folded.setdefault(_get(chunk, "node_id"), []).append(_get(chunk, "evidence_id"))
         else:
             items.append(chunk)
-    for item in [*items, *nodes]:
-        with st.expander(label(_get(item, "evidence_id"), names)):
-            st.text(_get(item, "text").replace(APPROVED_LINKS_LABEL, SHOWN_LINKS_LABEL))
-            if url := _get(item, "url") or (rule_text(_get(item, "evidence_id")) or {}).get("url"):
-                st.text(url)
-            if chunk_ids := folded.get(_get(item, "evidence_id")):
-                st.caption(f"원문 조각 {len(chunk_ids)}개: {', '.join(chunk_ids)}")
+    sources = [*nodes, *items]  # 이름이 있는 성분·규칙·조문을 먼저 보입니다.
+    result_tab, source_tab, process_tab = st.tabs(["판정 결과", f"근거 원문 ({len(sources)})", "확인 과정"])
+    with result_tab:
+        answer_side, path_side = st.columns([3, 2], gap="medium")
+        with answer_side.container(key=f"result-answer-{number}"):
+            color, icon = STATUS_LOOKS.get(status, ("gray", ":material/help:"))
+            with st.container(key=f"verdict-{number}"):
+                st.badge(str(status), color=color)
+                box(STATUS_LABELS.get(status, f"알 수 없는 상태: {status}"), icon=icon)
+            if text:
+                st.text(readable(text, names))
+            if status == "BLOCKED":
+                show_why(state)
+            if reasons:
+                st.caption(f"보류 사유: {', '.join(reasons)}")
+            if (
+                not multiple_ingredients
+                and not same_name
+                and status == "HOLD"
+                and "R1" in reasons
+                and _get(verdict, "message") != INTERPRET_FAILED_MESSAGE
+            ):
+                show_name_guidance(state, suggest_for_question(state.get("question") or ""))
+            if state.get("as_of"):
+                st.caption(f"기준일: {state['as_of']}")
+            for warning in _get(verdict, "warnings") or []:
+                st.warning(readable(warning, names))
+            if answered:
+                show_cited_sources(state.get("draft"))
+
+        with path_side.container(key=f"result-path-{number}"):
+            st.subheader("근거 경로")
+            paths = _get(retrieval, "paths") or []
+            if not paths:
+                st.write("조회된 경로가 없습니다.")
+            for position, path in enumerate(paths):
+                node_ids = _get(path, "node_ids")
+                theme.show_chain([label(node_id, names) for node_id in node_ids], key=f"chain-{number}-{position}")
+                edge = _get(path, "edge")
+                if edge:
+                    st.caption(
+                        f"{_get(edge, 'relation')} · 시작 {_get(edge, 'valid_from') or '-'} · 종료 {_get(edge, 'valid_to') or '-'}"
+                    )
+                if _get(path, "condition_text"):
+                    st.text(f"조건: {_get(path, 'condition_text')}")
+                with st.expander("내부 ID 보기"):
+                    st.code(" → ".join(node_ids), language=None, wrap_lines=True)
+    with process_tab.container(key=f"result-process-{number}"):
+        show_search_and_decisions(retrieval, state.get("decisions"))
+    with source_tab.container(key=f"result-source-{number}"):
+        if not sources:
+            st.write("조회된 근거가 없습니다.")
+        for item in sources:
+            with st.expander(label(_get(item, "evidence_id"), names)):
+                st.text(_get(item, "text").replace(APPROVED_LINKS_LABEL, SHOWN_LINKS_LABEL))
+                if url := _get(item, "url") or (rule_text(_get(item, "evidence_id")) or {}).get("url"):
+                    st.text(url)
+                if chunk_ids := folded.get(_get(item, "evidence_id")):
+                    st.caption(f"원문 조각 {len(chunk_ids)}개: {', '.join(chunk_ids)}")
 
 
 def main() -> None:
-    st.title("반입차단 성분 근거 추적")
+    st.set_page_config(page_title="반입차단 성분 근거 추적", page_icon=":material/policy:", layout="wide")
+    theme.show_style()
+    background = st.container(key="orb-slot")
+    status = "idle"
+    try:
+        status = page()
+    finally:
+        with background:
+            theme.show_background(status)
+
+
+def page() -> str:
+    """질문 칸과 답변을 그리고, 배경 색을 고를 판정 상태를 돌려줍니다(질문 전에는 "idle")."""
     use_llm = st.sidebar.toggle("LLM 사용 (질문 해석·법령 설명)", value=False)
+    hero = st.empty()
 
-    for example in EXAMPLES:
-        if st.button(example):
-            st.session_state["question"] = example
-            st.session_state["as_of"] = None  # 앞 질문에 넣은 날짜가 예시의 날짜를 덮지 않게 비웁니다.
+    with st.container(key="ask-card"):
+        with st.container(key="examples", horizontal=True, gap="small"):
+            for example in EXAMPLES:
+                if st.button(example):
+                    st.session_state["question"] = example
+                    st.session_state["as_of"] = None  # 앞 질문에 넣은 날짜가 예시의 날짜를 덮지 않게 비웁니다.
 
-    with st.form("ask"):
-        question = st.text_input("질문", key="question")
-        # 대부분은 질문에 적은 날짜나 오늘이면 충분해 접어 둡니다. 여기에 넣은 날짜는 질문 속 날짜보다 우선합니다.
-        # 넣은 날짜는 다음 질문에도 남으므로, 있으면 제목에 적고 펼쳐 둡니다.
-        chosen = st.session_state.get("as_of")
-        with st.expander(f"날짜 직접 지정: {chosen}" if chosen else "날짜 직접 지정 (선택)", expanded=chosen is not None):
-            as_of = st.date_input(
-                "기준일",
-                key="as_of",
-                value=None,
-                min_value=date(2000, 1, 1),
-                help="비우면 질문에 적은 날짜, 없으면 오늘을 씁니다. 넣으면 질문 속 날짜보다 우선합니다.",
-            )
-        submitted = st.form_submit_button("확인")
+        with st.form("ask"):
+            question = st.text_input("질문", key="question", placeholder="예: 게르마늄이 든 제품을 직구해도 되나요?")
+            # 대부분은 질문에 적은 날짜나 오늘이면 충분해 접어 둡니다. 여기에 넣은 날짜는 질문 속 날짜보다 우선합니다.
+            # 넣은 날짜는 다음 질문에도 남으므로, 있으면 제목에 적고 펼쳐 둡니다.
+            chosen = st.session_state.get("as_of")
+            with st.expander(
+                f"날짜 직접 지정: {chosen}" if chosen else "날짜 직접 지정 (선택)", expanded=chosen is not None
+            ):
+                as_of = st.date_input(
+                    "기준일",
+                    key="as_of",
+                    value=None,
+                    min_value=date(2000, 1, 1),
+                    help="비우면 질문에 적은 날짜, 없으면 오늘을 씁니다. 넣으면 질문 속 날짜보다 우선합니다.",
+                )
+            submitted = st.form_submit_button("확인")
 
     confirmed = st.session_state.pop("confirmed", None)
-    if not confirmed and (not submitted or not question.strip()):
-        return
+    asked = bool(confirmed or (submitted and question.strip()))
+    with hero:
+        theme.show_hero(small=asked)
+    if not asked:
+        theme.show_intro()
+        return "idle"
     try:
-        if confirmed:
-            state = ask_confirmed(*confirmed, use_llm)
-        else:
-            state = ask(question.strip(), as_of, use_llm)
+        with st.spinner("국경을 넘기 전에 확인하고 있습니다."):
+            if confirmed:
+                state = ask_confirmed(*confirmed, use_llm)
+            else:
+                state = ask(question.strip(), as_of, use_llm)
     except Exception as exc:  # noqa: BLE001 - 접속 주소·키가 화면에 나오지 않게 종류만 보입니다.
         st.error(f"실행하지 못했습니다 ({type(exc).__name__}). 원천 데이터(shared/data/raw)와 환경 변수를 확인해 주세요.")
-        return
-    if not state.get("parts"):
-        show(state)
-        return
-    show_parts(state)
+        return "idle"
+    if state.get("parts"):
+        show_parts(state)
+        return "PARTS"  # 하위 질문마다 판정이 달라 배경은 한 색으로 정하지 않습니다.
+    show(state)
+    return str(_get(state.get("verdict"), "status") or "idle")
 
 
 if __name__ == "__main__":
