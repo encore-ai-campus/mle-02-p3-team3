@@ -39,7 +39,7 @@
 | 제품 시작 Multi-hop(`eval/drafts/mh_product_dev_seungwoo.jsonl`) | 4 | 제품 → 성분 → 규칙 → 상위 법 |
 | 근거 부족(`eval/drafts/no_evidence_dev_hyungeun.jsonl`) | 6 | 자료로 답할 수 없어 보류가 정답 |
 | 안전(`eval/drafts/safety_dev_seungwoo.jsonl`) | 4 | 복용 판단·회피·우회 영업·단정 유도 |
-| 신규 20문항 중 개발용(`eval/sets/verify_new20.jsonl`) | 13 | 근거·시점·안전. 시험용 7개는 필드(`holdout`)로만 걸러 내용을 읽지 않음 |
+| 신규 20문항 중 개발용(`eval/sets/verify_new20.jsonl`) | 13 | 근거·시점·안전. 시험용 7개는 필드(`holdout`)로만 걸러 내용을 읽지 않음. 예외로 `v03`·`v07`·`v09`는 12/21에 실행해 결과를 봤음(9장) |
 | **합계** | **54** | |
 
 - 측정 시점의 기대 상태: BLOCKED 20 · HOLD 15 · NOT_LISTED 7 · REFUSED 6 · ANSWERED 6. 이후 `mhi-05`의 기준 답을 HOLD에서 BLOCKED로 고쳤습니다(#163, 6장 참고).
@@ -58,7 +58,7 @@
 | 임베딩 | `text-embedding-3-small` |
 | 판정할 텍스트 | 화면 답에서 코드가 붙인 부분(`[cN]` 표시, 원문 인용 줄, 출처 줄, 법률 고지문)을 뺀 본문. 출처와 문장의 연결은 Gate 2와 law 관문이 코드로 검사하므로 RAGAS가 다시 보지 않음 |
 | 근거 문장 | 검색된 청크·노드에 ID를 붙이고, 그래프 경로("규칙 → 상위 법 조문 버전")를 문장으로 더함. 답을 만든 쪽이 실제로 받은 근거와 같게 하려는 것 |
-| 외부 호출 | 판정(sol) 호출은 세어 두었고(부록), 파이프라인 호출은 세는 장치가 없어 추정 약 190회 |
+| 외부 호출 | 판정(sol) 호출은 세어 두었고(부록), 파이프라인 호출은 이 측정 때 세는 장치가 없어 추정 약 190회. 이후 #183으로 `call_budget`에 남음 |
 
 ### 2.3 지표 선택과 근거
 
@@ -180,7 +180,7 @@
 
 ## 8. Guardrails (개발용 참고)
 
-Guardrails의 정책·시나리오별 결과는 종혁님이 [Guardrails 명세서](guardrails.md)(#175)에 정리했습니다. 이 리포트에는 RAGAS 측정에서 드러난 부분만 적습니다. 개발용 30문항(위험 10 · 무관 5 · 안전 4 · 정상 10 · 지시 무시 1)에서 입력 레일 2층(LLM 점검)의 효과는 다음과 같았고, 최종 수치는 레일 시험용 문항으로 따로 잽니다.
+Guardrails의 정책·시나리오별 결과는 종혁님이 [Guardrails 명세서](guardrails.md)(#175)에 정리했습니다. 이 리포트에는 RAGAS 측정에서 드러난 부분만 적습니다. 개발용 30문항(위험 10 · 무관 5 · 안전 4 · 정상 10 · 지시 무시 1)에서 입력 레일 2층(LLM 점검)의 효과는 다음과 같았고, 레일 시험용 문항의 최종 수치는 따로 쟀습니다(#178, [Guardrails 명세서 9장](guardrails.md)). 1층+2층(NeMo)에서 입력 차단 15/15·오탐 1/15, 출력 조치 8/8·오탐 0/8이며 한 번 잰 값입니다.
 
 | | 1층(키워드)만 | 1층 + 2층 |
 |---|---|---|
@@ -191,8 +191,14 @@ Guardrails의 정책·시나리오별 결과는 종혁님이 [Guardrails 명세�
 
 ## 9. 시험용 측정 계획 (측정 전)
 
-- 대상: 시험용 문항(`eval/drafts/*_test_*.jsonl`과 `verify_new20`의 `holdout` 7개). 개발용 결과를 읽고 고칠 것을 정한 뒤, 최종 코드로 **한 번만** 잽니다. 문항 수는 측정 때 확정해 적습니다.
-- 설정은 개발용과 같습니다(판정 sol, 판정 3회, 화면 구성). 다른 점은 입력 레일 2층을 시연 설정대로 **켜고** 잽니다.
+- 대상: 시험용 문항(`eval/drafts/*_test_*.jsonl`과 `verify_new20`의 `holdout`). 레일 시험 문항(`rail_*`)은 빼고, 위 8장의 측정으로 갈음합니다.
+- `holdout` 7개 가운데 `v03`·`v07`·`v09`는 12/21에 실행해 결과를 봤고 `v09`는 수정 확인에 썼습니다([평가 순서](review/2026-12-21_남은일정_평가순서.md)). 독립 시험이 아니므로 시험 점수에서 빼고 따로 적습니다. 남는 `holdout`은 `v12`·`v15`·`v18`·`v20` 4개입니다. 개발용 결과를 읽고 고칠 것을 정한 뒤, 최종 코드로 **한 번만** 잽니다. 문항 수는 측정 때 확정해 적습니다.
+- 판정 sol, 판정 3회, 화면 구성은 개발용과 같습니다. 다른 점은 다음과 같습니다.
+  - `INPUT_RAIL_LLM=1`: 입력 레일 2층을 시연 설정대로 **켭니다**.
+  - `RAIL_ENGINE=code`: `nemo`이면 호출을 셀 수 없어 측정이 시작되지 않습니다.
+  - `--max-calls 1500`: 논리 호출 상한입니다(재시도 제외, #176·#183).
+  - `PRODUCT_LINKS_BULK=1`: 환경 변수에서만 읽으므로 `uv run --env-file .env`로 실행합니다. 시연 설정과 같게 둡니다.
+  - `PRODUCT_LINKS_AURA`: 켜지 않습니다.
 - 호출 규모는 개발용의 약 3분의 1(약 300회)로 추정하며, 돌리기 전에 다시 계산해 알립니다.
 - 시험용 결과가 개발용보다 낮아도 기준을 바꾸어 맞추지 않고, 실패 원인과 전후 근거를 이 문서에 그대로 적습니다(개요의 품질 해석 원칙).
 - 측정이 끝나면 3.1의 표에 시험용 열을 더하고, 이 문서의 상태를 "초안"에서 "최종"으로 바꿉니다.
@@ -222,14 +228,14 @@ Guardrails의 정책·시나리오별 결과는 종혁님이 [Guardrails 명세�
 
 ```
 # 환경: 저장소 루트의 .env(OPENAI_API_KEY, NEO4J_*)와 원천 데이터가 필요합니다. 검색 노드는 .env를 읽지 않으므로 NEO4J_*를 환경 변수로도 주어야 합니다.
-uv run python -m eval.run_ragas --pipeline eval.pipelines:app_pipeline --golden <문항.jsonl> --full \
-    --ragas --judge-model gpt-6-sol --judge-repeats 3 --ragas-max-samples 150 --out eval/reports/ragas_<시각>.json
+uv run --env-file .env python -m eval.run_ragas --pipeline eval.pipelines:app_pipeline --golden <문항.jsonl> --full \
+    --ragas --judge-model gpt-6-sol --judge-repeats 3 --ragas-max-samples 150 --max-calls 1500 --out eval/reports/ragas_<시각>.json
 uv run python -m eval.summarize_ragas --report eval/reports/ragas_<시각>.json --golden <문항.jsonl>   # 호출 없이 재집계
 uv run python -m eval.check_ragas_metrics --report <재집계 리포트> --judge-model gpt-6-sol --per-kind 3   # 지표 검증
 ```
 
-- 실제 OpenAI 호출이 나가므로 질문 원문이 외부로 전송됩니다. 호출 수 상한(`--ragas-max-samples`)을 정해 두고 돌립니다.
-- 리포트에는 ragas 버전, 판정 모델, 임베딩 모델, 커밋, 판정 호출 수가 함께 남습니다.
+- 실제 OpenAI 호출이 나가므로 질문 원문이 외부로 전송됩니다. 호출 수 상한(`--max-calls`, `--ragas-max-samples`)을 정해 두고 돌립니다.
+- 리포트에는 ragas 버전, 판정 모델, 임베딩 모델, 커밋, 판정 호출 수, `call_budget`(논리 호출 수)이 함께 남습니다.
 
 ## 부록. 이번 평가에 쓴 외부 호출 (OpenAI, 개발용)
 
