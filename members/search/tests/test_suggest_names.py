@@ -6,6 +6,7 @@ from members.search.tools.suggest_names import (
     display_name,
     is_released,
     named_ingredient,
+    released_dates,
     suggest_for_question,
     suggest_ingredient_names,
     suggest_product_names,
@@ -113,6 +114,21 @@ def test_is_released_reads_the_source_listing_status(status, expected):
     resolver.ingredients[entity_id]["source_listing_status"] = status
 
     assert is_released("요힘빈", resolver) is expected
+
+
+@pytest.mark.parametrize(
+    ("status", "released_at", "expected"),
+    [("N", "2024-04-15", ("2023-07-03", "2024-04-15")), ("N", None, None), ("Y", "2024-04-15", None)],
+)
+def test_released_dates_only_for_released_ingredients_with_both_dates(monkeypatch, status, released_at, expected):
+    from members.search import agent
+
+    resolver = _resolver()
+    row = next(v for v in resolver.ingredients.values() if v["name"] == "요힘빈")
+    row.update(source_listing_status=status, designated_at="2023-07-03", released_at=released_at)
+    monkeypatch.setattr(agent, "_RESOLVER", resolver)
+
+    assert released_dates("요힘빈") == expected
 
 
 def _product_resolver(released: bool = False):

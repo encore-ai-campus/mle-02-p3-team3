@@ -26,7 +26,6 @@ from integration.display import (
     rule_name,
     rule_text,
     search_label,
-    with_josa,
 )
 from integration.supervisor import build_graph, default_nodes, initial_state
 from integration.supervisor_policy import llm_ask
@@ -35,6 +34,7 @@ from members.reasoning.agent import INTERPRET_FAILED_MESSAGE
 from members.search.tools.suggest_names import (
     name_in_question,
     products_for_question,
+    released_dates,
     suggest_for_question,
 )
 from members.verify.tools.check_claims import APPROVED_LINKS_LABEL
@@ -264,18 +264,35 @@ def show_product_choices(names: list[str], question: str, as_of: Any, as_of_star
         st.button(f"{name} 제품으로 확인하기", key=f"product-{question}-{name}", on_click=confirm_name, args=(name, as_of, True, as_of_start))
 
 
+def show_released_guidance(name: str, question: str, state: dict) -> None:
+    """질문에 적힌 해제 성분의 이력을 보여 줍니다. 판정은 보류 그대로입니다.
+
+    다른 부위나 그 성분이 든 제품을 물은 질문에도 나오므로, 안내가 이 성분에만 해당한다고 함께 적습니다.
+    """
+    dates = released_dates(name)
+    history = f"{dates[0]}에 반입차단 성분으로 지정됐다가 {dates[1]}에 해제됐습니다." if dates else "반입차단 성분 지정이 해제됐습니다."
+    text = (
+        f"**{name}** 성분은 {history}\n\n"
+        f"이 안내는 {name} 성분에만 해당합니다. 제품에 든 다른 원료, 이름이 비슷한 성분이나 다른 부위는 따로 확인해야 합니다."
+    )
+    since = str(state.get("as_of_start") or state.get("as_of") or "")
+    if dates and since and since <= dates[1]:  # 해제일 당일까지는 지정 중입니다.
+        text += "\n\n해제되기 전 날짜를 물으셨습니다. 그때의 상태는 아래 버튼으로 확인해 주세요."
+    st.info(text)
+    st.button(
+        f"{name} 성분만 확인하기",
+        key=f"released-{question}",
+        on_click=confirm_name,
+        args=(name, state.get("as_of"), False, state.get("as_of_start")),
+    )
+
+
 def show_name_guidance(state: dict, typo_hint: list[str]) -> None:
     """성분 미확인(R1) 보류에 다음에 할 일을 안내합니다. 판정은 바꾸지 않습니다."""
     question = state.get("question") or ""
     name, listed, released = name_in_question(question)
     if name and released:
-        # 버튼을 두지 않습니다. 다른 성분·제품을 물은 질문에 "해당 없음"이 나갈 수 있습니다.
-        subject = name + with_josa(name, "은")
-        st.info(
-            f"{subject} 지정이 해제된 성분이라, 다른 성분이나 제품을 해제된 것으로 잘못 안내하지 않도록 "
-            f"확정하지 않았습니다. 이 성분 자체가 궁금하시면 '{subject} 반입차단 대상인가요?'처럼 "
-            "성분명만 앞에 적어 다시 질문해 주세요."
-        )
+        show_released_guidance(name, question, state)
     elif name:
         st.info(
             f"'{name}' 성분 자체를 물으신 건가요? 맞으면 아래 버튼을 눌러 주세요. "
@@ -344,6 +361,14 @@ def show(state: dict, number: int = 0) -> None:
             "같은 이름의 제품이 있어 판정을 보류했습니다. "
             f'성분을 물으신 것이면 "{same_name} 반입되나요?"처럼 국문 성분명으로 질문해 주세요.'
         )
+    elif (
+        status == "HOLD"
+        and "R1" in reasons
+        and text != INTERPRET_FAILED_MESSAGE
+        and name_in_question(state.get("question") or "")[2]
+    ):
+        # 바로 아래에 그 성분의 해제 이력을 보여 주므로 "성분명을 확인하지 못했습니다"와 어긋나지 않게 합니다.
+        text = "해제된 성분의 이름은 찾았지만, 그 성분만 물으신 것인지 확실하지 않아 판정을 보류했습니다."
 
     box = {"BLOCKED": st.error, "NOT_LISTED": st.success, "ANSWERED": st.info}.get(status, st.warning)
     retrieval = state.get("retrieval")
