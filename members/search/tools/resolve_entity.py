@@ -19,6 +19,8 @@ ROOT = Path(__file__).resolve().parents[3]
 INGREDIENTS_PATH = ROOT / "shared/data/raw/block/block_ingredient_2026-12-13.json"
 PRODUCTS_PATH = ROOT / "shared/data/raw/block/block_product_2026-12-13.json"
 ID_MAP_PATH = ROOT / "shared/data/processed/ingredient_id_map.csv"
+# 원천에 없지만 사람이 같은 성분으로 확인한 이름입니다. 원천 값을 담은 ID 대조표와 섞지 않습니다.
+REVIEWED_ALIASES_PATH = ROOT / "shared/data/processed/ingredient_aliases_reviewed.csv"
 # 사람이 검수한 제품-성분 연결입니다. 그래프에 CONTAINS를 적재하기 전까지 여기서 읽습니다.
 APPROVED_LINKS_PATH = ROOT / "docs/review/2026-12-18_golden4_product_ingredient_link_review.csv"
 _APPROVED_STATUSES = {"APPROVED"}
@@ -169,6 +171,21 @@ def _read_approved_links(path: Path) -> dict[str, list[tuple[str, str]]]:
     return dict(links)
 
 
+def _read_reviewed_aliases(path: Path) -> dict[str, list[str]]:
+    """승인된 행만 성분 ID별 별칭 목록으로 읽습니다."""
+    required = {"alias", "canonical_id", "basis", "review_status"}
+    with path.open(encoding="utf-8-sig", newline="") as source:
+        reader = csv.DictReader(source)
+        missing = required - set(reader.fieldnames or ())
+        if missing:
+            raise ValueError(f"Reviewed alias file is missing columns: {', '.join(sorted(missing))}")
+        aliases: dict[str, list[str]] = defaultdict(list)
+        for row in reader:
+            if row["review_status"] in _APPROVED_STATUSES:
+                aliases[row["canonical_id"]].append(row["alias"])
+    return dict(aliases)
+
+
 def _default_links_paths() -> tuple[Path, ...]:
     return BULK_LINKS_PATHS if os.environ.get(BULK_LINKS_ENV) == "1" else (APPROVED_LINKS_PATH,)
 
@@ -196,6 +213,7 @@ class EntityResolver:
         products: list[dict[str, Any]],
         id_map: dict[str, dict[str, str]],
         approved_links: dict[str, list[tuple[str, str]]] | None = None,
+        reviewed_aliases: dict[str, list[str]] | None = None,
     ) -> None:
         canonical_id_names: dict[str, str] = {}
         for korean_name, mapped in id_map.items():
@@ -255,6 +273,8 @@ class EntityResolver:
                 # 원천의 나열 끝 "젤라틴 등"은 "젤라틴"으로도 찾습니다.
                 for variant in _variants(alias) | _variants(alias.removesuffix(" 등")):
                     self.ingredient_aliases[variant].add(entity_id)
+            for alias in (reviewed_aliases or {}).get(entity_id, []):
+                self.ingredient_aliases[normalize_name(alias)].add(entity_id)
 
         for row in products:
             source_id = str(row.get("SELF_IMPORT_SEQ") or "").strip()
@@ -294,6 +314,7 @@ class EntityResolver:
             _merge_approved_links(
                 _default_links_paths() if approved_links_path is None else (Path(approved_links_path),)
             ),
+            _read_reviewed_aliases(REVIEWED_ALIASES_PATH),
         )
 
     @staticmethod
