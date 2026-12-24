@@ -30,7 +30,11 @@ from integration.display import (
 from integration.supervisor import build_graph, default_nodes, initial_state
 from integration.supervisor_policy import llm_ask
 from members.reasoning.agent import INTERPRET_FAILED_MESSAGE
-from members.search.tools.suggest_names import name_in_question, suggest_for_question
+from members.search.tools.suggest_names import (
+    name_in_question,
+    products_for_question,
+    suggest_for_question,
+)
 from members.verify.tools.check_claims import APPROVED_LINKS_LABEL
 from shared.contracts.schemas import Interpretation
 
@@ -69,6 +73,9 @@ _VERSION_ID = re.compile(r"LAW-([A-Z_]+)-(제[0-9조의]+)-ALL-(\d{4})(\d{2})(\d
 _RULE_ID = re.compile(r"\d+조(의\d+)?[①-⑳]-\d+")
 
 
+MAX_PRODUCT_BUTTONS = 3
+
+
 def label(node_id: str, names: dict[str, str]) -> str:
     """내부 ID를 사람이 읽는 이름으로 바꿉니다. 모르는 ID는 그대로 둡니다."""
     if node_id in names:
@@ -81,15 +88,17 @@ def label(node_id: str, names: dict[str, str]) -> str:
     return node_id
 
 
-def ask_confirmed(question: str, name: str, as_of: date | None, use_llm: bool) -> dict:
-    """사용자가 버튼으로 확인한 성분 이름을 해석 결과로 넘겨 처음부터 검사합니다.
+def ask_confirmed(question: str, name: str, as_of: date | None, use_llm: bool, product: bool = False) -> dict:
+    """사용자가 버튼으로 확인한 성분이나 제품 이름을 해석 결과로 넘겨 처음부터 검사합니다.
 
     해석 LLM을 부르지 않습니다. 입력 레일, 검색, 검증 관문, 출력 레일은 그대로 지납니다.
     """
 
     def confirmed_interpretation(state: dict) -> dict:
         return {
-            "interpretation": Interpretation(included=[name], question_type="status"),
+            "interpretation": Interpretation(
+                **({"products": [name]} if product else {"included": [name]}), question_type="status"
+            ),
             "as_of": state.get("as_of") or date.today(),
             "as_of_start": None,
             "verdict": None,
@@ -201,11 +210,21 @@ def show_why(state: dict) -> None:
                 st.markdown(f"[원문 보기]({rule['url']}) · 시행일 {rule['effective_from']}")
 
 
-def confirm_ingredient(name: str, as_of: Any) -> None:
-    """확인 버튼의 콜백: 확인받은 성분을 같은 기준일의 새 질문으로 처음부터 다시 검사합니다."""
+def confirm_name(name: str, as_of: Any, product: bool = False) -> None:
+    """확인 버튼의 콜백: 확인받은 성분·제품을 같은 기준일의 새 질문으로 처음부터 다시 검사합니다."""
     question = f"{name} 반입되나요?"
     st.session_state["question"] = question
-    st.session_state["confirmed"] = (question, name, as_of)
+    st.session_state["confirmed"] = (question, name, as_of, product)
+
+
+def show_product_choices(names: list[str], question: str, as_of: Any) -> None:
+    """상품명 일부만 적었을 때 전체 상품명을 고르게 합니다. 누르면 그 이름으로 처음부터 다시 검사합니다."""
+    if len(names) > MAX_PRODUCT_BUTTONS:
+        st.info(f"적으신 말이 든 상품이 {len(names)}개라 고를 수 없습니다. 상품명을 끝까지 적어 다시 질문해 주세요.")
+        return
+    st.info("이 제품을 물으신 건가요? 맞으면 아래 버튼을 눌러 주세요. 아니면 상품명을 끝까지 적어 다시 질문해 주세요.")
+    for name in names:
+        st.button(f"{name} 제품으로 확인하기", key=f"product-{question}-{name}", on_click=confirm_name, args=(name, as_of, True))
 
 
 def show_name_guidance(state: dict, typo_hint: list[str]) -> None:
@@ -228,9 +247,11 @@ def show_name_guidance(state: dict, typo_hint: list[str]) -> None:
         st.button(
             f"{name} 성분으로 확인하기",
             key=f"confirm-{question}",
-            on_click=confirm_ingredient,
+            on_click=confirm_name,
             args=(name, state.get("as_of")),
         )
+    elif not listed and not state.get("since") and (products := products_for_question(question)):
+        show_product_choices(products, question, state.get("as_of"))
     elif typo_hint:
         # 안내만 합니다. 후보를 확정하거나 판정에 쓰지 않고, 다시 질문하면 새 질문으로 처음부터 확인합니다.
         st.info(
@@ -409,7 +430,8 @@ def page() -> str:
     try:
         with st.spinner("국경을 넘기 전에 확인하고 있습니다."):
             if confirmed:
-                state = ask_confirmed(*confirmed, use_llm)
+                question_, name, confirmed_as_of, product = confirmed
+                state = ask_confirmed(question_, name, confirmed_as_of, use_llm, product)
             else:
                 state = ask(question.strip(), as_of, use_llm)
     except Exception as exc:  # noqa: BLE001 - 접속 주소·키가 화면에 나오지 않게 종류만 보입니다.

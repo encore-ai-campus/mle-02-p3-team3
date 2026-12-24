@@ -8,6 +8,7 @@ from members.search.tools.suggest_names import (
     named_ingredient,
     suggest_for_question,
     suggest_ingredient_names,
+    suggest_product_names,
 )
 
 EPHEDRINE = "에페드린(「마약류 관리에 관한 법률」제2조제3호에 해당되는 것)"
@@ -112,3 +113,47 @@ def test_is_released_reads_the_source_listing_status(status, expected):
     resolver.ingredients[entity_id]["source_listing_status"] = status
 
     assert is_released("요힘빈", resolver) is expected
+
+
+def _product_resolver(released: bool = False):
+    products = [
+        {"SELF_IMPORT_SEQ": str(i), "PRDT_NM": name, "INGR_NM_LST": ingredient, "CRET_DTM": "20250101"}
+        for i, (name, ingredient) in enumerate(
+            [
+                ("Virnoux Sperm Health Support", "Yohimbine"),
+                ("NeuroQ SLEEP NOW", "Sildenafil"),
+                ("NeuroQ Brain Health", "Sildenafil"),
+                ("Spermidine Complex", "Sildenafil"),
+            ],
+            start=1,
+        )
+    ]
+    base = _resolver()
+    rows = [{"RAW_IRDNT_NM": v["name"], "RAW_IRDNT_ENG_NM": v["name_en"]} for v in base.ingredients.values()]
+    id_map = {
+        agent.normalize_name(row["RAW_IRDNT_NM"]): {"canonical_id": f"ING-00000{i}", "review_status": "APPROVED"}
+        for i, row in enumerate(rows, start=1)
+    }
+    resolver = EntityResolver(rows, products, id_map)
+    if released:
+        next(v for v in resolver.ingredients.values() if v["name"] == "요힘빈")["source_listing_status"] = "N"
+    return resolver
+
+
+@pytest.mark.parametrize(
+    ("question", "expected"),
+    [
+        ("Virnoux Sperm 반입되나요?", ["Virnoux Sperm Health Support"]),
+        ("neuroq 직구해도 돼?", ["NeuroQ Brain Health", "NeuroQ SLEEP NOW"]),
+        ("Virnoux Sperm Health Support 반입되나요?", []),  # 전체 이름을 적었으면 되묻지 않습니다
+        ("Sperm 반입되나요?", []),  # 짧은 말 하나는 상품명의 일부로 보지 않습니다
+        ("rnoux Sper 반입되나요?", []),  # 단어 중간은 맞추지 않습니다
+        ("수면 영양제 직구해도 되나요?", []),
+    ],
+)
+def test_suggest_product_names_matches_whole_words_of_a_product_name(question, expected):
+    assert suggest_product_names(question, _product_resolver()) == expected
+
+
+def test_product_with_a_released_ingredient_is_not_suggested():
+    assert suggest_product_names("Virnoux Sperm 반입되나요?", _product_resolver(released=True)) == []

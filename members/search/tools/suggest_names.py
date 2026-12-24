@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import difflib
 import re
+import unicodedata
 
 from members.search.tools.resolve_entity import EntityResolver, normalize_name
 
@@ -21,6 +22,9 @@ MIN_TOKEN_CHARS = 3
 _TOKEN = re.compile(r"[0-9A-Za-z가-힣][0-9A-Za-z가-힣\-]*")
 _HANGUL = re.compile(r"[가-힣]+")
 _PAREN = re.compile(r"[(（].*$")
+_WORD = re.compile(r"[a-z0-9]+|[가-힣]+")  # 상품명 비교 단위. "Gluconite는"은 gluconite와 는으로 나뉩니다.
+MIN_PRODUCT_CHARS = 6  # 질문에서 상품명의 일부로 볼 말의 최소 글자 수(띄어쓰기 제외)
+MIN_PRODUCT_HANGUL = 4  # 한 단어가 한글이면 네 글자부터 봅니다.
 
 
 def display_name(name: str) -> str:
@@ -177,3 +181,57 @@ def name_in_question(question: str) -> tuple[str | None, bool, bool]:
         return name, names_listed_ingredient(question, resolver), released
     except (OSError, ValueError):
         return None, True, False
+
+
+def _words(text: str) -> list[str]:
+    return _WORD.findall(unicodedata.normalize("NFKC", text).lower())
+
+
+def suggest_product_names(question: str, resolver: EntityResolver) -> list[str]:
+    """질문에 상품명의 일부(이어진 단어)가 적혀 있으면 그 말이 든 상품명을 모두 돌려줍니다. 판정에는 쓰지 않습니다.
+
+    가장 길게 겹친 말을 기준으로 합니다. 전체 상품명이 이미 적혀 있으면 되물을 것이 없어 빈 목록입니다.
+    해제 성분이 연결된 상품은 빼서, 확인 버튼이 "해당 없음"으로 이어지지 않게 합니다.
+    """
+    words = _words(question)
+    spans = []
+    for start in range(len(words)):
+        for end in range(start + 1, len(words) + 1):
+            span = words[start:end]
+            length = sum(map(len, span))
+            hangul = len(span) == 1 and _HANGUL.fullmatch(span[0]) is not None
+            if length >= (MIN_PRODUCT_HANGUL if hangul else MIN_PRODUCT_CHARS):
+                spans.append((length, f" {' '.join(span)} "))
+    if not spans:
+        return []
+    released = {
+        entity_id
+        for entity_id, ingredient in resolver.ingredients.items()
+        if ingredient.get("source_listing_status") == "N"
+    }
+    asked = f" {' '.join(words)} "
+    best, found = 0, {}
+    for product_id, product in resolver.products.items():
+        name = f" {' '.join(_words(product['name']))} "
+        if name.strip() and name in asked:
+            return []
+        score = max((length for length, span in spans if length >= best and span in name), default=0)
+        if score > best:
+            best, found = score, {}
+        if score:
+            found.setdefault(product["name"], []).append(product_id)
+    return sorted(
+        name
+        for name, ids in found.items()
+        if not any(released & (set(resolver.links(i)[0]) | set(resolver.approved(i)[0])) for i in ids)
+    )
+
+
+def products_for_question(question: str) -> list[str]:
+    """저장소의 대조표로 상품명 후보를 고릅니다. 원천 파일을 읽지 못하면 후보 없이 돌려줍니다."""
+    from members.search import agent
+
+    try:
+        return suggest_product_names(question, agent._resolver())
+    except (OSError, ValueError):
+        return []

@@ -546,3 +546,29 @@ def test_kept_date_is_shown_and_example_button_clears_it(monkeypatch):
 
     assert not app.exception
     assert asked[0] == date(2025, 6, 1) and asked[-1] != date(2025, 6, 1)
+
+
+@pytest.mark.parametrize(("products", "buttons"), [(["Virnoux Sperm Health Support"], 1), (["a", "b", "c", "d"], 0)])
+def test_partial_product_name_offers_choices_only_when_few(monkeypatch, products, buttons):
+    from members.search.tools import suggest_names
+
+    monkeypatch.setattr(suggest_names, "name_in_question", lambda question: (None, False, False))
+    monkeypatch.setattr(suggest_names, "suggest_for_question", lambda question: [])
+    monkeypatch.setattr(suggest_names, "products_for_question", lambda question: products)
+    asked = []
+
+    def search(state):
+        read = state.get("interpretation")
+        asked.append((state["question"], read.products if read else [], read.included if read else []))
+        return {"retrieval": {"entities": [], "match_tier": None, "chunks": [], "paths": []}}
+
+    app = _run(monkeypatch, search)
+    offered = [b for b in app.button if b.label.endswith("제품으로 확인하기")]
+
+    assert len(offered) == buttons
+    if not buttons:
+        assert any("4개라 고를 수 없습니다" in i.value for i in app.info)
+        return
+    offered[0].click().run()
+    assert not app.exception
+    assert asked[-1] == ("Virnoux Sperm Health Support 반입되나요?", ["Virnoux Sperm Health Support"], [])
