@@ -196,6 +196,48 @@ def format_detail(view: TraceView) -> str:
     return "\n".join(lines)
 
 
+def _render_list(traces: list[TraceView], out: TextIO) -> None:
+    is_tty = bool(getattr(out, "isatty", lambda: False)())
+    if not traces:
+        print("╭─ Langfuse ─────────────────────────────────────────╮", file=out)
+        print("│ 조건에 맞는 질문이 없습니다. --hours로 기간을 늘려 보세요. │", file=out)
+        print("╰────────────────────────────────────────────────────╯", file=out)
+        return
+    print("\n  LANGFUSE · 최근 질문", file=out)
+    print("  ──────────────────────────────────────────────────────────────────────", file=out)
+    for view in traces:
+        status = view.status or "-"
+        color = {"BLOCKED": "31", "NOT_LISTED": "32", "HOLD": "33", "REFUSED": "35", "ERROR": "1;31"}.get(status, "36")
+        verdict = _verdict_label(view)
+        if is_tty:
+            verdict = f"\033[{color}m{verdict}\033[0m"
+        print(f"  ● {_local_time(view.start)}  {verdict}  ID {view.trace_id[:8]}", file=out)
+        print(f"    질문  {view.question or '(질문 없음)'}", file=out)
+        print(f"    흐름  {'  ›  '.join(view.trajectory) or '-'}", file=out)
+        print("  ──────────────────────────────────────────────────────────────────────", file=out)
+
+
+def _render_detail(view: TraceView, out: TextIO) -> None:
+    is_tty = bool(getattr(out, "isatty", lambda: False)())
+    status_color = {"HOLD": "33", "ERROR": "1;31", "BLOCKED": "31", "NOT_LISTED": "32"}.get(view.status, "36")
+    verdict = _verdict_label(view)
+    if is_tty:
+        verdict = f"\033[{status_color}m{verdict}\033[0m"
+    print(f"\n  TRACE  {view.trace_id}", file=out)
+    print(f"  {_local_time(view.start)}  ·  {verdict}", file=out)
+    print("  ┌─ 질문 ──────────────────────────────────────────────────────────────", file=out)
+    print(f"  │ {view.question or '(질문 없음)'}", file=out)
+    print("  └─────────────────────────────────────────────────────────────────────", file=out)
+    for index, node in enumerate(view.nodes, 1):
+        print(f"  {'└' if index == len(view.nodes) else '├'}─ {index:02d}  {node.name:<12} {_describe(node.output)}", file=out)
+        if node.output.get("answer"):
+            print(f"  {' ' if index == len(view.nodes) else '│'}      답변: {node.output['answer']}", file=out)
+        if node.error:
+            print(f"  {' ' if index == len(view.nodes) else '│'}      ⚠ 오류: {node.error}", file=out)
+    if view.text:
+        print(f"\n  화면 문장  {view.text}", file=out)
+
+
 # --- 가져오기 -----------------------------------------------------------------------------------------------------
 
 
@@ -276,12 +318,12 @@ def main(
         if len(matches) > 1:
             print(f"ID {args.trace_id}로 시작하는 질문이 {len(matches)}개입니다. 더 길게 입력해 주세요.", file=out)
             return 1
-        print(format_detail(matches[0]), file=out)
+        _render_detail(matches[0], out)
         return 0
 
     if args.status:
         traces = [t for t in traces if t.status == args.status]
-    print(format_list(traces[: args.limit]), file=out)
+    _render_list(traces[: args.limit], out)
     return 0
 
 

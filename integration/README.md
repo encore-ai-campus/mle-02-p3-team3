@@ -39,6 +39,12 @@
     uv run pytest integration
     uv run ruff check integration
 
+    # 저장소 루트 .env에 LANGFUSE_* 세 값을 설정한 뒤 앱을 실행하면 질문 기록이 Langfuse에 저장됩니다
+    uv run streamlit run integration/app.py
+
+    # 연결 확인: 테스트 질문을 Langfuse에 보내고 다시 읽어 확인합니다
+    uv run python -m integration.tracing
+
     # 추적 기록 읽기 (Langfuse 키 필요, 읽기 전용)
     uv run python -m integration.trace_reader                  # 최근 1시간 질문 10개
     uv run python -m integration.trace_reader --status HOLD    # 보류로 끝난 질문만
@@ -46,7 +52,7 @@
 
 - 키(`LANGFUSE_*`)는 환경 변수 또는 저장소 루트 `.env`에서 읽습니다. 키가 없으면 추적 없이 그대로 실행됩니다.
 - 키가 있으면 질문 원문과 답변이 Langfuse에 저장되니, 실제 사용자 입력을 받기 전에 접근 권한과 보존 기간을 확인하세요.
-- 기록은 `run_traced`로 돌린 질문만 남습니다. 화면과 평가가 아직 `run_traced`를 부르지 않아서, 연결되기 전에는 목록이 비어 있을 수 있습니다.
+- Streamlit 화면은 `run_traced`로 실행하므로 실제 질문 기록이 저장됩니다. 평가 코드는 별도 연결 전까지 기록하지 않습니다.
 
 ## 더 읽을 것
 

@@ -18,6 +18,7 @@ if ROOT not in sys.path:
 import streamlit as st
 
 from integration.supervisor import build_graph, default_nodes, initial_state
+from integration.tracing import run_traced
 from members.search.tools.suggest_names import suggest_for_question
 
 EXAMPLES = (
@@ -74,7 +75,7 @@ def ask(question: str, as_of: date | None, use_llm: bool) -> dict:
         )
     else:
         graph = build_graph(default_nodes())
-    return graph.invoke(initial_state(question, as_of, read_question=not use_llm))
+    return run_traced(graph, initial_state(question, as_of, read_question=not use_llm))
 
 
 def _get(obj: Any, name: str, default: Any = None) -> Any:
