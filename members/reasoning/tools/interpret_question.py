@@ -119,7 +119,9 @@ def _norm(text: str) -> str:
 
 def _resolve_time(time: TimeMention, question: str, today: date) -> tuple[date | None, date | None]:
     """(as_of_start, as_of)를 돌려줍니다. 날짜는 질문에 실제로 있는 글자에서만 계산합니다."""
-    if time.type in ("none", "now"):
+    if time.type == "now":
+        return None, today
+    if time.type == "none":
         # 모델이 시점을 놓쳐도, 과거를 묻는 말과 지난 날짜가 함께 있으면 오늘로 판정하지 않습니다.
         asked = asks_about_past(question) and not _HEARSAY.search(question)
         written = date_in_question(question) if asked else None

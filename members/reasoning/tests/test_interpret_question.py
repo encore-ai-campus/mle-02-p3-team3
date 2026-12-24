@@ -151,7 +151,7 @@ def _parsed_without_time(kind):
     }
 
 
-@pytest.mark.parametrize("kind", ["none", "now"])
+@pytest.mark.parametrize("kind", ["none"])
 def test_written_date_wins_when_model_misses_the_time(kind):
     result = interpret_question("2023년 5월 10일에 요힘빈 반입해도 됐나요?", _parsed_without_time(kind), today=date(2026, 12, 24))
     assert result.as_of == date(2023, 5, 10)
@@ -236,5 +236,28 @@ def test_other_past_question_endings_use_the_written_date(question):
     ],
 )
 def test_reported_date_keeps_the_model_reading_of_now(question):
+    result = interpret_question(question, _parsed_without_time("now"), today=date(2026, 12, 24))
+    assert result.as_of == date(2026, 12, 24)
+
+
+# #247 리뷰: 모델이 now로 맞게 읽은 질문은 적힌 날짜로 바꾸지 않습니다.
+@pytest.mark.parametrize(
+    "question",
+    [
+        "2023년 7월 3일에 지정된 석류씨, 해제됐나요?",
+        "2023년 7월 3일부터 차단이었던 석류씨 해제됐나요?",
+        "석류씨 2023년 7월 3일에 막혔는데 해제됐나요?",
+        "2023년 7월 3일에 석류씨가 차단됐는데 이제 해제됐나요?",
+        "2023년 7월 3일에 차단된 석류씨 그 뒤로 바뀌었나요?",
+        "2023년 7월 3일 당시 막혔다는 석류씨 요즘은 어때요?",
+        "2023년 7월 3일 당시 뉴스에 석류씨 차단이라고 나왔는데 해제됐나요?",
+        "2023년 7월 3일 당시엔 석류씨가 막혔는데 아직 막혀 있나요?",
+        "2023년 7월 3일 당시 석류씨 금지, 이제는 반입 가능한가요?",
+        "2023년 8월 10일에 출시된 석류씨 젤리, 지정 해제됐나요?",
+        "2023년 8월 10일에 석류씨가 막혔다는데 사실이었나요?",
+        "2023년 7월 3일에 지정된 석류씨 해제됐는지",
+    ],
+)
+def test_model_reading_of_now_is_not_overridden(question):
     result = interpret_question(question, _parsed_without_time("now"), today=date(2026, 12, 24))
     assert result.as_of == date(2026, 12, 24)
