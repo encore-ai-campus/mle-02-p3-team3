@@ -129,6 +129,12 @@ def test_question_type_is_unclear_when_the_model_fails_or_answers_outside_the_li
     assert interpret_question("x", fake(question_type="chat"), today=TODAY) == InterpretedQuestion(failed=True)
 
 
+def test_prompt_does_not_take_a_reported_date_as_the_asked_date():
+    """12/24 측정: "2025년에 해제됐대"의 2025년을 묻는 시점으로 읽어 그해 기준으로 답했습니다. 지시문이 그 경계를 적고 있어야 합니다."""
+    assert "듣거나 읽었다는 말은 사용자가 꺼낸 이야기일 뿐 묻는 시점이 아니다" in SYSTEM_PROMPT
+    assert "언제부터 막혔는지를 물어도 type은 \"now\"다" in SYSTEM_PROMPT
+
+
 def test_prompt_keeps_the_v1_rules_and_adds_the_question_type_rules():
     for kept in ("날짜가 반입 상태가 아니라 다른 일", '"date"와 "period"는 그 날짜·기간에', '성분 이름을 그대로 적어 물으면 use는 "포함"'):
         assert kept in SYSTEM_PROMPT

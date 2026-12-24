@@ -15,7 +15,7 @@ from pydantic import BaseModel, ConfigDict
 from members.reasoning.tools.resolve_as_of import date_in_question, period_in_question
 from shared.contracts.schemas import QuestionType
 
-# 2026-12-17에 gpt-6-luna(추론 none)로 시험한 V1 지시문에 question_type(12/19)만 더한 V2입니다. 성분·제품·시점 문구는 V1 그대로이며,
+# 2026-12-17에 gpt-6-luna(추론 none)로 시험한 V1 지시문에 question_type(12/19)과 전해 들은 날짜 규칙 두 줄(12/24)을 더한 V3입니다. 그 밖의 문구는 V1 그대로이며,
 # 문구를 바꾸면 다시 시험해야 합니다(eval/check_question_type.py).
 SYSTEM_PROMPT = """너는 해외직구 반입차단 조회 서비스의 질문 해석기다. 판정하지 말고 질문에서 정보만 뽑는다.
 
@@ -37,6 +37,8 @@ question_type: 질문이 무엇을 묻는가. 특정 성분·제품에는 "이 �
 
 반드시 지킨다.
 - 날짜가 반입 상태가 아니라 다른 일(보기, 사기, 받기, 담아 두기, 듣기, 누가 쓰기, 출시 등)을 꾸미고, 질문이 지금 해도 되는지를 물으면 type은 "now"다.
+- 어느 때에 지정됐다·막혔다·해제됐다·풀렸다·바뀌었다고 듣거나 읽었다는 말은 사용자가 꺼낸 이야기일 뿐 묻는 시점이 아니다. 그 말이 맞는지, 지금 되는지, 이유나 몇 호인지를 물으면 type은 "now"다.
+- 예전에 사거나 받았던 때를 배경으로 말하면서 지금 막혔는지, 언제부터 막혔는지를 물어도 type은 "now"다.
 - "date"와 "period"는 그 날짜·기간에 반입이 됐는지, 차단이었는지를 물을 때만 쓴다.
 - 성분 이름을 그대로 적어 물으면 use는 "포함"이다. "불분명"은 질문에 유도체·비슷한·계열처럼 적힌 경우에만 쓴다.
 - 특정 성분·제품의 반입 가능 여부나 차단 이유가 질문에 하나라도 섞여 있으면 question_type은 "law"가 아니라 "status"나 "basis"다. "law"는 법·제도만 물을 때만 쓴다."""
