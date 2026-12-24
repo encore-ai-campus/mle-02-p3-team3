@@ -115,6 +115,26 @@ def confirmation_candidates(state: Any) -> list[Candidate]:
     ]
 
 
+def _other_names(question: str, confirmed: set[str], read: Interpretation, resolver: EntityResolver) -> list[str]:
+    """질문에 적혀 있는데 확정하지 않은 다른 목록 성분의 이름입니다. "없다·뺐다"고 읽은 성분은 뺍니다.
+
+    질문 해석과 Supervisor가 함께 놓친 이름을 코드가 한 번 더 찾습니다("석류씨 말고 석류피는?"에서 석류씨만 고른 경우).
+    """
+    text, excluded = normalize_name(question), {normalize_name(name) for name in read.excluded}
+    known = set().union(*(_keys(i, resolver) for i in confirmed))
+    named = {
+        entity_id
+        for table in (resolver.ingredient_names, resolver.ingredient_aliases)
+        for key, ids in table.items() if key and key in text
+        for entity_id in ids if entity_id not in confirmed
+    }
+    return [
+        name
+        for entity_id in sorted(named) if not _keys(entity_id, resolver) & excluded
+        for name in _spellings(entity_id, question, resolver) if name not in known
+    ]
+
+
 def confirmed_search(state: Any, ids: list[str], unresolved: list[str]) -> dict[str, RetrievalResult]:
     """Supervisor가 확정한 후보로 다시 찾습니다. 근거를 만드는 길은 첫 검색과 같습니다.
 
@@ -135,6 +155,7 @@ def confirmed_search(state: Any, ids: list[str], unresolved: list[str]) -> dict[
     left = [
         *unmatched, *unresolved,
         *(name for name in [*read.included, *read.unclear, *read.products] if normalize_name(name) not in known),
+        *_other_names(question, {i for i in entities if i.startswith("ING-")}, read, resolver),
     ]
     retrieval = RetrievalResult(
         entities=list(dict.fromkeys(entities)), match_tier=3, chunks=[], nodes=list(nodes.values()), paths=[]
