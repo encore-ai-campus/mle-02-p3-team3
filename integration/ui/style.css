@@ -1,4 +1,4 @@
-/* 색과 글꼴의 기본값은 .streamlit/config.toml에 있습니다. 여기에는 테마로 못 바꾸는 배치만 둡니다. 모양은 3분 발표 자료를 따릅니다. */
+/* 색과 글꼴의 기본값은 .streamlit/config.toml에 있습니다. 여기에는 테마로 못 바꾸는 배치만 둡니다. 색은 3분 발표 자료를 따르고, 글꼴은 Pretendard입니다. */
 .stApp { isolation: isolate; background: #070A09; }
 .stApp [data-testid="stHeader"] { background: transparent; }
 .st-key-orb-slot, .st-key-orb-slot * { opacity: 1 !important; }
@@ -6,51 +6,52 @@
 [data-testid="stMainBlockContainer"] { max-width: 1240px; }
 
 /* 표지 */
-.label { color: #46C989; font-size: .95rem; font-weight: 700; letter-spacing: .16em; }
+.stApp { letter-spacing: -.01em; -webkit-font-smoothing: antialiased; }
+.label { color: #46C989; font-size: .875rem; font-weight: 600; letter-spacing: 0; }
 .hero { padding: 1vh 0 .6rem; max-width: 640px; }
-.hero h1 { margin: .5rem 0 .9rem; padding: 0; font-size: clamp(2.8rem, 5.4vw, 4.4rem); font-weight: 700; line-height: 1.2; letter-spacing: 0; color: #E8EEEA; }
-.hero p { margin: 0; color: #A3B0AA; font-size: 1.12rem; line-height: 1.65; word-break: keep-all; }
+.hero h1 { margin: .5rem 0 .9rem; padding: 0; font-size: clamp(2.5rem, 4.6vw, 3.5rem); font-weight: 700; line-height: 1.2; letter-spacing: -.03em; color: #E8EEEA; }
+.hero p { margin: 0; color: #A3B0AA; font-size: 1.125rem; line-height: 1.6; word-break: keep-all; }
 .hero.small { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; padding: 0; }
-.hero.small h1 { font-size: 1.8rem; margin: 0; }
-.hero.small span { color: #46C989; font-weight: 700; letter-spacing: .08em; }
+.hero.small h1 { font-size: 1.5rem; margin: 0; }
+.hero.small span { color: #46C989; font-size: .875rem; font-weight: 600; }
 
 /* 질문 칸 */
 .st-key-ask-card { max-width: 680px; }
 .st-key-ask-card [data-testid="stForm"] { background: #101814; border-color: #26372F; padding: 1.4rem 1.5rem; }
 .st-key-ask-card [data-testid="stTextInputRootElement"] { height: auto; }
-.st-key-ask-card [data-testid="stTextInputRootElement"] input { font-size: 1.12rem; padding: .85rem 1rem; }
+.st-key-ask-card [data-testid="stTextInputRootElement"] input { font-size: 1rem; padding: .85rem 1rem; }
 .st-key-ask-card [data-testid="stFormSubmitButton"] button { background: #46C989; border-color: #46C989; padding: .6rem 2.2rem; }
 .st-key-ask-card [data-testid="stFormSubmitButton"] button p { color: #070A09; font-weight: 700; }
 .st-key-ask-card [data-testid="stFormSubmitButton"] button:hover { background: #6BDBA3; border-color: #6BDBA3; }
 /* 영어로만 나오는 "Press Enter to submit form" 안내를 숨깁니다. */
 .st-key-ask-card [data-testid="InputInstructions"] { display: none; }
 .st-key-examples button { background: #101814; border-color: #26372F; padding: .35rem .95rem; }
-.st-key-examples button p { font-size: .92rem; color: #B7C4BE; }
+.st-key-examples button p { font-size: .875rem; color: #B7C4BE; }
 
 /* 첫 화면: 근거 경로와 숫자 카드 */
-.intro { margin-top: 1.6rem; padding: 1.5rem 1.6rem 1.6rem; background: #0B100E; border: 1px solid #26372F; border-radius: 6px; }
-.intro h2 { margin: .3rem 0 1.6rem; padding: 0; font-size: 1.7rem; font-weight: 700; letter-spacing: 0; color: #E8EEEA; word-break: keep-all; }
+.intro { margin-top: 3rem; padding: 2.5rem 0 1rem; border-top: 1px solid #1B2621; background: #070A09; }
+.intro h2 { margin: .3rem 0 1.6rem; padding: 0; font-size: 1.5rem; font-weight: 700; letter-spacing: -.02em; color: #E8EEEA; word-break: keep-all; }
 ol.flow.flow { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; counter-reset: step; }
 ol.flow.flow li { position: relative; margin: 0; padding: 0 6px; display: flex; flex-direction: column; align-items: center; text-align: center; word-break: keep-all; counter-increment: step; }
 .flow li::before {
-  content: counter(step); position: relative; z-index: 1; box-sizing: border-box; display: grid; place-items: center; width: 44px; height: 44px; margin-bottom: 12px;
-  border: 2px solid #46C989; border-radius: 50%; background: #1F6B4A; color: #E8EEEA; font-size: 1.05rem;
+  content: counter(step); position: relative; z-index: 1; box-sizing: border-box; display: grid; place-items: center; width: 32px; height: 32px; margin-bottom: 12px;
+  border: 1px solid #3A5247; border-radius: 50%; background: #101814; color: #E8EEEA; font-size: .875rem; font-weight: 600;
 }
 .flow li:last-child::before { background: #46C989; color: #070A09; }
-.flow li:not(:last-child)::after { content: ""; position: absolute; top: 21px; left: 50%; width: 100%; height: 2px; background: #46C989; }
-.flow strong { font-size: 1.08rem; color: #E8EEEA; }
-.flow span { margin-top: 2px; font-size: .92rem; color: #A3B0AA; }
-.facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 2rem; }
-.facts div { background: #101814; border: 1px solid #26372F; border-radius: 6px; padding: 16px 20px 18px; }
-.facts b { display: block; font-size: 2.7rem; font-weight: 400; line-height: 1.25; color: #46C989; font-variant-numeric: tabular-nums; }
-.facts small { margin-left: 6px; font-size: 1.05rem; }
-.facts strong { display: block; margin-top: 4px; font-size: 1.08rem; color: #E8EEEA; }
-.facts span { color: #A3B0AA; font-size: .92rem; }
+.flow li:not(:last-child)::after { content: ""; position: absolute; top: 16px; left: 50%; width: 100%; height: 1px; background: #26372F; }
+.flow strong { font-size: 1rem; color: #E8EEEA; }
+.flow span { margin-top: 2px; font-size: .875rem; color: #A3B0AA; }
+.facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; margin-top: 3rem; }
+.facts div { border-top: 1px solid #1B2621; padding: 20px 0 0; }
+.facts b { display: block; font-size: 2.25rem; font-weight: 700; line-height: 1.25; letter-spacing: -.03em; color: #E8EEEA; font-variant-numeric: tabular-nums; }
+.facts small { margin-left: 3px; font-size: 1rem; font-weight: 500; letter-spacing: 0; color: #A3B0AA; }
+.facts strong { display: block; margin-top: 4px; font-size: 1rem; color: #E8EEEA; }
+.facts span { color: #A3B0AA; font-size: .875rem; }
 
 /* 판정 */
-[class*="st-key-result"] { background: #0B100E; border: 1px solid #26372F; border-radius: 6px; padding: 1.5rem 1.6rem; }
-[class*="st-key-result"] h3 { color: #46C989; font-size: 1.25rem; }
-[class*="st-key-verdict"] [data-testid="stAlertContainer"] { --size: 1.6rem; --line: 2.2rem; padding: 1rem 1.2rem; border: 1px solid currentColor; background: #101814; }
+[class*="st-key-result"] { background: #0B100E; border: 1px solid #26372F; border-radius: 12px; padding: 1.75rem; }
+[class*="st-key-result"] h3 { color: #E8EEEA; font-size: 1.125rem; }
+[class*="st-key-verdict"] [data-testid="stAlertContainer"] { --size: 1.5rem; --line: 2rem; padding: 1rem 1.2rem; border: 1px solid currentColor; background: #101814; }
 [class*="st-key-verdict"] [data-testid="stAlertContainer"] p { margin: 0; font-size: var(--size); font-weight: 700; line-height: var(--line); }
 [class*="st-key-verdict"] [data-testid="stAlertContainer"] [data-testid="stMarkdownContainer"] { margin: 0; }
 /* 아이콘 칸은 원래 20px로 고정돼 위로 붙습니다. 글자와 크기를 맞추고 첫 줄 가운데에 둡니다. */
@@ -61,15 +62,18 @@ ol.flow.flow li { position: relative; margin: 0; padding: 0 6px; display: flex; 
 [class*="st-key-verdict"] [data-testid="stAlertDynamicIcon"],
 [class*="st-key-verdict"] [data-testid="stAlertDynamicIcon"] * { width: var(--size); height: var(--size); font-size: var(--size); line-height: 1; }
 [class*="st-key-result"] [data-testid="stText"] { font-family: inherit; line-height: 1.75; white-space: pre-wrap; word-break: keep-all; overflow-wrap: anywhere; }
+[class*="st-key-result"] [data-testid="stText"] * { word-break: keep-all; overflow-wrap: anywhere; }
+.st-key-ask-card [data-testid="stExpander"] details { border: 0; background: transparent; }
+.st-key-ask-card [data-testid="stExpander"] summary { padding-left: 0; }
 
 /* 결과 탭 */
 .stTabs [data-testid="stTab"] { padding: .55rem 1.1rem; }
-.stTabs [data-testid="stTab"] p { font-size: 1rem; font-weight: 700; }
+.stTabs [data-testid="stTab"] p { font-size: 1rem; font-weight: 600; }
 
 @media (max-width: 640px) {
   .facts { grid-template-columns: 1fr; }
   ol.flow.flow { grid-template-columns: 1fr; gap: 18px; }
-  ol.flow.flow li { display: grid; grid-template-columns: 44px 1fr; column-gap: 14px; padding: 0; text-align: left; }
+  ol.flow.flow li { display: grid; grid-template-columns: 32px 1fr; column-gap: 14px; padding: 0; text-align: left; }
   .flow li::before { grid-row: 1 / 3; margin: 0; }
-  .flow li:not(:last-child)::after { top: 44px; left: 21px; width: 2px; height: calc(100% - 26px); }
+  .flow li:not(:last-child)::after { top: 32px; left: 16px; width: 1px; height: calc(100% - 26px); }
 }
