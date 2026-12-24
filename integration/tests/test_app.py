@@ -546,3 +546,65 @@ def test_kept_date_is_shown_and_example_button_clears_it(monkeypatch):
 
     assert not app.exception
     assert asked[0] == date(2025, 6, 1) and asked[-1] != date(2025, 6, 1)
+
+
+@pytest.mark.parametrize(("products", "buttons"), [(["Virnoux Sperm Health Support"], 1), (["a", "b", "c", "d"], 0)])
+def test_partial_product_name_offers_choices_only_when_few(monkeypatch, products, buttons):
+    from members.search.tools import suggest_names
+
+    monkeypatch.setattr(suggest_names, "name_in_question", lambda question: (None, False, False))
+    monkeypatch.setattr(suggest_names, "suggest_for_question", lambda question: [])
+    monkeypatch.setattr(suggest_names, "products_for_question", lambda question: products)
+    asked = []
+
+    def search(state):
+        read = state.get("interpretation")
+        asked.append((state["question"], read.products if read else [], read.included if read else []))
+        return {"retrieval": {"entities": [], "match_tier": None, "chunks": [], "paths": []}}
+
+    app = _run(monkeypatch, search)
+    offered = [b for b in app.button if b.label.endswith("제품으로 확인하기")]
+
+    assert len(offered) == buttons
+    if not buttons:
+        assert any("4개라 고를 수 없습니다" in i.value for i in app.info)
+        return
+    offered[0].click().run()
+    assert not app.exception
+    assert asked[-1] == ("Virnoux Sperm Health Support 반입되나요?", ["Virnoux Sperm Health Support"], [])
+
+
+def test_product_choices_do_not_hide_the_ingredient_typo_hint(monkeypatch):
+    from members.search.tools import suggest_names
+
+    monkeypatch.setattr(suggest_names, "name_in_question", lambda question: (None, False, False))
+    monkeypatch.setattr(suggest_names, "suggest_for_question", lambda question: ["에보디아민"])
+    monkeypatch.setattr(suggest_names, "products_for_question", lambda question: ["Sample Product"])
+    empty = {"entities": [], "match_tier": None, "chunks": [], "paths": []}
+    app = _run(monkeypatch, lambda state: {"retrieval": empty})
+
+    assert any("에보디아민" in i.value and "혹시 이 중 하나" in i.value for i in app.info)
+    assert [b.label for b in app.button if b.label.endswith("제품으로 확인하기")] == ["Sample Product 제품으로 확인하기"]
+
+
+def test_confirm_button_keeps_the_asked_period(monkeypatch):
+    from members.search.tools import suggest_names
+
+    monkeypatch.setattr(suggest_names, "name_in_question", lambda question: ("에보디아민", True, False))
+    monkeypatch.setattr(suggest_names, "suggest_for_question", lambda question: [])
+    asked = []
+
+    def search(state):
+        asked.append((state.get("as_of_start"), state.get("as_of")))
+        return {"retrieval": {"entities": [], "match_tier": None, "chunks": [], "paths": []}}
+
+    real = supervisor.default_nodes()
+    monkeypatch.setattr(supervisor, "default_nodes", lambda: {**real, "search": search})
+    app = AppTest.from_file(APP, default_timeout=30).run()
+    app.text_input[0].set_value("2025년 6월에 에보디아민 제품 직구해도 됐나요?")
+    next(b for b in app.button if b.label == "확인").click().run()
+    next(b for b in app.button if b.label == "에보디아민 성분으로 확인하기").click().run()
+
+    assert not app.exception
+    assert asked[0] == (date(2025, 6, 1), date(2025, 6, 30))
+    assert asked[-1] == asked[0]
