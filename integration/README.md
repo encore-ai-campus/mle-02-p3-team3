@@ -8,6 +8,7 @@
 | 파일 | 오너 | 역할 |
 |---|---|---|
 | `supervisor.py` | 2 (추론) | 그래프 조립(`build_graph`), 시작 State(`initial_state`), 재검색·재작성·보류 분기 |
+| `confirm_names.py` | 2 (추론) | 이름을 확정하지 못한 보류(R1)에서 후보를 고르는 Supervisor 결정과 코드 검사 |
 | `tracing.py` | 3 (검증) | Langfuse 추적. `graph.invoke(state)` 대신 `run_traced(graph, state)`를 부르면 질문 한 번이 트레이스 하나로 남습니다 |
 | `trace_reader.py` | 3 (검증) | 남은 기록을 터미널에서 읽는 도구(읽기 전용) |
 | `app.py` | 1 (검색) | Streamlit 앱. 화면에 넣은 질문은 Langfuse 키가 있으면(환경 변수, 없으면 `.env`) `run_traced`로 돌립니다 |
@@ -23,6 +24,11 @@
     gate1 ─┬ 통과 → reasoning → gate2 ─┬ 확정·보류 → today_note → output_rail
            ├ RETRY → count_retry → search      ├ RETRY(R5) → count_rewrite → reasoning
            └ HOLD  → today_note → output_rail  └ RETRY(그 외) → count_retry → search
+
+- **LLM을 켠 실행은 처음 나온 HOLD(R1)를 `decide_names`로 보냅니다**(`build_graph(ask_names=...)`, 질문당 1회). Supervisor(LLM)가 코드가 만든 후보 중 사용자가 물은 이름을 고르면 그 후보로 한 번 다시 찾고, Gate 1·2를 처음처럼 지납니다. 못 고르면 R1 보류 그대로입니다. 고른 ID는 검색만 읽는 내부 칸(`confirmed`)으로 넘깁니다. 코드가 막는 것은 `confirm_names.py`와 `members/search/confirm.py`에 있습니다.
+
+        gate1 ─ HOLD(R1) → decide_names ─┬ 이름 확정 → count_retry → search(확정한 후보로)
+                                         └ 보류 → today_note → output_rail
 
 - **입력 레일 2층(LLM 점검)이 켜져 있고**(`INPUT_RAIL_LLM=1` 또는 `build_graph(input_judge=...)`) 질문 해석 노드가 있으면 진입이 바뀝니다. 1층(키워드)을 먼저 돌리고, 통과한 질문만 `input_rail_llm`(2층)과 `interpret`를 **동시에** 돌린 뒤 `input_join`에서 합칩니다. 레일 결과가 먼저 적용되어, 2층이 거절하면 분석 결과(해석·기준일·보류 판단)는 State에 남기지 않고 출력 레일로 갑니다. 통과하면 분석 결과를 그대로 적용하고 위 흐름(해석 실패·날짜 불명 보류, 검색)으로 이어집니다. 두 노드가 같은 단계에 `verdict`를 함께 쓰면 LangGraph가 멈추므로, 분석 결과는 합류만 읽는 내부 칸(`entry_interpret`)에 담았다가 옮깁니다. 2층이 꺼져 있으면 위 그림 그대로입니다.
 

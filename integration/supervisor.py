@@ -11,6 +11,10 @@
                     ├ RETRY → count_retry → search             ├ RETRY(R5) → count_rewrite → reasoning
                     └ HOLD  → output_rail                      └ RETRY(그 외) → count_retry → search
 
+    LLM을 켠 실행은 처음 나온 HOLD(R1)를 decide_names로 보냅니다(이름 확정, 질문당 1회):
+        decide_names ─┬ 이름을 확정함 → count_retry → search(확정한 후보로) → … → gate1
+                      └ 보류 → output_rail
+
     output_rail(출력 레일 O1·O3·O4·O5) → 끝
 
 출력 레일은 입력 레일처럼 고정 노드입니다. 어느 길로 끝나든 사용자에게 보이는 문장은 마지막에 한 번 검사를 받습니다.
@@ -45,6 +49,7 @@ from shared.contracts.schemas import (
 from shared.contracts.state import GraphState
 
 if TYPE_CHECKING:
+    from integration.confirm_names import AskNames
     from integration.supervisor_policy import Ask
     from members.verify.tools.input_rail_llm import Judge
 
@@ -338,6 +343,57 @@ def after_keyword_rail(state: GraphState) -> str | list[str]:
     return "output_rail" if state.get("verdict") else ["input_rail_llm", "interpret"]
 
 
+# ---- 이름 확정 (Gate 1이 처음 R1로 보류했을 때, 이름을 묻는 함수를 준 그래프에서만) ----
+# Gate 1의 판정은 바꾸지 않습니다. 고른 후보는 검색 노드만 읽는 내부 칸(confirmed)으로 넘깁니다.
+# invoke 결과에는 나오지 않습니다. 추적(run_traced)을 켠 결과에는 entry_interpret처럼 남지만 읽는 곳이 없습니다.
+
+
+class _ConfirmState(GraphState, total=False):
+    confirmed: dict  # {"ids": 확정한 후보, "unresolved": 확인하지 못한 이름}
+
+
+def can_confirm_names(state: GraphState) -> bool:
+    """이름을 확정하지 못한 첫 보류인가. 질문당 한 번만, 성분·제품 질문에만 엽니다."""
+    from members.verify import is_law_path
+
+    verdict = state.get("verdict")
+    reasons = [str(r) for r in _field(verdict, "hold_reasons", [])]
+    return (
+        _field(verdict, "status") == "HOLD" and reasons == [str(ReasonCode.R1)]
+        and state.get("retries", 0) == 0 and not is_law_path(state)
+    )
+
+
+def route_or_confirm(state: GraphState) -> str:
+    """이름 확정을 켠 그래프의 Gate 1 뒤 목적지입니다."""
+    return "names" if can_confirm_names(state) else route_after_gate1(state)
+
+
+def make_decide_names(ask_names: "AskNames") -> NodeFn:
+    """후보 중 사용자가 물은 것을 고르고 `decisions`에 남기는 노드입니다. 보류를 고르면 Gate 1의 판정을 그대로 둡니다."""
+    from integration.confirm_names import confirm_names
+
+    def decide_names(state: GraphState) -> _ConfirmState:
+        decision, ids, unresolved = confirm_names(state, ask_names)
+        update: dict[str, Any] = {"decisions": [*(state.get("decisions") or []), decision]}
+        return {**update, "confirmed": {"ids": ids, "unresolved": unresolved}} if ids else update
+
+    return decide_names
+
+
+def search_or_confirmed(search: NodeFn) -> NodeFn:
+    """확정한 후보가 있으면 그 후보로, 없으면 원래 검색 노드로 찾습니다."""
+
+    def run(state: _ConfirmState) -> dict:
+        if not (confirmed := state.get("confirmed")):
+            return search(state)
+        from members.search.confirm import confirmed_search
+
+        return confirmed_search(state, confirmed["ids"], confirmed["unresolved"])
+
+    return run
+
+
 def default_nodes() -> dict[str, NodeFn]:
     """실제 에이전트 노드입니다. 검색 노드의 그래프 경로(paths)는 `NEO4J_URI`가 있을 때만 채워지고, 없으면 성분·제품 질문은 R2로 보류됩니다."""
     from members.reasoning.agent import reasoning_node
@@ -362,6 +418,7 @@ def build_graph(
     split: bool = False,
     decompose: Callable[[str], list[str]] | None = None,
     input_judge: "Judge | None" = None,
+    ask_names: "AskNames | None" = None,
 ):
     """LangGraph를 조립해 컴파일합니다. nodes로 search·gate1·reasoning·gate2를 바꿔 끼울 수 있습니다(테스트·mock).
 
@@ -374,9 +431,14 @@ def build_graph(
 
     입력 레일 2층(LLM 점검)이 켜져 있고(`input_judge`, 주지 않으면 `INPUT_RAIL_LLM` 설정) 질문 해석 노드가 있으면, 1층(키워드) 뒤에
     2층과 질의 분석을 동시에 돌리고 합류(input_join)에서 레일 결과를 먼저 적용합니다. 2층이 꺼져 있거나 해석 노드가 없으면 이전과 같습니다.
+
+    ask_names를 주면 Gate 1이 처음 R1로 보류했을 때 Supervisor가 후보 중 사용자가 물은 이름을 확정하고 한 번 다시 찾습니다(supervise=True 필요).
+    주지 않으면 R1은 이전처럼 바로 보류입니다.
     """
     if split and not supervise:
         raise ValueError("split=True에는 supervise=True가 필요합니다")
+    if ask_names and not supervise:
+        raise ValueError("ask_names에는 supervise=True가 필요합니다")
     from langgraph.graph import END, START, StateGraph
 
     from members.reasoning.agent import today_note_node
@@ -410,7 +472,7 @@ def build_graph(
     graph.add_node("today_note", today_note_node)
     graph.add_node("output_rail", output_rail_node)  # 고정 노드: 모든 끝은 여기를 지납니다
     for name in ("search", "gate1", "reasoning", "gate2"):
-        graph.add_node(name, chosen[name])
+        graph.add_node(name, search_or_confirmed(chosen[name]) if name == "search" and ask_names else chosen[name])
     # nodes로 바꿔 끼울 때 "law_writer"는 넣어도 되고 빼도 됩니다. 빼면 기본 law Writer를 씁니다(다른 네 노드와 다릅니다).
     graph.add_node("law_writer", (nodes or {}).get("law_writer") or default_law_writer())
     graph.add_node("count_retry", count_retry)
@@ -421,10 +483,15 @@ def build_graph(
         for name, fn in make_decide_nodes(ask).items():
             if name != "decide_split" or split:
                 graph.add_node(name, fn)
+    if ask_names:
+        graph.add_node("decide_names", make_decide_names(ask_names))
     if split:
         # 하위 질문은 분해를 끈 같은 그래프로 돌립니다(다시 나누지 않고, 각자 레일과 Gate를 지납니다).
         graph.add_node(
-            "run_parts", make_run_parts(build_graph(nodes, supervise=True, ask=ask, input_judge=input_judge), decompose)
+            "run_parts",
+            make_run_parts(
+                build_graph(nodes, supervise=True, ask=ask, input_judge=input_judge, ask_names=ask_names), decompose
+            ),
         )
 
     after_verify = {
@@ -475,7 +542,11 @@ def build_graph(
         graph.add_conditional_edges("decide_gate2", after_decision, after_decide)
     else:
         gate1_verify = gate2_verify = after_verify
-    graph.add_conditional_edges("gate1", route_after_gate1, gate1_verify)
+    if ask_names:
+        gate1_verify = {**gate1_verify, "names": "decide_names"}
+        # 보류를 고르면 Gate 1의 R1 판정 그대로 끝냅니다(force_hold를 지나지 않음).
+        graph.add_conditional_edges("decide_names", after_decision, {"hold": "today_note", "search": "count_retry"})
+    graph.add_conditional_edges("gate1", route_or_confirm if ask_names else route_after_gate1, gate1_verify)
     graph.add_edge("reasoning", "gate2")
     graph.add_edge("law_writer", "gate2")
     graph.add_conditional_edges("gate2", route, gate2_verify)
