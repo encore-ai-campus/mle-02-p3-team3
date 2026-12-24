@@ -158,3 +158,17 @@ def test_suggest_product_names_matches_whole_words_of_a_product_name(question, e
 
 def test_product_with_a_released_ingredient_is_not_suggested():
     assert suggest_product_names("Virnoux Sperm 반입되나요?", _product_resolver(released=True)) == []
+
+
+def test_products_that_cannot_be_told_apart_or_asked_as_ingredient_are_not_suggested():
+    rows = [
+        {"SELF_IMPORT_SEQ": str(i), "PRDT_NM": name, "INGR_NM_LST": "x", "CRET_DTM": "20250101"}
+        for i, name in enumerate(["Ginger-Co Plus Blend", "Ginger Co Plus Blend", "Café Lumière Shake"], start=1)
+    ]
+    ingredient = {"RAW_IRDNT_NM": "디엠티", "RAW_IRDNT_ENG_NM": "DMT"}
+    id_map = {agent.normalize_name("디엠티"): {"canonical_id": "ING-000001", "review_status": "APPROVED"}}
+    resolver = EntityResolver([ingredient], rows, id_map)
+
+    assert suggest_product_names("Ginger Co Plus 반입되나요?", resolver) == []
+    assert suggest_product_names("Café Lumière 반입되나요?", resolver) == ["Café Lumière Shake"]
+    assert suggest_product_names("DMT Café Lumière 반입되나요?", resolver) == []

@@ -22,7 +22,7 @@ MIN_TOKEN_CHARS = 3
 _TOKEN = re.compile(r"[0-9A-Za-z가-힣][0-9A-Za-z가-힣\-]*")
 _HANGUL = re.compile(r"[가-힣]+")
 _PAREN = re.compile(r"[(（].*$")
-_WORD = re.compile(r"[a-z0-9]+|[가-힣]+")  # 상품명 비교 단위. "Gluconite는"은 gluconite와 는으로 나뉩니다.
+_WORD = re.compile(r"[가-힣]+|[^\W_가-힣]+")  # 상품명 비교 단위(악센트 문자·한자·가나 포함). "Gluconite는"은 gluconite와 는으로 나뉩니다.
 MIN_PRODUCT_CHARS = 6  # 질문에서 상품명의 일부로 볼 말의 최소 글자 수(띄어쓰기 제외)
 MIN_PRODUCT_HANGUL = 4  # 한 단어가 한글이면 네 글자부터 봅니다.
 # 상품 종류를 말하는 흔한 단어입니다. 겹친 말이 이것뿐이면 특정 상품을 권하지 않습니다.
@@ -201,6 +201,10 @@ def suggest_product_names(question: str, resolver: EntityResolver) -> list[str]:
     해제 성분이 연결된 상품은 빼서, 확인 버튼이 "해당 없음"으로 이어지지 않게 합니다.
     """
     words = _words(question)
+    # 세 글자 영문 성분 이름(예: DMT)은 화면의 성분 확인(4글자 이상)에 걸리지 않아 여기서 거릅니다. 성분을 물은 질문입니다.
+    short = {word for word in words if len(word) == 3 and word.isascii()}
+    if short & _known_names(resolver):
+        return []
     spans = []
     for start in range(len(words)):
         for end in range(start + 1, len(words) + 1):
@@ -232,7 +236,9 @@ def suggest_product_names(question: str, resolver: EntityResolver) -> list[str]:
     return sorted(
         name
         for name, ids in found.items()
-        if not any(released & (set(resolver.links(i)[0]) | set(resolver.approved(i)[0])) for i in ids)
+        # 표기만 다른 상품이 여럿이면(Ginger-Co / Ginger Co) 버튼을 눌러도 확정되지 않아 뺍니다.
+        if len(resolver.product_names.get(normalize_name(name), ())) == 1
+        and not any(released & (set(resolver.links(i)[0]) | set(resolver.approved(i)[0])) for i in ids)
     )
 
 
