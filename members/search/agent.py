@@ -61,6 +61,15 @@ _POSITIVE_MENTION_TAIL = re.compile(
 )
 
 
+# "제품" 같은 말 뒤에는 질문 말만 이어질 수 있습니다. "말고", "아니라", 다른 이름이 오면 확정하지 않습니다.
+_QUESTION_REST = re.compile(
+    r"(?:[\s.!?,\"'”’)\]]|"
+    r"(?:(?:해외\s*)?(?:직구|반입|수입|구매|통관|압수|차단|대상)\S*|되나요|될까요|괜찮\S*|가능\S*|"
+    r"있나요|있었나요|인가요|이었나요|였나요|들여올|먹어도|해도|하면|할|수|안|"
+    r"에|해당\S*|맞나요|맞아요|맞죠|인지|이에요|알려\S*|(?<=대상)\s*아닌가요|"
+    r"돼요|될까|사도|사면|왜|막혔\S*|해외에서|지금|요즘|궁금\S*|알려|주세요)(?=[\s.!?,]|$))*"
+)
+
 # 앞뒤에 다른 말이 붙으면 유도체·복합명처럼 다른 물질일 수 있습니다. 허용한 자리에 적힌 이름만 인정합니다.
 _CLEAR_START = re.compile(
     r"""(?:(?:^|[.!?,])[\s"'“”‘’(\[]*|\d{1,2}\s*[일월](?:\s*기준)?(?:에|로)?\s+)$"""
@@ -74,6 +83,10 @@ _LAW_QUESTION_TAIL = re.compile(
     r"^\s*어느\s*(?:법령|법|조문)(?:\s*몇\s*조)?\s*때문"
     r"(?:에\s*(?:막혔|차단됐|차단되었)(?:나요|어요|습니까)|인가요|이에요)[.!?\s]*$"
 )
+
+# 이름 앞에 다른 말이 있으면 확정하지 않습니다. 모르는 성분명이 "하고" 등으로 이어지면 그 성분이 조용히 빠집니다.
+# 여기 적은 말만 앞에 둘 수 있습니다.
+_FILLER = re.compile(r"(?:(?<![^\s])(?:해외\s*직구로|이\s*제품에|성분표에|혹시)\s+)+$")
 
 # 이름 앞에 띄어 쓴 화학 접두어는 목록에 없는 유도체를 가리킵니다. 모든 접두어를 담은 목록은 아닙니다.
 _CHEMICAL_PREFIX = re.compile(
@@ -89,6 +102,14 @@ def _mention_pattern(name: str) -> str:
         rf"(?:^|(?<={_MENTION_BOUNDARY})){spelling}{_MENTION_ENDING}"
         rf"(?=$|{_MENTION_BOUNDARY})"
     )
+
+
+def _asks_about_name(after: str) -> bool:
+    """이름 뒤의 말이 그 성분에 관한 질문으로 끝나는지 봅니다."""
+    if _LAW_QUESTION_TAIL.match(after):
+        return True
+    tail = _POSITIVE_MENTION_TAIL.match(after)
+    return bool(tail) and _QUESTION_REST.fullmatch(after, tail.end()) is not None
 
 
 def _interpreted_ids(
@@ -120,6 +141,14 @@ def _interpreted_ids(
     return found, unresolved
 
 
+def _listed_ids(name: str, resolver: EntityResolver) -> set[str]:
+    """해석이 옮긴 이름과 같은 대조표 이름·별칭의 성분 ID입니다."""
+    ids: set[str] = set()
+    for key in map(normalize_name, name_candidates(name)):
+        ids |= resolver.ingredient_names.get(key, set()) | resolver.ingredient_aliases.get(key, set())
+    return ids
+
+
 def _ingredient_mentions(
     question: str, resolver: EntityResolver
 ) -> tuple[set[str], set[str], set[str]]:
@@ -149,9 +178,7 @@ def _ingredient_mentions(
                     continue
                 if _NEGATED_MENTION.match(after) or _NEGATED_ACTION_TAIL.match(after):
                     negated.update(ids)
-                elif _POSITIVE_MENTION_TAIL.match(after) or (
-                    _CLEAR_START.search(before) and _LAW_QUESTION_TAIL.match(after)
-                ):
+                elif _CLEAR_START.search(_FILLER.sub("", before)) and _asks_about_name(after):
                     positive.add(span)
 
     matches: set[str] = set()
@@ -311,8 +338,16 @@ def search_node(state) -> dict[str, RetrievalResult]:
     positive_ids, covered_ids, negated_ids = _ingredient_mentions(question, resolver)
     raw = state.get("interpretation")
     interpretation = Interpretation.model_validate(raw) if raw is not None else Interpretation()
-    interpreted_ids, unresolved = _interpreted_ids(question, interpretation.included, resolver)
+    # 규칙이 이미 확정한 이름은 해석이 다시 뽑아도 미확인으로 넘기지 않습니다.
+    included = [
+        name for name in interpretation.included
+        if not ((ids := _listed_ids(name, resolver)) and ids <= positive_ids)
+    ]
+    interpreted_ids, unresolved = _interpreted_ids(question, included, resolver)
     positive_ids |= interpreted_ids - negated_ids - covered_ids
+    # 해석이 제외로 본 성분은 규칙이 긍정으로 읽었어도 확정하지 않습니다.
+    for name in interpretation.excluded:
+        positive_ids -= _listed_ids(name, resolver)
     # 해석이 불확실·제외로 본 이름과 대조표에서 찾지 못한 이름은 버리지 않고 R1 근거로 넘깁니다.
     doubtful = [*unresolved, *interpretation.unclear, *interpretation.excluded]
     if interpretation.failed:
@@ -322,6 +357,12 @@ def search_node(state) -> dict[str, RetrievalResult]:
         if item["kind"] != "성분" or item["id"] not in covered_ids
     ]
     ingredient_ids = {item["id"] for item in candidates if item["kind"] == "성분"}
+    # 해석이 뽑은 제품명 중 후보에 없는 것은 버리지 않고 R1 근거로 넘깁니다.
+    product_ids = {item["id"] for item in candidates if item["kind"] == "제품"}
+    doubtful += [
+        name for name in interpretation.products
+        if not resolver.product_names.get(normalize_name(name), set()) & product_ids
+    ]
     for entity_id in sorted(positive_ids - ingredient_ids):
         candidates.append({"kind": "성분", "id": entity_id, "tier": 3})
     unique_ingredient = len(ingredient_ids | positive_ids) == 1

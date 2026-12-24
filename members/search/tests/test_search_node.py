@@ -359,3 +359,101 @@ def test_retrieval_records_the_method_actually_used(monkeypatch, requested):
 
 def test_retrieval_without_a_graph_lookup_records_no_method():
     assert agent.search_node({"question": "에보디아민 반입되나요?"})["retrieval"].search_mode is None
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "시부트라민하고 라즈베리 케톤이 든 제품 직구해도 되나요?",
+        "시부트라민이나 라즈베리 케톤이 든 제품 직구해도 되나요?",
+        "비타민C랑 라즈베리 케톤이 든 제품 직구해도 되나요?",
+        "라즈베리 케톤하고 시부트라민이 든 제품 직구해도 되나요?",
+        "슬림번맥스 제품에 라즈베리 케톤 있나요?",
+    ],
+)
+def test_unexplained_word_beside_a_released_name_holds(question):
+    """모르는 이름이 함께 적혔는데 해제 성분만 확정하면 "차단 대상 아님"이 됩니다."""
+    retrieval = _search(question)
+
+    assert retrieval.entities == []
+    assert retrieval.unmatched_mentions == [question]
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "에보디아민 제품 말고 다른 제품은 직구해도 되나요?",
+        "에보디아민 제품이 아니라 그냥 비타민인데 직구해도 되나요?",
+        "에보디아민 든 제품은 아니고 녹차 추출물인데 괜찮아요?",
+        "라즈베리 케톤 제품 말고 다른 제품은 직구해도 되나요?",
+        "라즈베리 케톤이 든 제품 슬림번맥스 직구해도 되나요?",
+        "라즈베리 케톤 반입되나요? 시부트라민은요?",
+        "무 에보디아민 제품 직구해도 되나요?",
+        "유사 에보디아민 제품 직구해도 되나요?",
+        "염산 에보디아민 직구해도 되나요?",
+    ],
+)
+def test_words_that_change_the_subject_hold(question):
+    """이름 뒤의 부정·다른 이름, 앞의 수식어가 있으면 그 성분에 관한 질문으로 확정하지 않습니다."""
+    retrieval = _search(question)
+
+    assert retrieval.entities == []
+    assert retrieval.unmatched_mentions == [question]
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "에보디아민 들어간 제품 직구하면 압수되나요?",
+        "에보디아민이 든 제품 구매해도 되나요?",
+        "에보디아민 함유 제품은 통관이 가능한가요?",
+        "에보디아민 반입차단 대상에 해당하나요?",
+        "에보디아민 반입차단 대상 맞나요?",
+        "에보디아민 반입차단 대상인지 알려주세요",
+        "에보디아민 반입차단 대상이에요?",
+        "에보디아민 반입차단 대상 아닌가요?",
+        "에보디아민 반입되나요? 알려주세요",
+        "에보디아민 든 제품 사도 되나요?",
+        "에보디아민 든 제품 왜 막혔어요?",
+        "에보디아민 든 제품을 해외에서 직구해도 되나요?",
+        "에보디아민 든 제품을 지금 직구해도 되나요?",
+        "에보디아민 든 제품 직구해도 돼요?",
+        "에보디아민 반입되나요? 궁금해요",
+    ],
+)
+def test_ordinary_question_after_the_product_word_still_confirms(question):
+    retrieval = _search(question)
+
+    assert retrieval.entities == ["ING-000001"]
+    assert retrieval.unmatched_mentions == []
+
+
+def test_interpretation_excluded_name_is_not_confirmed():
+    retrieval = _search("에보디아민 직구해도 되나요?", excluded=["에보디아민"])
+
+    assert retrieval.entities == retrieval.nodes == []
+    assert retrieval.unmatched_mentions
+
+
+@pytest.mark.parametrize(
+    "question",
+    ["에보디아민 직구해도 되나요?", "Evodiamine 함유 캡슐 반입되나요?", "에보디아민인 제품 반입되나요?"],
+)
+def test_name_the_rules_confirmed_is_not_unmatched_again(question):
+    name = "Evodiamine" if "Evodiamine" in question else "에보디아민"
+    retrieval = _search(question, included=[name])
+
+    assert retrieval.entities == ["ING-000001"]
+    assert retrieval.unmatched_mentions == []
+
+
+def test_unknown_product_name_from_interpretation_holds():
+    retrieval = _search("에보디아민은 직구해도 되나요?", products=["슬림번맥스"])
+
+    assert "슬림번맥스" in retrieval.unmatched_mentions
+
+
+def test_listed_product_name_from_interpretation_is_not_unmatched():
+    retrieval = _search("테스트 캡슐", products=["테스트 캡슐"])
+
+    assert "테스트 캡슐" not in retrieval.unmatched_mentions
