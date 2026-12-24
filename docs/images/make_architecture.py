@@ -102,7 +102,7 @@ def draw() -> str:
     text(361, 318, "Supervisor", 21.5, KINDS["llm"][2], 700)
     for i, line in enumerate(("다음 행동을", "고름")):
         text(361, 350 + 26 * i, line, 18.5, SUB)
-    for i, line in enumerate(("질문 나누기", "검색 방식", "다시 찾기", "다시 쓰기", "보류")):
+    for i, line in enumerate(("질문 나누기", "검색 방식", "이름 고르기", "다시 찾기", "다시 쓰기", "보류")):
         text(361, 424 + 29 * i, line, 18.5, KINDS["llm"][2], 500)
     path("M240 518 H284")
     path(f"M432 {A} H484")
@@ -114,7 +114,8 @@ def draw() -> str:
         for x in (COL[1], COL[3]):
             path(f"M{x + CW / 2} {edge} V{far}", LOOP, True, False)
         path(f"M{COL[3] + CW / 2} {far} H361 V{center + side * 94}", LOOP, True)
-    text(792, 66, "모자라면 되돌아가 다시 찾기 1회 · 다시 쓰기 1회", 19.5, "#4331b0", 600)
+    text(792, 36, "이름을 못 정하면 후보에서 골라 다시 찾기 · 근거가 모자라면 다시 찾기 · 안 맞으면 다시 쓰기", 19.5, "#4331b0", 600)
+    text(792, 66, "다시 찾기는 모두 합쳐 1회, 다시 쓰기도 1회", 18.5, SUB)
 
     # 가운데: 보류
     rect(COL[1], MID - 31, 612, 62, *HOLD[:2], r=31)
