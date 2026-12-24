@@ -192,8 +192,11 @@ def _mention_pattern(name: str) -> str:
     )
 
 
-def _clearly_named(query: str, start: int, end: int) -> bool:
-    """질문의 그 자리에 적힌 이름이 다른 물질의 일부가 아니고, 없다·뺐다고 한 말도 아닌지 봅니다."""
+def _clearly_named(query: str, start: int, end: int, *, allowed_next: re.Pattern[str] | None = None) -> bool:
+    """질문의 그 자리에 적힌 이름이 다른 물질의 일부가 아니고, 없다·뺐다고 한 말도 아닌지 봅니다.
+
+    allowed_next에 맞는 말은 이름 바로 뒤에 와도 다른 물질 이름으로 보지 않습니다.
+    """
     before, after = query[:start], re.sub(r"""^\s*["'”’)\]]+""", "", query[end:])
     if before and re.search(r"[0-9a-z가-힣_\-‐‑‒–—―−·ㆍ]$", before):
         return False
@@ -204,7 +207,9 @@ def _clearly_named(query: str, start: int, end: int) -> bool:
     rest = after[particle.end():]
     if _NEGATED_MENTION.match(after) or _NEGATED_MENTION.match(rest) or _DENIED_PRODUCT.match(rest):
         return False
-    if _OTHER_SUBSTANCE_NEXT.match(rest) or _RELATED_ONLY.search(rest) or _NOT_CONTAINED.search(rest):
+    if _OTHER_SUBSTANCE_NEXT.match(rest) and not (allowed_next and allowed_next.match(rest)):
+        return False
+    if _RELATED_ONLY.search(rest) or _NOT_CONTAINED.search(rest):
         return False
     return all(absent["subject"] for absent in _ABSENT.finditer(rest))
 
