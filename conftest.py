@@ -6,6 +6,7 @@
 
 import pytest
 
+from integration import tracing
 from members.verify.tools import input_rail_llm, output_rail_llm
 
 
@@ -26,3 +27,11 @@ def _input_rail_llm_off(monkeypatch, tmp_path):
 def _no_shared_neo4j(monkeypatch):
     """셸에 NEO4J_URI가 있어도 시험이 실제 DB를 읽지 않게 합니다."""
     monkeypatch.delenv("NEO4J_URI", raising=False)
+
+
+@pytest.fixture(autouse=True)
+def _no_real_langfuse(monkeypatch, tmp_path):
+    """앱과 평가가 기본으로 기록을 보내므로, 시험은 개발자 PC의 키를 읽지 않게 합니다."""
+    for key in ("LANGFUSE_BASE_URL", "LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY"):
+        monkeypatch.delenv(key, raising=False)
+    monkeypatch.setattr(tracing, "_DOTENV", tmp_path / "no-such.env")
