@@ -87,6 +87,18 @@ uv run python -m eval.measure_rails <파일들> --out report.json              #
 - 측정 설정: `RAIL_ENGINE=code`, `INPUT_RAIL_LLM=1`, `OUTPUT_RAIL_LLM=1`, `PRODUCT_LINKS_BULK=1`. `RAIL_ENGINE=nemo`이면 호출을 다 세지 못하므로 쓰지 않습니다.
 - `holdout` 표시가 있는 문항이 섞이면 멈춥니다. 결과와 한계는 [README 3장](../README.md)에 있습니다.
 
+## 벡터 기준선 비교 (`compare_retrieval.py`)
+
+근거를 묻는 개발용 15문항에서 `vector`(질문과 조문 청크의 유사도 순위)·`graph`·`hybrid`가 정답 근거를 얼마나 찾는지 셉니다. 답은 만들지 않습니다.
+
+    uv run python -m members.search.tools.law_embeddings --write      # 청크 임베딩 캐시가 없을 때만 (OpenAI 호출)
+    uv run --env-file .env python -m eval.compare_retrieval           # OpenAI 30회 안팎, Aura 읽기
+    uv run --env-file .env python -m eval.compare_retrieval --only v02,mhp-09 --max-calls 4   # 시험 실행
+
+- 원천 자료와 `.env`의 `OPENAI_API_KEY`·`NEO4J_*`가 필요합니다. 제품 질문이 있어 `PRODUCT_LINKS_BULK=1`로 돌립니다.
+- 질문 원문이 OpenAI로 나갑니다. 호출 상한은 `--max-calls`(기본 36)입니다.
+- `holdout` 문항이 섞이면 멈춥니다. 결과와 한계는 [리포트 7장](../docs/ragas_report.md)에 있습니다.
+
 ## 리포트
 
 `meta`(골든셋, 문항 수, 반복, 파이프라인, 시작 시각), `summary`(지표별 `n`, `mean`, `std`, `total`, `per_repeat_mean`),

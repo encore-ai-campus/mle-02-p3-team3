@@ -391,18 +391,18 @@ def main() -> None:
             theme.show_background(status)
 
 
+def fill_example(example: str) -> None:
+    """예시 버튼의 콜백: 입력칸보다 아래에 있어, 입력칸이 그려지기 전에 값을 넣습니다."""
+    st.session_state["question"] = example
+    st.session_state["as_of"] = None  # 앞 질문에 넣은 날짜가 예시의 날짜를 덮지 않게 비웁니다.
+
+
 def page() -> str:
     """질문 칸과 답변을 그리고, 배경 색을 고를 판정 상태를 돌려줍니다(질문 전에는 "idle")."""
     use_llm = st.sidebar.toggle("LLM 사용 (질문 해석·법령 설명)", value=False)
     hero = st.empty()
 
     with st.container(key="ask-card"):
-        with st.container(key="examples", horizontal=True, gap="small"):
-            for example in EXAMPLES:
-                if st.button(example):
-                    st.session_state["question"] = example
-                    st.session_state["as_of"] = None  # 앞 질문에 넣은 날짜가 예시의 날짜를 덮지 않게 비웁니다.
-
         with st.form("ask"):
             question = st.text_input("질문", key="question", placeholder="예: 게르마늄이 든 제품을 직구해도 되나요?")
             # 대부분은 질문에 적은 날짜나 오늘이면 충분해 접어 둡니다. 여기에 넣은 날짜는 질문 속 날짜보다 우선합니다.
@@ -419,6 +419,10 @@ def page() -> str:
                     help="비우면 질문에 적은 날짜, 없으면 오늘을 씁니다. 넣으면 질문 속 날짜보다 우선합니다.",
                 )
             submitted = st.form_submit_button("확인")
+
+        with st.container(key="examples", horizontal=True, gap="small"):
+            for example in EXAMPLES:
+                st.button(example, on_click=fill_example, args=(example,))
 
     confirmed = st.session_state.pop("confirmed", None)
     asked = bool(confirmed or (submitted and question.strip()))

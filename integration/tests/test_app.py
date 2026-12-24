@@ -36,7 +36,7 @@ def _run(monkeypatch, search):
     real = supervisor.default_nodes()
     monkeypatch.setattr(supervisor, "default_nodes", lambda: {**real, "search": search})
     app = AppTest.from_file(APP, default_timeout=30).run()
-    app.button[0].click().run()
+    next(b for b in app.button if b.label == "에보디아민 제품 직구해도 되나요?").click().run()
     next(b for b in app.button if b.label == "확인").click().run()
     assert not app.exception
     return app
@@ -71,7 +71,7 @@ def test_answered_shows_the_answer_without_a_verdict_colour(monkeypatch):
     }
     monkeypatch.setattr(supervisor, "default_nodes", lambda: nodes)
     app = AppTest.from_file(APP, default_timeout=30).run()
-    app.button[0].click().run()
+    next(b for b in app.button if b.label == "에보디아민 제품 직구해도 되나요?").click().run()
     next(b for b in app.button if b.label == "확인").click().run()
 
     assert not app.exception
@@ -112,7 +112,7 @@ def test_warning_shows_names_instead_of_internal_ids(monkeypatch):
     }
     monkeypatch.setattr(supervisor, "default_nodes", lambda: nodes)
     app = AppTest.from_file(APP, default_timeout=30).run()
-    app.button[0].click().run()
+    next(b for b in app.button if b.label == "에보디아민 제품 직구해도 되나요?").click().run()
     next(b for b in app.button if b.label == "확인").click().run()
 
     assert not app.exception
@@ -480,7 +480,7 @@ def test_blocked_answer_shows_names_and_why(monkeypatch):
     }
     monkeypatch.setattr(supervisor, "default_nodes", lambda: nodes)
     app = AppTest.from_file(APP, default_timeout=30).run()
-    app.button[0].click().run()
+    next(b for b in app.button if b.label == "에보디아민 제품 직구해도 되나요?").click().run()
     next(b for b in app.button if b.label == "확인").click().run()
 
     assert not app.exception
@@ -539,7 +539,7 @@ def test_kept_date_is_shown_and_example_button_clears_it(monkeypatch):
     next(b for b in app.button if b.label == "확인").click().run()
     assert "날짜 직접 지정: 2025-06-01" in [e.label for e in app.expander]
 
-    app.button[0].click().run()  # 첫 예시 버튼
+    next(b for b in app.button if b.label == "에보디아민 제품 직구해도 되나요?").click().run()  # 첫 예시 버튼
     assert app.date_input[0].value is None
     assert "날짜 직접 지정 (선택)" in [e.label for e in app.expander]
     next(b for b in app.button if b.label == "확인").click().run()
