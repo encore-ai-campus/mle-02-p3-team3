@@ -319,3 +319,30 @@ def test_a_path_law_that_changes_in_the_period_is_still_reported():
     sentences = describe_changes(retrieval, date(2026, 9, 25), date(2026, 10, 5))
 
     assert "2026-09-30부터 적용되는 조문이 다릅니다." in sentences
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "2023년 5월 10일 당시 요힘빈을 반입해도 되나요?",
+        "2023-05-10 당시에는 요힘빈 사도 되나요?",
+    ],
+)
+def test_date_marked_as_that_time_is_not_replaced_by_today(question):
+    assert resolve_as_of(question, today=date(2026, 12, 24)) == date(2023, 5, 10)
+
+
+def test_buying_now_after_a_past_date_still_means_today():
+    question = "2023년 5월 10일 당시에 문제없던 요힘빈, 지금 다시 사도 되나요?"
+    assert resolve_as_of(question, today=date(2026, 12, 24)) == date(2026, 12, 24)
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "2023년 5월 10일 당시 차단됐던 요힘빈, 사도 되나요?",
+        "2023년 5월 10일 당시 막혔던 요힘빈 아직도 반입해도 되나요?",
+    ],
+)
+def test_that_time_describing_the_ingredient_still_asks_about_today(question):
+    assert resolve_as_of(question, today=date(2026, 12, 24)) == date(2026, 12, 24)
