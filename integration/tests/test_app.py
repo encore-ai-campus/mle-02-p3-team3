@@ -608,3 +608,38 @@ def test_confirm_button_keeps_the_asked_period(monkeypatch):
     assert not app.exception
     assert asked[0] == (date(2025, 6, 1), date(2025, 6, 30))
     assert asked[-1] == asked[0]
+
+
+def test_articles_cited_only_as_exclusions_are_not_shown_as_basis():
+    from integration.app import not_basis_nodes
+
+    path = {"node_ids": ["ING-000200", "44조의3①-2", "LAW-FOOD_SANIT-제2조-ALL-20261008", "LAW-PHARM-제2조-ALL-20261112"]}
+
+    assert not_basis_nodes({"paths": [path]}) == {"LAW-FOOD_SANIT-제2조-ALL-20261008"}
+    assert not_basis_nodes({"paths": []}) == set()
+
+
+@pytest.mark.parametrize("has_keys", [True, False])
+def test_every_question_sends_a_trace_when_keys_exist(monkeypatch, has_keys):
+    from integration import app as screen
+
+    sent = []
+
+    class Sink:
+        def send(self, record):
+            sent.append(record.input["question"])
+
+    class Now(screen.Thread):
+        def start(self):
+            self.run()
+
+    monkeypatch.setattr(screen, "default_sink", lambda: Sink() if has_keys else None)
+    monkeypatch.setattr(screen, "Thread", Now)
+    empty = {"entities": [], "match_tier": None, "chunks": [], "paths": []}
+    real = supervisor.default_nodes()
+    monkeypatch.setattr(screen, "default_nodes", lambda: {**real, "search": lambda state: {"retrieval": empty}})
+
+    state = screen.ask(QUESTION, None, False)
+
+    assert state["verdict"].status == "HOLD"
+    assert sent == ([QUESTION] if has_keys else [])

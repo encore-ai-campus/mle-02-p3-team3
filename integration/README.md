@@ -10,7 +10,7 @@
 | `supervisor.py` | 2 (추론) | 그래프 조립(`build_graph`), 시작 State(`initial_state`), 재검색·재작성·보류 분기 |
 | `tracing.py` | 3 (검증) | Langfuse 추적. `graph.invoke(state)` 대신 `run_traced(graph, state)`를 부르면 질문 한 번이 트레이스 하나로 남습니다 |
 | `trace_reader.py` | 3 (검증) | 남은 기록을 터미널에서 읽는 도구(읽기 전용) |
-| `app.py` | 1 (검색) | Streamlit 앱 (예정) |
+| `app.py` | 1 (검색) | Streamlit 앱. 화면에 넣은 질문은 Langfuse 키가 있으면(환경 변수, 없으면 `.env`) `run_traced`로 돌립니다 |
 | `tests/` | | Supervisor·추적·읽기 도구 시험 |
 
 ## 그래프 흐름
@@ -54,7 +54,7 @@
 
 - 키(`LANGFUSE_*`)는 환경 변수 또는 저장소 루트 `.env`에서 읽습니다. 키가 없으면 추적 없이 그대로 실행됩니다.
 - 키가 있으면 질문 원문과 답변이 Langfuse에 저장되니, 실제 사용자 입력을 받기 전에 접근 권한과 보존 기간을 확인하세요.
-- 기록은 `run_traced`로 돌린 질문만 남습니다. 화면과 평가가 아직 `run_traced`를 부르지 않아서, 연결되기 전에는 목록이 비어 있을 수 있습니다.
+- 키가 있으면(환경 변수, 없으면 저장소 루트 `.env`) 앱 화면과 평가 실행이 기본으로 `run_traced`를 거쳐 기록을 남깁니다. 경로 평가만 `--no-langfuse`로 끌 수 있습니다.
 
 ## 더 읽을 것
 

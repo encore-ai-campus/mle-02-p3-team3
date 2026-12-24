@@ -8,6 +8,7 @@ import re
 import sys
 from datetime import date
 from pathlib import Path
+from threading import Thread
 from typing import Any
 
 # `streamlit run`은 이 파일의 폴더만 import 경로에 넣으므로 저장소 루트를 더합니다.
@@ -29,6 +30,7 @@ from integration.display import (
 )
 from integration.supervisor import build_graph, default_nodes, initial_state
 from integration.supervisor_policy import llm_ask
+from integration.tracing import LangfuseSink, default_sink, run_traced
 from members.reasoning.agent import INTERPRET_FAILED_MESSAGE
 from members.search.tools.suggest_names import (
     name_in_question,
@@ -36,6 +38,7 @@ from members.search.tools.suggest_names import (
     suggest_for_question,
 )
 from members.verify.tools.check_claims import APPROVED_LINKS_LABEL
+from shared.answer import is_basis_article
 from shared.contracts.schemas import Interpretation
 
 EXAMPLES = (
@@ -88,6 +91,25 @@ def label(node_id: str, names: dict[str, str]) -> str:
     return node_id
 
 
+class BackgroundSink:
+    """기록 전송을 뒤에서 해서 답변이 전송을 기다리지 않게 합니다."""
+
+    def __init__(self, sink: LangfuseSink):
+        self._sink = sink
+
+    def send(self, record: Any) -> None:
+        Thread(target=self._sink.send, args=(record,)).start()  # daemon이면 평가처럼 바로 끝나는 실행에서 마지막 기록이 빠집니다
+
+
+def run_graph(graph: Any, state: Any) -> dict:
+    """그래프를 실행하고 질문 한 번을 Langfuse 기록 하나로 남깁니다. 화면과 평가가 모두 이 길을 지납니다.
+
+    키는 환경 변수, 없으면 저장소 루트 .env에서 찾습니다. 세 값이 다 없으면 기록 없이 실행합니다.
+    """
+    sink = default_sink()
+    return graph.invoke(state) if sink is None else run_traced(graph, state, sink=BackgroundSink(sink))
+
+
 def ask_confirmed(
     question: str, name: str, as_of: date | None, use_llm: bool, product: bool = False, as_of_start: date | None = None
 ) -> dict:
@@ -111,7 +133,7 @@ def ask_confirmed(
         supervise=True,
         ask=llm_ask if use_llm else None,
     )
-    return graph.invoke(initial_state(question, as_of, read_question=False))
+    return run_graph(graph, initial_state(question, as_of, read_question=False))
 
 
 def ask(question: str, as_of: date | None, use_llm: bool) -> dict:
@@ -138,7 +160,7 @@ def ask(question: str, as_of: date | None, use_llm: bool) -> dict:
         )
     else:
         graph = build_graph(default_nodes(), supervise=True)
-    return graph.invoke(initial_state(question, as_of, read_question=not use_llm))
+    return run_graph(graph, initial_state(question, as_of, read_question=not use_llm))
 
 
 def _get(obj: Any, name: str, default: Any = None) -> Any:
@@ -158,9 +180,22 @@ def show_search_and_decisions(retrieval: Any, decisions: Any) -> None:
             st.caption("결정 기록이 없습니다.")
 
 
-def show_cited_sources(draft: Any) -> None:
+def not_basis_nodes(retrieval: Any) -> set[str]:
+    """경로의 규칙이 제외·면제로만 인용한 조문 버전입니다(예: ①-2의 식품위생법 제2조). 다른 규칙의 근거이면 빼지 않습니다."""
+    basis, excluded = set(), set()
+    for path in _get(retrieval, "paths") or []:
+        nodes = _get(path, "node_ids") or []
+        rules = [node for node in nodes if _RULE_ID.fullmatch(node)]
+        for node in nodes:
+            if rules and _VERSION_ID.fullmatch(node):
+                (basis if any(is_basis_article(rule, node) for rule in rules) else excluded).add(node)
+    return excluded - basis
+
+
+def show_cited_sources(draft: Any, hidden: set[str]) -> None:
     """답변이 인용한 법령 조문의 출처를 누를 수 있는 링크로 보입니다. 답변 문장은 바꾸지 않습니다."""
-    if not (sources := cited_sources(draft)):
+    cited = [e for e in _get(draft, "evidence_path") or [] if not {_get(e, "evidence_id"), _get(e, "node_id")} & hidden]
+    if not (sources := cited_sources({"evidence_path": cited})):
         return
     st.subheader("인용 근거")
     for source in sources:
@@ -323,7 +358,9 @@ def show(state: dict, number: int = 0) -> None:
             folded.setdefault(_get(chunk, "node_id"), []).append(_get(chunk, "evidence_id"))
         else:
             items.append(chunk)
-    sources = [*nodes, *items]  # 이름이 있는 성분·규칙·조문을 먼저 보입니다.
+    hidden = not_basis_nodes(retrieval)
+    # 규칙이 제외·면제로만 인용한 조문은 근거가 아니라서 화면에서 뺍니다. 판정은 바꾸지 않습니다.
+    sources = [item for item in [*nodes, *items] if _get(item, "evidence_id") not in hidden]  # 이름이 있는 성분·규칙·조문을 먼저 보입니다.
     result_tab, source_tab, process_tab = st.tabs(["판정 결과", f"근거 원문 ({len(sources)})", "확인 과정"])
     with result_tab:
         answer_side, path_side = st.columns([3, 2], gap="medium")
@@ -351,7 +388,7 @@ def show(state: dict, number: int = 0) -> None:
             for warning in _get(verdict, "warnings") or []:
                 st.warning(readable(warning, names))
             if answered:
-                show_cited_sources(state.get("draft"))
+                show_cited_sources(state.get("draft"), hidden)
 
         with path_side.container(key=f"result-path-{number}"):
             st.subheader("근거 경로")
@@ -359,7 +396,7 @@ def show(state: dict, number: int = 0) -> None:
             if not paths:
                 st.write("조회된 경로가 없습니다.")
             for position, path in enumerate(paths):
-                node_ids = _get(path, "node_ids")
+                node_ids = [node_id for node_id in _get(path, "node_ids") if node_id not in hidden]
                 theme.show_chain([label(node_id, names) for node_id in node_ids], key=f"chain-{number}-{position}")
                 edge = _get(path, "edge")
                 if edge:
