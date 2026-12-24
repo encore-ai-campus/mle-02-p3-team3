@@ -538,6 +538,52 @@ def test_released_ingredient_button_checks_that_ingredient_on_the_same_date(monk
     assert asked[-1] == ("라즈베리 케톤 반입되나요?", ["라즈베리 케톤"], as_of)
 
 
+@pytest.mark.parametrize(("as_of", "before"), [(date(2023, 7, 2), True), (date(2023, 7, 3), False)])
+def test_date_before_designation_is_not_called_before_release(monkeypatch, as_of, before):
+    empty = {"entities": [], "match_tier": None, "chunks": [], "paths": []}
+    app = _released_app(monkeypatch, lambda state: {"retrieval": empty}, as_of)
+
+    guidance = next(i.value for i in app.info if "라즈베리 케톤" in i.value)
+    assert ("지정되기 전 날짜" in guidance) is before
+    assert ("해제되기 전 날짜" in guidance) is not before
+    # 지정 전 날짜는 눌러도 보류로 끝나므로 버튼을 두지 않습니다.
+    assert bool([b for b in app.button if b.label.endswith("성분만 확인하기")]) is not before
+    assert app.warning[0].value == "보류 (확정하지 않음)" and not app.success
+
+
+@pytest.mark.parametrize(
+    ("status", "entities", "shown"),
+    [
+        ("NOT_LISTED", ["ING-1"], True),
+        ("NOT_LISTED", ["ING-2"], False),  # 해제 성분이 아님
+        ("NOT_LISTED", ["ING-1", "ING-2"], False),
+        ("BLOCKED", ["ING-1"], False),
+    ],
+)
+def test_released_not_listed_result_says_it_covers_one_ingredient(monkeypatch, status, entities, shown):
+    import integration.app as app_module
+
+    monkeypatch.setattr(app_module, "released_dates", {"석류씨": ("2023-07-03", "2024-04-15")}.get)
+
+    def page(status, entities):
+        from integration.app import show
+
+        nodes = [
+            {"evidence_id": i, "source": "block_ingredient", "text": f"{name}; X", "url": None}
+            for i, name in (("ING-1", "석류씨"), ("ING-2", "요힘빈"))
+        ]
+        show({
+            "question": "석류씨 반입되나요?",
+            "verdict": {"status": status, "hold_reasons": [], "warnings": []},
+            "draft": {"answer": "답변", "claims": []},
+            "retrieval": {"entities": entities, "nodes": nodes, "chunks": [], "paths": []},
+        })
+
+    app = AppTest.from_function(page, args=(status, entities), default_timeout=30).run()
+    assert not app.exception
+    assert any("이 판정은 석류씨 성분 하나에 대한 것입니다" in m.value for m in app.markdown) is shown
+
+
 def test_date_input_is_tucked_away_and_still_passed_on(monkeypatch):
     asked = []
 
