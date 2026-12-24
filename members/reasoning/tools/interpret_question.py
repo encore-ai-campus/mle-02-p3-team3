@@ -12,7 +12,11 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
-from members.reasoning.tools.resolve_as_of import date_in_question, period_in_question
+from members.reasoning.tools.resolve_as_of import (
+    asks_about_past,
+    date_in_question,
+    period_in_question,
+)
 from shared.contracts.schemas import QuestionType
 
 # 2026-12-17에 gpt-6-luna(추론 none)로 시험한 V1 지시문에 question_type(12/19)과 전해 들은 날짜 규칙 두 줄(12/24)을 더한 V3입니다. 그 밖의 문구는 V1 그대로이며,
@@ -114,7 +118,9 @@ def _norm(text: str) -> str:
 def _resolve_time(time: TimeMention, question: str, today: date) -> tuple[date | None, date | None]:
     """(as_of_start, as_of)를 돌려줍니다. 날짜는 질문에 실제로 있는 글자에서만 계산합니다."""
     if time.type in ("none", "now"):
-        return None, today
+        # 모델이 시점을 놓쳐도, 과거를 묻는 말과 지난 날짜가 함께 있으면 오늘로 판정하지 않습니다.
+        written = date_in_question(question) if asks_about_past(question) else None
+        return None, written if written and written <= today else today
     if time.type == "unclear" or not time.text or _norm(time.text) not in _norm(question):
         return None, None
     if exact := date_in_question(time.text):

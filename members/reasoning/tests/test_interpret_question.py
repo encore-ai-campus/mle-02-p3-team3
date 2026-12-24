@@ -140,3 +140,89 @@ def test_prompt_keeps_the_v1_rules_and_adds_the_question_type_rules():
         assert kept in SYSTEM_PROMPT
     for added in ("question_type:", '"status"', '"basis"', '"law"', '"unclear"', '"law"가 아니라 "status"나 "basis"'):
         assert added in SYSTEM_PROMPT
+
+
+def _parsed_without_time(kind):
+    return lambda system, question: {
+        "ingredients": [{"text": "요힘빈", "use": "포함"}],
+        "products": [],
+        "time": {"type": kind, "text": ""},
+        "question_type": "status",
+    }
+
+
+@pytest.mark.parametrize("kind", ["none", "now"])
+def test_written_date_wins_when_model_misses_the_time(kind):
+    result = interpret_question("2023년 5월 10일에 요힘빈 반입해도 됐나요?", _parsed_without_time(kind), today=date(2026, 12, 24))
+    assert result.as_of == date(2023, 5, 10)
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "2023년 5월 10일에 지정됐다던데 지금은 요힘빈 어때요?",
+        "2023년 5월 10일에 요힘빈 샀는데 반입되나요?",
+    ],
+)
+def test_question_about_today_stays_today_when_model_says_now(question):
+    result = interpret_question(question, _parsed_without_time("now"), today=date(2026, 12, 24))
+    assert result.as_of == date(2026, 12, 24)
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "2023년 5월 10일에 출시된 요힘빈 젤리 반입 가능한가요?",
+        "2023년 5월 10일부터 요힘빈 반입이 안 되나요?",
+        "사용기한 2027-03-01인 요힘빈 제품 반입 가능해요?",
+        "2027년 1월 5일에 도착 예정인데 요힘빈 괜찮아요?",
+    ],
+)
+@pytest.mark.parametrize("kind", ["none", "now"])
+def test_date_that_does_not_ask_about_the_past_stays_today(question, kind):
+    result = interpret_question(question, _parsed_without_time(kind), today=date(2026, 12, 24))
+    assert result.as_of == date(2026, 12, 24)
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "2023년 5월 10일 당시 요힘빈을 반입해도 되나요?",
+        "지금 확인해 줘, 2023년 5월 10일에 요힘빈 차단이었어?",
+        "이제품 요힘빈 2023년 5월 10일에 차단이었나요?",
+    ],
+)
+def test_question_about_the_past_uses_the_written_date_when_model_misses_it(question):
+    result = interpret_question(question, _parsed_without_time("none"), today=date(2026, 12, 24))
+    assert result.as_of == date(2023, 5, 10)
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "2023년 5월 10일에는 차단이었어요. 지금은 요힘빈 어때요?",
+        "2023년 5월 10일에 차단됐었나요? 지금은 요힘빈 어때요?",
+        "2023년 5월 10일에 요힘빈이 지정됐다고 들었어요. 반입돼요?",
+        "2023년 5월 10일에 요힘빈 젤리를 먹었어요. 괜찮아요?",
+        "2023년 5월 10일 당시 차단된 요힘빈, 사도 되나요?",
+        "2023년 5월 10일 당시 금지 대상인 요힘빈, 먹어도 돼요?",
+    ],
+)
+def test_past_background_before_a_present_question_stays_today(question):
+    result = interpret_question(question, _parsed_without_time("now"), today=date(2026, 12, 24))
+    assert result.as_of == date(2026, 12, 24)
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "2023년 5월 10일에 요힘빈 반입 가능했나요?",
+        "2023년 5월 10일에 요힘빈 막혔나요?",
+        "2023년 5월 10일에 요힘빈은 차단 대상이었습니까?",
+        "2023년 5월 10일에 요힘빈은 차단됐을까요?",
+        "2023년 5월 10일에 요힘빈은 차단 대상이었는데 맞나요?",
+    ],
+)
+def test_other_past_question_endings_use_the_written_date(question):
+    result = interpret_question(question, _parsed_without_time("none"), today=date(2026, 12, 24))
+    assert result.as_of == date(2023, 5, 10)

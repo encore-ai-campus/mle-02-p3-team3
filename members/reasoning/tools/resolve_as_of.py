@@ -43,6 +43,13 @@ _PERMISSION = re.compile(
     r"(?!었|았|던|(?:는)?\s*(?:거|것|건)\s*(?:였|이었))"
 )
 _BASIS = re.compile(r"(?:[일월년]|\d\.?)\s*기준")
+# "2023년 5월 10일 당시"는 그 날을 묻는 말입니다. 뒤에 "해도 되나요"가 와도 오늘로 바꾸지 않습니다.
+# "당시 차단됐던 ○○", "당시 차단된 ○○"처럼 뒤의 말이 대상을 꾸미면 그 날을 묻는 말로 보지 않습니다.
+_THAT_TIME = re.compile(_DATE_PATTERN + r"\s*당시(?![^,.?!]*(?:던|(?:차단|금지|지정|해제)된|대상인)\s)")
+# 과거를 묻는 끝말: "됐나요", "차단이었습니까". 앞 문장의 "들었어요"는 배경 설명이라 마지막 문장 끝에서만 봅니다.
+_PAST_QUESTION = re.compile(
+    r"(?:였|었|았|됐|했|혔)(?:나요|나|어요|어|는지|던가요|죠|습니까|을까요|는데\s*맞(?:나요|죠))[\s?.!]*$"
+)
 # 제품에 적힌 날짜는 질문의 기준일이 아닙니다.
 _PRODUCT_DATE = re.compile(r"(?:유통\s*기한|소비\s*기한|제조\s*일자?)\s*(?:은|는|이|가|:)?\s*" + _DATE_PATTERN)
 # 시점을 말하는 표현. 위 형식으로 날짜를 확정하지 못했는데 이것이 있으면 기준일을 모르는 것입니다.
@@ -60,7 +67,18 @@ def asks_about_today(question: str) -> bool:
     text = _PRODUCT_DATE.sub(" ", question)
     if _BASIS.search(text):
         return False
-    return bool(_ASKS_NOW.search(text) or _PERMISSION.search(text))
+    if _ASKS_NOW.search(text):
+        return True
+    if _THAT_TIME.search(text) and not _PURCHASE.search(text):
+        return False
+    return bool(_PERMISSION.search(text))
+
+
+def asks_about_past(question: str) -> bool:
+    """지난 일을 묻는 말이 있는지 봅니다. 날짜가 적혀 있다는 것만으로는 과거를 묻는다고 보지 않습니다."""
+    if asks_about_today(question):
+        return False
+    return bool(_PAST_QUESTION.search(question) or _THAT_TIME.search(question))
 
 
 def _date_may_not_be_basis(text: str) -> bool:
