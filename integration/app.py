@@ -30,7 +30,7 @@ from integration.display import (
 )
 from integration.supervisor import build_graph, default_nodes, initial_state
 from integration.supervisor_policy import llm_ask
-from integration.tracing import LangfuseSink, run_traced
+from integration.tracing import LangfuseSink, default_sink, run_traced
 from members.reasoning.agent import INTERPRET_FAILED_MESSAGE
 from members.search.tools.suggest_names import (
     name_in_question,
@@ -98,21 +98,20 @@ class BackgroundSink:
         self._sink = sink
 
     def send(self, record: Any) -> None:
-        Thread(target=self._sink.send, args=(record,), daemon=True).start()
+        Thread(target=self._sink.send, args=(record,)).start()  # daemon이면 평가처럼 바로 끝나는 실행에서 마지막 기록이 빠집니다
 
 
-def run_graph(graph: Any, state: Any, trace: bool) -> dict:
-    """그래프를 실행합니다. `trace`이고 환경 변수에 Langfuse 키가 다 있으면 질문 한 번을 기록 하나로 남깁니다.
+def run_graph(graph: Any, state: Any) -> dict:
+    """그래프를 실행하고 질문 한 번을 Langfuse 기록 하나로 남깁니다. 화면과 평가가 모두 이 길을 지납니다.
 
-    평가도 `ask`를 부르므로 기본은 기록하지 않고, 화면만 `trace=True`로 부릅니다.
+    키는 환경 변수, 없으면 저장소 루트 .env에서 찾습니다. 세 값이 다 없으면 기록 없이 실행합니다.
     """
-    sink = LangfuseSink.from_env() if trace else None
+    sink = default_sink()
     return graph.invoke(state) if sink is None else run_traced(graph, state, sink=BackgroundSink(sink))
 
 
 def ask_confirmed(
-    question: str, name: str, as_of: date | None, use_llm: bool, product: bool = False, as_of_start: date | None = None,
-    trace: bool = False,
+    question: str, name: str, as_of: date | None, use_llm: bool, product: bool = False, as_of_start: date | None = None
 ) -> dict:
     """사용자가 버튼으로 확인한 성분이나 제품 이름을 해석 결과로 넘겨 처음부터 검사합니다.
 
@@ -134,10 +133,10 @@ def ask_confirmed(
         supervise=True,
         ask=llm_ask if use_llm else None,
     )
-    return run_graph(graph, initial_state(question, as_of, read_question=False), trace)
+    return run_graph(graph, initial_state(question, as_of, read_question=False))
 
 
-def ask(question: str, as_of: date | None, use_llm: bool, trace: bool = False) -> dict:
+def ask(question: str, as_of: date | None, use_llm: bool) -> dict:
     """그래프를 한 번 실행합니다. Supervisor는 항상 켜 두고 결정을 `decisions`에 남깁니다.
 
     LLM을 켜면 Supervisor도 LLM이 고르고(실패하면 규칙표), 끄면 규칙표만 씁니다. 끈 실행은 단어 규칙만 쓰고
@@ -161,7 +160,7 @@ def ask(question: str, as_of: date | None, use_llm: bool, trace: bool = False) -
         )
     else:
         graph = build_graph(default_nodes(), supervise=True)
-    return run_graph(graph, initial_state(question, as_of, read_question=not use_llm), trace)
+    return run_graph(graph, initial_state(question, as_of, read_question=not use_llm))
 
 
 def _get(obj: Any, name: str, default: Any = None) -> Any:
@@ -478,9 +477,9 @@ def page() -> str:
         with st.spinner("국경을 넘기 전에 확인하고 있습니다."):
             if confirmed:
                 question_, name, confirmed_as_of, product, since = confirmed
-                state = ask_confirmed(question_, name, confirmed_as_of, use_llm, product, since, trace=True)
+                state = ask_confirmed(question_, name, confirmed_as_of, use_llm, product, since)
             else:
-                state = ask(question.strip(), as_of, use_llm, trace=True)
+                state = ask(question.strip(), as_of, use_llm)
     except Exception as exc:  # noqa: BLE001 - 접속 주소·키가 화면에 나오지 않게 종류만 보입니다.
         st.error(f"실행하지 못했습니다 ({type(exc).__name__}). 원천 데이터(shared/data/raw)와 환경 변수를 확인해 주세요.")
         return "idle"

@@ -29,6 +29,7 @@ from functools import partial
 from pathlib import Path
 
 from integration.supervisor import build_graph, initial_state
+from integration.tracing import run_traced
 from members.reasoning.agent import law_writer_node
 from members.reasoning.tools.write_law import (
     LawPicks,
@@ -141,7 +142,7 @@ def run_one(item: dict, context: list[Evidence], recorder: Recorder) -> dict:
             "law_writer": partial(law_writer_node, write=writer),
         }
     )
-    final = graph.invoke(initial_state(item["question"], None, read_question=False))
+    final = run_traced(graph, initial_state(item["question"], None, read_question=False))  # 키가 없으면 기록 없이 실행
     verdict, draft = final.get("verdict"), final.get("draft")
     status = getattr(verdict, "status", None)
     return {

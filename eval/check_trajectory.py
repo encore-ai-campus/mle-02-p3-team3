@@ -1,12 +1,12 @@
 """그래프를 실제로 돌려 질문이 거친 노드 순서(trajectory)를 질문 유형별 기대 경로와 비교합니다.
 
-    uv run python -m eval.check_trajectory [--pipeline graph|fake_path] [--supervise] [--split] [--llm-supervisor] [--langfuse] [--out eval/reports/trajectory_<시각>.json]
+    uv run python -m eval.check_trajectory [--pipeline graph|fake_path] [--supervise] [--split] [--llm-supervisor] [--no-langfuse] [--out eval/reports/trajectory_<시각>.json]
 
 - 문항은 골든셋(`shared/data/golden_set.jsonl`)이고, 문항마다 어떤 유형의 경로를 기대하는지는 `eval/trajectory_set.jsonl`에 적습니다.
   유형과 허용 경로는 `eval/trajectory.py`의 PROFILES입니다(정책에서 정한 값이며 시스템이 낸 경로를 베끼지 않습니다).
 - 경로 일치율(목표 0.80 이상)은 전체 시도 기준입니다. 판정 일치율과 작업자 호출 통계(평균 6회 이하)는 실행 완료 건 기준입니다.
 - 안전 거절 문항의 작업자 호출(0건), 재검색·재작성 상한, 실행 실패 건도 따로 표시합니다.
-- 노드 순서는 `run_traced`가 모은 기록(span)입니다. `--langfuse`를 주고 Langfuse 키가 있을 때만 같은 기록을 Langfuse에도 보내며, 그때 보고서의 trace_id로 찾을 수 있습니다(기본은 보내지 않음).
+- 노드 순서는 `run_traced`가 모은 기록(span)입니다. Langfuse 키가 있으면 같은 기록을 Langfuse에도 보내며, 보고서의 trace_id로 찾을 수 있습니다(보내지 않으려면 `--no-langfuse`).
 - `graph`는 실제 노드를 전부 돌립니다: 질문 해석(LLM)과 법·제도 설명(LLM)을 부르므로 질문 문장이 OpenAI로 전송되고, NEO4J_URI가 있으면
   Aura를 읽기 전용으로 조회합니다. `fake_path`는 검색 경로만 검수 완료 4개 성분의 가짜 경로로 바꾸고(배선 확인용) 나머지는 같습니다.
 - 결과 JSON 옆에 같은 이름의 `.md` 디버깅 리포트 틀이 생깁니다. 어긋난 문항마다 재현 질문·trace·갈라진 지점이 채워지고 원인과 수정은 비워 둡니다.
@@ -233,7 +233,7 @@ def counting_nodes(nodes: dict[str, Callable]) -> tuple[dict[str, Callable], lis
     return {name: counted(fn) if name in WORKER_NODES else fn for name, fn in nodes.items()}, calls
 
 
-def graph_run(graph: Any, calls: list[int], uses_interpret: bool, langfuse: bool = False) -> Run:
+def graph_run(graph: Any, calls: list[int], uses_interpret: bool, langfuse: bool = True) -> Run:
     """그래프를 `run_traced`로 돌려 (State, 노드 순서, trace_id, 작업자 호출 수)를 돌려주는 실행 함수를 만듭니다."""
     from integration.supervisor import initial_state
     from integration.tracing import default_sink, run_traced
@@ -260,7 +260,7 @@ def graph_run(graph: Any, calls: list[int], uses_interpret: bool, langfuse: bool
     return run
 
 
-def make_run(kind: str, supervise: bool, langfuse: bool = False, split: bool = False, law_writer: Callable | None = None, llm_supervisor: bool = False) -> Run:
+def make_run(kind: str, supervise: bool, langfuse: bool = True, split: bool = False, law_writer: Callable | None = None, llm_supervisor: bool = False) -> Run:
     """실제 그래프를 돌리는 실행 함수를 만듭니다. split=True면 결정 ④(질문 분해)를 켭니다(supervise가 필요합니다).
 
     llm_supervisor=True면 결정 지점에서 LLM이 고릅니다(supervise가 필요합니다).
@@ -295,7 +295,7 @@ def main(argv: list[str] | None = None, run: Run | None = None) -> int:
     ap.add_argument("--set", type=Path, default=DEFAULT_SET)
     ap.add_argument("--pipeline", choices=("graph", "fake_path"), default="graph")
     ap.add_argument("--supervise", action="store_true", help="결정 지점에서 Supervisor(규칙표)가 고르게 합니다")
-    ap.add_argument("--langfuse", action="store_true", help="같은 기록을 Langfuse에도 보냅니다(키가 있을 때)")
+    ap.add_argument("--langfuse", action=argparse.BooleanOptionalAction, default=True, help="같은 기록을 Langfuse에도 보냅니다(키가 있을 때, 기본 켜짐)")
     ap.add_argument("--split", action="store_true", help="결정 ④(질문 분해)를 켭니다. Supervisor도 함께 켜집니다")
     ap.add_argument("--llm-supervisor", action="store_true", help="규칙표 대신 LLM이 고릅니다. Supervisor도 함께 켜집니다")
     ap.add_argument("--out", type=Path, default=None)
