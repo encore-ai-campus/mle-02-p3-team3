@@ -276,6 +276,11 @@ def show_released_guidance(name: str, question: str, state: dict) -> None:
         f"이 안내는 {name} 성분에만 해당합니다. 제품에 든 다른 원료, 이름이 비슷한 성분이나 다른 부위는 따로 확인해야 합니다."
     )
     since = str(state.get("as_of_start") or state.get("as_of") or "")
+    until = str(state.get("as_of") or "")
+    if dates and until and until < dates[0]:
+        # 지정 전 날짜는 다시 검사해도 보류로 끝나므로, 버튼 없이 이력으로 바로 답합니다.
+        st.info(f"{text}\n\n지정되기 전 날짜를 물으셨습니다. 그때는 아직 반입차단 성분으로 지정되지 않은 상태였습니다.")
+        return
     if dates and since and since <= dates[1]:  # 해제일 당일까지는 지정 중입니다.
         text += "\n\n해제되기 전 날짜를 물으셨습니다. 그때의 상태는 아래 버튼으로 확인해 주세요."
     st.info(text)
@@ -285,6 +290,17 @@ def show_released_guidance(name: str, question: str, state: dict) -> None:
         on_click=confirm_name,
         args=(name, state.get("as_of"), False, state.get("as_of_start")),
     )
+
+
+def show_released_scope(retrieval: Any, names: dict[str, str]) -> None:
+    """해제 성분의 "해당 없음"이 함께 물은 다른 원료나 제품까지 괜찮다고 읽히지 않게 판정의 범위를 적습니다."""
+    entities = _get(retrieval, "entities") or []
+    name = names.get(entities[0]) if len(entities) == 1 else None
+    if name and released_dates(name):
+        st.markdown(
+            f"**이 판정은 {name} 성분 하나에 대한 것입니다.** "
+            "제품에 든 다른 원료, 이름이 비슷한 성분이나 다른 부위까지 괜찮다는 뜻은 아닙니다."
+        )
 
 
 def show_name_guidance(state: dict, typo_hint: list[str]) -> None:
@@ -394,6 +410,8 @@ def show(state: dict, number: int = 0) -> None:
             with st.container(key=f"verdict-{number}"):
                 st.badge(str(status), color=color)
                 box(STATUS_LABELS.get(status, f"알 수 없는 상태: {status}"), icon=icon)
+            if status == "NOT_LISTED":
+                show_released_scope(retrieval, names)
             if text:
                 st.text(readable(text, names))
             if status == "BLOCKED":
