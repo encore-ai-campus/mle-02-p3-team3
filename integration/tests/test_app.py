@@ -669,6 +669,59 @@ def test_product_choices_do_not_hide_the_ingredient_typo_hint(monkeypatch):
     assert [b.label for b in app.button if b.label.endswith("제품으로 확인하기")] == ["Sample Product 제품으로 확인하기"]
 
 
+def _similar_name_app(monkeypatch, question):
+    """실제 이름 제안 코드를 합성 대조표로 돌립니다. (화면, 검색이 받은 (질문, 해석한 성분) 목록)을 돌려줍니다."""
+    from members.search import agent
+    from members.search.tools.resolve_entity import EntityResolver
+
+    rows = [
+        {"RAW_IRDNT_NM": "에키네시아속", "RAW_IRDNT_ENG_NM": "Echinacea spp.", "APPN_RELS_DVS": "Y"},
+        {"RAW_IRDNT_NM": "석류피", "RAW_IRDNT_ENG_NM": "Pomegranate bark", "APPN_RELS_DVS": "Y"},
+        {"RAW_IRDNT_NM": "석류씨", "RAW_IRDNT_ENG_NM": "Pomegranate seed", "APPN_RELS_DVS": "N"},
+        {"RAW_IRDNT_NM": "골든실 루트(뿌리)", "RAW_IRDNT_ENG_NM": "Goldenseal", "APPN_RELS_DVS": "Y"},
+    ]
+    id_map = {
+        agent.normalize_name(row["RAW_IRDNT_NM"]): {"canonical_id": f"ING-00000{i}", "review_status": "APPROVED"}
+        for i, row in enumerate(rows, 1)
+    }
+    monkeypatch.setattr(agent, "_RESOLVER", EntityResolver(rows, [], id_map))
+    asked = []
+
+    def search(state):
+        read = state.get("interpretation")  # LLM 없이 물은 첫 질문에는 없습니다
+        asked.append((state["question"], Interpretation.model_validate(read).included if read else []))
+        return {"retrieval": {"entities": [], "match_tier": None, "chunks": [], "paths": []}}
+
+    real = supervisor.default_nodes()
+    monkeypatch.setattr(supervisor, "default_nodes", lambda: {**real, "search": search})
+    app = AppTest.from_file(APP, default_timeout=30).run()
+    app.text_input[0].set_value(question)
+    next(b for b in app.button if b.label == "확인").click().run()
+    assert not app.exception
+    return app, asked
+
+
+def test_similar_name_can_be_confirmed_with_a_button(monkeypatch):
+    app, asked = _similar_name_app(monkeypatch, "에키네시아 직구해도 되나요?")
+    assert [w.value for w in app.warning] == ["보류 (확정하지 않음)"]  # 누르기 전에는 판정하지 않습니다
+    next(b for b in app.button if b.label == "에키네시아속 성분으로 확인하기").click().run()
+
+    assert not app.exception
+    assert asked[-1] == ("에키네시아속 반입되나요?", ["에키네시아속"])
+
+
+@pytest.mark.parametrize(
+    ("question", "labels"),
+    [
+        ("석류 껍질 직구해도 되나요?", ["석류피 성분으로 확인하기"]),  # 해제된 석류씨는 "해당 없음"으로 이어져 뺍니다
+        ("골든실 루투 직구해도 되나요?", ["골든실 루트(뿌리) 성분으로 확인하기"]),  # 부위를 보고 고르게 합니다
+    ],
+)
+def test_similar_name_buttons_skip_released_names_and_show_the_part(monkeypatch, question, labels):
+    app, _ = _similar_name_app(monkeypatch, question)
+    assert [b.label for b in app.button if b.label.endswith("성분으로 확인하기")] == labels
+
+
 def test_confirm_button_keeps_the_asked_period(monkeypatch):
     from members.search.tools import suggest_names
 

@@ -266,6 +266,13 @@ def show_product_choices(names: list[str], question: str, as_of: Any, as_of_star
         st.button(f"{name} 제품으로 확인하기", key=f"product-{question}-{name}", on_click=confirm_name, args=(name, as_of, True, as_of_start))
 
 
+def show_similar_name_buttons(names: list[str], question: str, as_of: Any, as_of_start: Any) -> None:
+    """비슷한 이름을 눌러 고르게 합니다. 해제 성분은 잘못 누르면 "해당 없음"이 나가므로 글로만 안내합니다."""
+    registered = [name for name, _, released in map(name_in_question, names) if name and not released]
+    for name in dict.fromkeys(registered):
+        st.button(f"{name} 성분으로 확인하기", key=f"similar-{question}-{name}", on_click=confirm_name, args=(name, as_of, False, as_of_start))
+
+
 def show_released_guidance(name: str, question: str, state: dict) -> None:
     """질문에 적힌 해제 성분의 이력을 보여 줍니다. 판정은 보류 그대로입니다.
 
@@ -326,11 +333,12 @@ def show_name_guidance(state: dict, typo_hint: list[str]) -> None:
         # 성분 오타 후보와 상품 후보는 함께 보입니다. 상품 버튼이 오타 안내를 가리면 안 됩니다.
         products = [] if listed else products_for_question(question)
         if typo_hint:
-            # 안내만 합니다. 후보를 확정하거나 판정에 쓰지 않고, 다시 질문하면 새 질문으로 처음부터 확인합니다.
+            # 후보를 확정하거나 판정에 쓰지 않습니다. 다시 질문하거나 버튼을 누르면 새 질문으로 처음부터 확인합니다.
             st.info(
-                "혹시 이 중 하나인가요? 정확한 이름으로 다시 질문해 주세요: " + ", ".join(typo_hint)
+                "혹시 이 중 하나인가요? 맞을 때만 버튼을 누르거나 정확한 이름으로 다시 질문해 주세요: " + ", ".join(typo_hint)
                 + "\n\n입력하신 이름이 맞다면 이 목록에서 확인되지 않은 성분입니다(반입할 수 있다는 뜻은 아닙니다)."
             )
+            show_similar_name_buttons(typo_hint, question, state.get("as_of"), state.get("as_of_start"))
         if products:
             show_product_choices(products, question, state.get("as_of"), state.get("as_of_start"))
         elif not typo_hint and not listed:
