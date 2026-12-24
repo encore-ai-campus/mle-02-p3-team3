@@ -147,6 +147,11 @@ _OTHER_PRODUCT_BEFORE = re.compile(rf"(?:^|\s)(?:{_OTHER_EDITION}|뉴|네오|신
 
 # 이름 뒤에서 "그것이 아니다"라고 뒤집는 말입니다. "아닌가요?"처럼 되묻는 말은 뺍니다.
 _DENIED_AFTER = re.compile(r"아니(?:라|고)|아닌(?!가)")
+# 해석이 뽑은 이름은 그 이름이 든 제품을 바로 부정할 때만 막습니다. "제가 먹는 건 아니고"는 이름을 부정한 말이 아닙니다.
+_DENIED_PRODUCT = re.compile(
+    r"""^[\s"'“”‘’)\]]*(?:(?:든|들어간|들어\s*있는|포함한|함유한|함유된|함유)\s+)?"""
+    r"(?:제품|캡슐|상품|영양제|보충제|건|게|거|것)(?:은|는|이|가)?\s*(?:아니라|아니고|아닌(?![가지]))"
+)
 # 해제 성분은 잘못 확정하면 "차단 대상 아님"이 되므로, "제품" 뒤까지 질문 말로 끝나야 확정합니다.
 _PRODUCT_WORD = re.compile(
     r"""^[\s"'“”‘’\)\]]*(?:(?:든|들어간|들어\s*있는|포함한|함유한|함유된|함유)\s+)?"""
@@ -154,7 +159,7 @@ _PRODUCT_WORD = re.compile(
 )
 _QUESTION_END = re.compile(
     r"\s*(?:(?:있나요|직구해도\s*(?:되나요|될까요|괜찮나요)|먹어도\s*(?:되나요|될까요|괜찮나요)|"
-    r"반입(?:이\s*)?\s*가능(?:한가요|할까요|해요)|"
+    r"반입(?:이\s*)?\s*가능(?:한가요|할까요|해요)|(?:들여올|가져올|살)\s*수\s*있(?:나요|을까요)|"
     r"(?:\d{4}년\s+\d{1,2}월\s+\d{1,2}일\s+기준\s+)?반입차단\s+대상(?:\s*(?:인가요|이었나요|이에요|맞나요|입니까|에\s*해당(?:하나요|되나요|돼요)))?)"
     r"[.!?\s]*|[.!?\s]*)$"
 )
@@ -197,7 +202,7 @@ def _clearly_named(query: str, start: int, end: int) -> bool:
     if not (particle := _NAME_PARTICLE.match(after)):
         return False
     rest = after[particle.end():]
-    if _NEGATED_MENTION.match(after) or _NEGATED_MENTION.match(rest):
+    if _NEGATED_MENTION.match(after) or _NEGATED_MENTION.match(rest) or _DENIED_PRODUCT.match(rest):
         return False
     if _OTHER_SUBSTANCE_NEXT.match(rest) or _RELATED_ONLY.search(rest) or _NOT_CONTAINED.search(rest):
         return False
