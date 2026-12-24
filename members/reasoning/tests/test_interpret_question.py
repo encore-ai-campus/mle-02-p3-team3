@@ -226,3 +226,15 @@ def test_past_background_before_a_present_question_stays_today(question):
 def test_other_past_question_endings_use_the_written_date(question):
     result = interpret_question(question, _parsed_without_time("none"), today=date(2026, 12, 24))
     assert result.as_of == date(2023, 5, 10)
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "2023년 5월 10일에 지정됐다고 들었는데 그게 맞았나요?",
+        "2023년 5월 10일에 해제됐다는 글을 읽었는데 맞았나요?",
+    ],
+)
+def test_reported_date_keeps_the_model_reading_of_now(question):
+    result = interpret_question(question, _parsed_without_time("now"), today=date(2026, 12, 24))
+    assert result.as_of == date(2026, 12, 24)

@@ -102,6 +102,8 @@ class InterpretedQuestion:
 
 
 _PARTICLES = re.compile(r"(만으로도|이란|인|은|는|이|가|을|를|만|도)$")
+# 전해 들은 날짜는 묻는 시점이 아닙니다(지시문의 "now" 규칙과 같습니다).
+_HEARSAY = re.compile(r"들었|읽었|봤")
 _GENERIC_NOUNS = re.compile(r"\s*(제품|캡슐|젤리|식품)$")
 
 
@@ -119,7 +121,8 @@ def _resolve_time(time: TimeMention, question: str, today: date) -> tuple[date |
     """(as_of_start, as_of)를 돌려줍니다. 날짜는 질문에 실제로 있는 글자에서만 계산합니다."""
     if time.type in ("none", "now"):
         # 모델이 시점을 놓쳐도, 과거를 묻는 말과 지난 날짜가 함께 있으면 오늘로 판정하지 않습니다.
-        written = date_in_question(question) if asks_about_past(question) else None
+        asked = asks_about_past(question) and not _HEARSAY.search(question)
+        written = date_in_question(question) if asked else None
         return None, written if written and written <= today else today
     if time.type == "unclear" or not time.text or _norm(time.text) not in _norm(question):
         return None, None
