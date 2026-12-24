@@ -128,7 +128,7 @@ _NOT_CONTAINED = re.compile(
 _ABSENT = re.compile(rf"(?P<subject>{_NOT_CONTENT}(?:이|가|은|는|에|에는|엔|도)?\s*)?없")
 _ALTERED_BEFORE = re.compile(r"(?:합성|유사|변형|개량|가짜)\s*$")
 _OTHER_SUBSTANCE_BEFORE = re.compile(
-    r"(?:식물성|천연|볶은|발효|무|비|탈)\s*$|"
+    r"(?:식물성|천연|볶은|발효|무|비|탈|염산|인산|황산|구연산|질산|초산|주석산|타르타르산|브롬화)\s*$|"
     rf"(?<![a-z0-9])(?!{_ENGLISH_FILLER}\s*$)[0-9]*\-?[a-z][a-z0-9\-]*{_NAME_SEPARATORS}$"
 )
 
@@ -143,6 +143,26 @@ _OTHER_PRODUCT_AFTER = re.compile(
     r"짝퉁|가품|가짜|모조|복제|카피|유사품|후속|리뉴얼|케이스|빈\s*(?:병|통|용기|캡슐)|(?:만든|만드는|파는)\s*(?:회사|곳|데|업체|브랜드)|제조사"
 )
 _OTHER_PRODUCT_BEFORE = re.compile(rf"(?:^|\s)(?:{_OTHER_EDITION}|뉴|네오|신|구|가짜|짝퉁)\s*$|[&+]\s*$")
+
+
+# 이름 뒤에서 "그것이 아니다"라고 뒤집는 말입니다. "아닌가요?"처럼 되묻는 말은 뺍니다.
+_DENIED_AFTER = re.compile(r"아니(?:라|고)|아닌(?!가)")
+# 해석이 뽑은 이름은 그 이름이 든 제품을 바로 부정할 때만 막습니다. "제가 먹는 건 아니고"는 이름을 부정한 말이 아닙니다.
+_DENIED_PRODUCT = re.compile(
+    r"""^[\s"'“”‘’)\]]*(?:(?:든|들어간|들어\s*있는|포함한|함유한|함유된|함유)\s+)?"""
+    r"(?:제품|캡슐|상품|영양제|보충제|건|게|거|것)(?:은|는|이|가)?\s*(?:아니라|아니고|아닌(?![가지]))"
+)
+# 해제 성분은 잘못 확정하면 "차단 대상 아님"이 되므로, "제품" 뒤까지 질문 말로 끝나야 확정합니다.
+_PRODUCT_WORD = re.compile(
+    r"""^[\s"'“”‘’\)\]]*(?:(?:든|들어간|들어\s*있는|포함한|함유한|함유된|함유)\s+)?"""
+    r"(?:(?:제품|캡슐)(?:은|는|이|가|을|를|은요|이요)?)?"
+)
+_QUESTION_END = re.compile(
+    r"\s*(?:(?:있나요|직구해도\s*(?:되나요|될까요|괜찮나요)|먹어도\s*(?:되나요|될까요|괜찮나요)|"
+    r"반입(?:이\s*)?\s*가능(?:한가요|할까요|해요)|(?:들여올|가져올|살)\s*수\s*있(?:나요|을까요)|"
+    r"(?:\d{4}년\s+\d{1,2}월\s+\d{1,2}일\s+기준\s+)?반입차단\s+대상(?:\s*(?:인가요|이었나요|이에요|맞나요|입니까|에\s*해당(?:하나요|되나요|돼요)))?)"
+    r"[.!?\s]*|[.!?\s]*)$"
+)
 
 
 # 해석 없이 규칙만으로 확정할 때 이름 앞에 올 수 있는 자리입니다.
@@ -182,11 +202,19 @@ def _clearly_named(query: str, start: int, end: int) -> bool:
     if not (particle := _NAME_PARTICLE.match(after)):
         return False
     rest = after[particle.end():]
-    if _NEGATED_MENTION.match(after) or _NEGATED_MENTION.match(rest):
+    if _NEGATED_MENTION.match(after) or _NEGATED_MENTION.match(rest) or _DENIED_PRODUCT.match(rest):
         return False
     if _OTHER_SUBSTANCE_NEXT.match(rest) or _RELATED_ONLY.search(rest) or _NOT_CONTAINED.search(rest):
         return False
     return all(absent["subject"] for absent in _ABSENT.finditer(rest))
+
+
+def _ends_as_question(after: str) -> bool:
+    """이름 뒤가 "제품" 같은 말을 지나 질문 말로 끝나는지 봅니다."""
+    if _PLAIN_QUESTION_TAIL.match(after) or _LAW_QUESTION_TAIL.match(after):
+        return True
+    rest = after[_PRODUCT_WORD.match(after).end():]
+    return bool(_PLAIN_QUESTION_TAIL.match(rest) or _QUESTION_END.match(rest))
 
 
 def _any_released(ids: set[str], resolver: EntityResolver) -> bool:
@@ -304,6 +332,10 @@ def _ingredient_mentions(
                     continue  # "뉴 ○○"처럼 앞에 말이 붙으면 다른 물질일 수 있어, 해제 성분은 확정하지 않습니다.
                 elif _OTHER_SUBSTANCE_BEFORE.search(before):
                     continue  # "식물성 ○○"·"발효 ○○"는 목록의 그 성분이 아닐 수 있습니다(해석 경로와 같은 검사).
+                elif _NOT_CONTAINED.search(after) or _DENIED_AFTER.search(after):
+                    continue  # "○○ 제품 말고"·"○○ 제품이 아니라"는 그 성분에 관한 질문이 아닐 수 있습니다.
+                elif _any_released(ids, resolver) and not _ends_as_question(after):
+                    continue  # "… 제품 슬림번맥스"처럼 뒤에 다른 말이 있으면 다른 것을 묻는 것일 수 있습니다.
                 elif _NEGATED_ACTION_TAIL.match(after):
                     continue  # "직구하면 안 되나요?"는 없다는 말이 아닙니다. 규칙만으로는 확정하지 않고 해석에 맡깁니다.
                 elif _POSITIVE_MENTION_TAIL.match(after) or _PLAIN_QUESTION_TAIL.match(after) or (
@@ -612,6 +644,13 @@ def _identify(question: str, state, resolver: EntityResolver) -> _Identified:
         unresolved = [name for name in unresolved if normalize_name(name) != normalize_name(interpretation.products[0])]
     # 해석이 불확실·제외로 본 이름과 대조표에서 찾지 못한 이름은 버리지 않고 R1 근거로 넘깁니다.
     doubtful = [*unresolved, *interpretation.unclear, *interpretation.excluded]
+    # 해제 성분 옆의 목록에 없는 제품명을 버리면, 그 제품에 대한 질문에 "차단 대상 아님"으로 답하게 됩니다.
+    if _any_released(positive_ids, resolver):
+        doubtful += [
+            name for name in interpretation.products
+            if normalize_name(name) not in resolver.product_names
+            and not _all_confirmed(name, positive_ids, resolver)
+        ]
     if interpretation.failed:
         positive_ids, doubtful = set(), [question.strip()]
     candidates = [

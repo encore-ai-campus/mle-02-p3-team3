@@ -628,3 +628,127 @@ def test_same_named_product_suggests_the_korean_ingredient_name(monkeypatch, que
 
 def test_date_with_as_of_wording_still_names_the_ingredient():
     assert agent._CLEAR_START.search("2023년 12월 1일 시점에 ")
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "에보디아민 제품 말고 다른 제품은 직구해도 되나요?",
+        "에보디아민 제품이 아니라 그냥 비타민인데 직구해도 되나요?",
+        "에보디아민 든 제품은 아니고 녹차 추출물인데 괜찮아요?",
+        "염산 에보디아민 직구해도 되나요?",
+        # 해제 성분은 잘못 확정하면 "차단 대상 아님"이 되므로 끝말까지 맞아야 합니다.
+        "라즈베리 케톤 제품 말고 다른 제품은 직구해도 되나요?",
+        "라즈베리 케톤이 든 제품 슬림번맥스 직구해도 되나요?",
+        "라즈베리 케톤 반입되나요? 시부트라민은요?",
+    ],
+)
+def test_risk_signal_around_a_name_holds(question):
+    retrieval = _search(question)
+
+    assert retrieval.entities == []
+    assert retrieval.unmatched_mentions == [question]
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "라즈베리 케톤이 든 제품 직구해도 되나요?",
+        "라즈베리 케톤 반입차단 대상 맞나요?",
+        "라즈베리 케톤 반입차단 대상에 해당하나요?",
+        "라즈베리 케톤 함유 제품 반입되나요?",
+    ],
+)
+def test_released_name_with_a_plain_question_still_confirms(question):
+    assert _search(question).entities == ["ING-000002"]
+
+
+def test_unlisted_product_beside_a_released_name_holds():
+    retrieval = _search("라즈베리 케톤은 직구해도 되나요?", products=["슬림번맥스"])
+
+    assert "슬림번맥스" in retrieval.unmatched_mentions
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "에보디아민 제품이 아니라 그냥 비타민인데 직구해도 되나요?",
+        "에보디아민 든 제품은 아니고 녹차 추출물인데 괜찮아요?",
+        "에보디아민이 든 제품은 아닌데 직구해도 되나요?",
+        "에보디아민 들어간 건 아니고 비타민인데 직구해도 되나요?",
+    ],
+)
+def test_denied_product_holds_even_if_interpretation_includes_the_name(question):
+    retrieval = _search(question, included=["에보디아민"])
+
+    assert retrieval.entities == []
+    assert "에보디아민" in retrieval.unmatched_mentions
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "에보디아민 제가 먹는 건 아니고 엄마가 드시는데 직구해도 되나요?",
+        "에보디아민 많이 사려는 건 아니고 한 통만 직구해도 되나요?",
+        "에보디아민 든 제품은 아닌지 걱정돼요. 직구해도 되나요?",
+    ],
+)
+def test_denying_something_else_still_confirms_the_interpreted_name(question):
+    retrieval = _search(question, included=["에보디아민"])
+
+    assert retrieval.entities == ["ING-000001"]
+    assert retrieval.unmatched_mentions == []
+
+
+def test_asking_back_is_not_a_denial():
+    assert _search("에보디아민 든 제품 아닌가요?").entities == ["ING-000001"]
+
+
+@pytest.mark.parametrize(
+    "salt",
+    [
+        "염산",
+        "인산",
+        "황산",
+        "구연산",
+        "질산",
+        "초산",
+        "주석산",
+        "타르타르산",
+        "브롬화",
+    ],
+)
+def test_salt_word_before_a_name_holds(salt):
+    assert (
+        _search(f"{salt} 에보디아민 직구해도 되나요?", included=["에보디아민"]).entities
+        == []
+    )
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "라즈베리 케톤이 든 제품을 들여올 수 있나요?",
+        "라즈베리 케톤 제품을 살 수 있을까요?",
+        "라즈베리 케톤 제품을 가져올 수 있나요?",
+    ],
+)
+def test_released_name_with_a_can_i_question_confirms(question):
+    retrieval = _search(question)
+
+    assert retrieval.entities == ["ING-000002"]
+    assert retrieval.unmatched_mentions == []
+
+
+def test_released_name_with_a_can_i_question_about_another_product_holds():
+    assert (
+        _search("라즈베리 케톤 제품 말고 슬림번맥스를 들여올 수 있나요?").entities == []
+    )
+
+
+@pytest.mark.parametrize("product", ["테스트 캡슐", "라즈베리 케톤"])
+def test_known_name_read_as_a_product_does_not_hold_a_released_name(product):
+    retrieval = _search("라즈베리 케톤은 직구해도 되나요?", products=[product])
+
+    assert retrieval.entities == ["ING-000002"]
+    assert retrieval.unmatched_mentions == []
