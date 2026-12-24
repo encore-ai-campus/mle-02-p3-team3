@@ -7,10 +7,10 @@ button:hover { border-color: #46C989; color: #fff; }
 button:focus-visible { outline: 2px solid #46C989; outline-offset: 2px; }
 ol { counter-reset: step; list-style: none; margin: 0; padding: 0; }
 li { position: relative; min-height: 32px; box-sizing: border-box; padding: 4px 0 22px 46px; line-height: 1.5; counter-increment: step; word-break: keep-all; overflow-wrap: anywhere; animation: on .4s ease-out var(--delay) both; }
-li::before { content: counter(step); position: absolute; left: 0; top: 0; box-sizing: border-box; width: 32px; height: 32px; display: grid; place-items: center; border: 2px solid #46C989; border-radius: 50%; background: #1F6B4A; font-size: .9rem; line-height: 1; }
+li::before { content: counter(step); position: absolute; left: 0; top: 0; box-sizing: border-box; width: 32px; height: 32px; display: grid; place-items: center; border: 1px solid #3A5247; border-radius: 50%; background: #101814; font-size: .875rem; font-weight: 600; line-height: 1; }
 li:last-child::before { background: #46C989; color: #070A09; }
 li:not(:last-child)::after {
-  content: ""; position: absolute; left: 15px; top: 32px; bottom: 0; width: 2px; background: #46C989; transform-origin: top;
+  content: ""; position: absolute; left: 15px; top: 32px; bottom: 0; width: 1px; background: #3A5247; transform-origin: top;
   animation: grow .26s linear var(--delay) both;
 }
 li:last-child { padding-bottom: 4px; }

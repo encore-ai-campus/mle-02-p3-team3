@@ -19,7 +19,7 @@ PATH_STEPS = (
 _orb = st.components.v2.component(
     "verdict_orb",
     html="<div class='line' aria-hidden='true'></div><canvas aria-hidden='true'></canvas>",
-    css="canvas {\n  position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: -1; pointer-events: none;\n}\n"
+    css="canvas {\n  position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: -1; pointer-events: none; opacity: .35 !important;\n}\n"
     ".line {\n  position: fixed; left: 0; top: 0; width: 2px; height: 100vh; z-index: -1; pointer-events: none; color: transparent;\n"
     "  background: linear-gradient(transparent, currentColor 18%, currentColor 82%, transparent); box-shadow: 0 0 26px 1px currentColor;\n}\n",
     js=(UI / "orb.js").read_text(encoding="utf-8"),
