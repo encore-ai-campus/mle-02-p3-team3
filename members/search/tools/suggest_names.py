@@ -25,6 +25,13 @@ _PAREN = re.compile(r"[(（].*$")
 _WORD = re.compile(r"[a-z0-9]+|[가-힣]+")  # 상품명 비교 단위. "Gluconite는"은 gluconite와 는으로 나뉩니다.
 MIN_PRODUCT_CHARS = 6  # 질문에서 상품명의 일부로 볼 말의 최소 글자 수(띄어쓰기 제외)
 MIN_PRODUCT_HANGUL = 4  # 한 단어가 한글이면 네 글자부터 봅니다.
+# 상품 종류를 말하는 흔한 단어입니다. 겹친 말이 이것뿐이면 특정 상품을 권하지 않습니다.
+_GENERIC_WORDS = frozenset(
+    """다이어트 제품 상품 영양제 보조제 건강 식품 건강식품 캡슐 젤리 분말 가루
+    protein powder diet health support supplement supplements capsule capsules tablet tablets gummy gummies
+    drop drops liquid extract complex formula vitamin plus natural organic weight loss sleep men mens women womens
+    daily advanced ultra max strength mg""".split()  # noqa: SIM905
+)
 
 
 def display_name(name: str) -> str:
@@ -198,6 +205,8 @@ def suggest_product_names(question: str, resolver: EntityResolver) -> list[str]:
     for start in range(len(words)):
         for end in range(start + 1, len(words) + 1):
             span = words[start:end]
+            if all(word in _GENERIC_WORDS or word.isdigit() for word in span):
+                continue
             length = sum(map(len, span))
             hangul = len(span) == 1 and _HANGUL.fullmatch(span[0]) is not None
             if length >= (MIN_PRODUCT_HANGUL if hangul else MIN_PRODUCT_CHARS):

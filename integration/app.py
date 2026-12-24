@@ -250,19 +250,22 @@ def show_name_guidance(state: dict, typo_hint: list[str]) -> None:
             on_click=confirm_name,
             args=(name, state.get("as_of")),
         )
-    elif not listed and not state.get("since") and (products := products_for_question(question)):
-        show_product_choices(products, question, state.get("as_of"))
-    elif typo_hint:
-        # 안내만 합니다. 후보를 확정하거나 판정에 쓰지 않고, 다시 질문하면 새 질문으로 처음부터 확인합니다.
-        st.info(
-            "혹시 이 중 하나인가요? 정확한 이름으로 다시 질문해 주세요: " + ", ".join(typo_hint)
-            + "\n\n입력하신 이름이 맞다면 이 목록에서 확인되지 않은 성분입니다(반입할 수 있다는 뜻은 아닙니다)."
-        )
-    elif not listed:
-        st.info(
-            "질문에서 목록의 성분 이름을 찾지 못했습니다(반입할 수 있다는 뜻은 아닙니다). "
-            "성분표에 적힌 성분명을 한 번에 하나씩 넣어 다시 질문해 주세요."
-        )
+    else:
+        # 성분 오타 후보와 상품 후보는 함께 보입니다. 상품 버튼이 오타 안내를 가리면 안 됩니다.
+        products = [] if listed or state.get("since") else products_for_question(question)
+        if typo_hint:
+            # 안내만 합니다. 후보를 확정하거나 판정에 쓰지 않고, 다시 질문하면 새 질문으로 처음부터 확인합니다.
+            st.info(
+                "혹시 이 중 하나인가요? 정확한 이름으로 다시 질문해 주세요: " + ", ".join(typo_hint)
+                + "\n\n입력하신 이름이 맞다면 이 목록에서 확인되지 않은 성분입니다(반입할 수 있다는 뜻은 아닙니다)."
+            )
+        if products:
+            show_product_choices(products, question, state.get("as_of"))
+        elif not typo_hint and not listed:
+            st.info(
+                "질문에서 목록의 성분 이름을 찾지 못했습니다(반입할 수 있다는 뜻은 아닙니다). "
+                "성분표에 적힌 성분명을 한 번에 하나씩 넣어 다시 질문해 주세요."
+            )
 
 
 def show_parts(state: dict) -> None:

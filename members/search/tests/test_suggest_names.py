@@ -149,6 +149,7 @@ def _product_resolver(released: bool = False):
         ("Sperm 반입되나요?", []),  # 짧은 말 하나는 상품명의 일부로 보지 않습니다
         ("rnoux Sper 반입되나요?", []),  # 단어 중간은 맞추지 않습니다
         ("수면 영양제 직구해도 되나요?", []),
+        ("Health Support 반입되나요?", []),  # 흔한 단어만 겹치면 권하지 않습니다
     ],
 )
 def test_suggest_product_names_matches_whole_words_of_a_product_name(question, expected):

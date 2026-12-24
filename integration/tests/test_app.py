@@ -572,3 +572,16 @@ def test_partial_product_name_offers_choices_only_when_few(monkeypatch, products
     offered[0].click().run()
     assert not app.exception
     assert asked[-1] == ("Virnoux Sperm Health Support 반입되나요?", ["Virnoux Sperm Health Support"], [])
+
+
+def test_product_choices_do_not_hide_the_ingredient_typo_hint(monkeypatch):
+    from members.search.tools import suggest_names
+
+    monkeypatch.setattr(suggest_names, "name_in_question", lambda question: (None, False, False))
+    monkeypatch.setattr(suggest_names, "suggest_for_question", lambda question: ["에보디아민"])
+    monkeypatch.setattr(suggest_names, "products_for_question", lambda question: ["Sample Product"])
+    empty = {"entities": [], "match_tier": None, "chunks": [], "paths": []}
+    app = _run(monkeypatch, lambda state: {"retrieval": empty})
+
+    assert any("에보디아민" in i.value and "혹시 이 중 하나" in i.value for i in app.info)
+    assert [b.label for b in app.button if b.label.endswith("제품으로 확인하기")] == ["Sample Product 제품으로 확인하기"]
