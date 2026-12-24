@@ -19,6 +19,7 @@ if ROOT not in sys.path:
 import streamlit as st
 
 from integration import theme
+from integration.confirm_names import llm_ask_names
 from integration.display import (
     cited_sources,
     decision_rows,
@@ -156,6 +157,7 @@ def ask(question: str, as_of: date | None, use_llm: bool) -> dict:
             },
             supervise=True,
             ask=llm_ask,
+            ask_names=llm_ask_names,  # 이름을 확정하지 못한 보류(R1)에서 Supervisor가 후보를 한 번 확정합니다
             split=True,  # 질문 해석 뒤에 Supervisor가 질문을 독립 하위 질문으로 나눌지 정합니다(LLM을 켠 실행만)
         )
     else:

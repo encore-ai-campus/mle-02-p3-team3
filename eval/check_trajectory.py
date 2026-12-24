@@ -282,10 +282,11 @@ def make_run(kind: str, supervise: bool, langfuse: bool = True, split: bool = Fa
 
         nodes["interpret"] = interpret_node
     nodes, calls = counting_nodes(nodes)
-    ask = None
+    ask = ask_names = None
     if llm_supervisor:
+        from integration.confirm_names import llm_ask_names as ask_names
         from integration.supervisor_policy import llm_ask as ask
-    graph = build_graph(nodes, supervise=supervise or split, split=split, ask=ask)
+    graph = build_graph(nodes, supervise=supervise or split, split=split, ask=ask, ask_names=ask_names)
     return graph_run(graph, calls, uses_interpret="interpret" in nodes, langfuse=langfuse)
 
 

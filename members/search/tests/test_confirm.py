@@ -1,0 +1,127 @@
+"""이름 확정 후보와 확정 뒤 검색을 합성 대조표로 확인합니다(DB·LLM 없음)."""
+
+from datetime import date
+
+import pytest
+
+from members.search import agent
+from members.search.confirm import confirmation_candidates, confirmed_search
+from members.search.tools.resolve_entity import EntityResolver
+from shared.contracts.schemas import EvidencePath, Interpretation, PathEdge
+
+AS_OF = date(2026, 12, 24)
+
+
+def _row(name, english):
+    return {"RAW_IRDNT_NM": name, "RAW_IRDNT_ENG_NM": english, "APPN_RELS_DVS": "Y", "APPN_DT": "2026-02-05"}
+
+
+@pytest.fixture(autouse=True)
+def resolver(monkeypatch):
+    monkeypatch.delenv("NEO4J_URI", raising=False)
+    names = {"멜라토닌": "Melatonin", "요힘빈": "Yohimbine", "요힘빈 염산염": "Yohimbine HCl", "미검수성분": "Pending"}
+    id_map = {
+        name.replace(" ", ""): {
+            "canonical_id": f"ING-{i:06d}", "review_status": "PENDING" if name == "미검수성분" else "APPROVED"
+        }
+        for i, name in enumerate(names, 1)
+    }
+    products = [{"SELF_IMPORT_SEQ": "123", "PRDT_NM": "테스트 캡슐", "INGR_NM_LST": "Melatonin, Unmatched Compound"}]
+    monkeypatch.setattr(agent, "_RESOLVER", EntityResolver([_row(*n) for n in names.items()], products, id_map))
+
+
+def _state(question, **read):
+    return {"question": question, "as_of": AS_OF, "interpretation": Interpretation(question_type="status", **read)}
+
+
+def _candidates(question, **read):
+    return {c.id: c for c in confirmation_candidates(_state(question, **read))}
+
+
+def test_exact_name_is_a_confirmable_candidate():
+    found = _candidates("melatonin 5mg 이거 별일 없겠죠?", included=["melatonin"])
+    assert found["ING-000001"].spellings == ["melatonin"]
+    assert not found["ING-000001"].barred
+
+
+def test_typo_is_a_candidate_without_spelling():
+    assert _candidates("멜라토린 젤리 반입되나요?", included=["멜라토린"])["ING-000001"].spellings == []
+
+
+@pytest.mark.parametrize("text", ["멜라토닌배터리 되나요?", "하이드록시멜라토닌 되나요?", "6-melatonin 되나요?"])
+def test_name_glued_to_other_words_is_not_spelled(text):
+    """"리튬배터리"의 "리튬"처럼 더 긴 낱말의 일부는 확정할 수 없습니다."""
+    assert _candidates(text, included=["멜라토닌", "melatonin"])["ING-000001"].spellings == []
+
+
+@pytest.mark.parametrize("text", ["멜라토닌이랑 같이요", "'멜라토닌'이라고 적힌 거", "성분: 멜라토닌, 물"])
+def test_particles_and_punctuation_around_a_name_are_fine(text):
+    assert _candidates(text, included=["멜라토닌"])["ING-000001"].spellings == ["멜라토닌"]
+
+
+@pytest.mark.parametrize("field", ["excluded", "unclear"])
+def test_name_read_as_excluded_or_unclear_is_barred(field):
+    assert _candidates("멜라토닌 뺀 젤리 되나요?", **{field: ["멜라토닌"]})["ING-000001"].barred
+
+
+def test_short_name_inside_a_longer_listed_name_is_not_spelled():
+    found = _candidates("요힘빈 염산염 캡슐 이거 뭐예요", included=["요힘빈 염산염"])
+    assert found["ING-000003"].spellings
+    assert found["ING-000002"].spellings == []
+
+
+def test_pending_ingredient_is_never_a_candidate():
+    assert "ING-000004" not in _candidates("미검수성분 이거 돼요?", included=["미검수성분"])
+
+
+def _paths(monkeypatch, valid_to=None):
+    path = EvidencePath(
+        node_ids=["ING-000001", "44조의3①-2"],
+        edge=PathEdge(relation="BLOCKED_BY", ingredient_id="ING-000001", rule_id="44조의3①-2", valid_from=date(2020, 1, 1), valid_to=valid_to),
+    )
+    monkeypatch.setattr(agent, "_with_graph_paths", lambda found, *args: found.model_copy(update={"paths": [path]}))
+
+
+def test_confirmed_ingredient_becomes_an_entity_with_evidence():
+    found = confirmed_search(_state("melatonin 이거 별일 없겠죠?", included=["melatonin"]), ["ING-000001"], [])["retrieval"]
+    assert found.entities == ["ING-000001"]
+    assert [node.evidence_id for node in found.nodes] == ["ING-000001"]
+    assert found.unmatched_mentions == []
+
+
+def test_unknown_name_left_over_blocks_a_not_listed_answer(monkeypatch):
+    """확정한 성분이 해제됐어도, 모르는 이름이 남았으면 '대상 아님'으로 답하지 않습니다."""
+    _paths(monkeypatch, valid_to=date(2024, 1, 1))
+    state = _state("멜라토닌이랑 미지물질 든 거", included=["멜라토닌", "미지물질"])
+    assert confirmed_search(state, ["ING-000001"], [])["retrieval"].unmatched_mentions == ["미지물질"]
+
+
+def test_listed_name_missed_by_both_llm_steps_blocks_a_not_listed_answer(monkeypatch):
+    """해석과 Supervisor가 모두 다른 목록 성분을 놓쳐도 코드가 찾아, 해제 성분만 보고 '대상 아님'으로 답하지 않습니다."""
+    _paths(monkeypatch, valid_to=date(2024, 1, 1))
+    state = _state("멜라토닌 말고 요힘빈은 반입되나요?", included=["멜라토닌"])
+    assert confirmed_search(state, ["ING-000001"], [])["retrieval"].unmatched_mentions == ["요힘빈"]
+
+
+@pytest.mark.parametrize(
+    ("question", "read"),
+    [
+        ("요힘빈 뺀 멜라토닌 젤리 되나요?", {"included": ["멜라토닌"], "excluded": ["요힘빈"]}),
+        ("멜라토닌(melatonin) 젤리 되나요?", {"included": ["멜라토닌"]}),
+    ],
+)
+def test_excluded_name_or_another_spelling_is_not_a_missed_name(monkeypatch, question, read):
+    _paths(monkeypatch, valid_to=date(2024, 1, 1))
+    assert confirmed_search(_state(question, **read), ["ING-000001"], [])["retrieval"].unmatched_mentions == []
+
+
+def test_unknown_name_does_not_hide_an_active_designation(monkeypatch):
+    _paths(monkeypatch)
+    state = _state("멜라토닌이랑 미지물질 든 거", included=["멜라토닌"])
+    assert confirmed_search(state, ["ING-000001"], ["미지물질"])["retrieval"].unmatched_mentions == []
+
+
+def test_unapproved_product_ingredient_keeps_the_hold():
+    state = _state("테스트 캡슐", products=["테스트 캡슐"])
+    product = next(c for c in confirmation_candidates(state) if c.kind == "제품")
+    assert confirmed_search(state, [product.id], [])["retrieval"].unmatched_mentions
