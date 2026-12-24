@@ -346,3 +346,32 @@ def test_buying_now_after_a_past_date_still_means_today():
 )
 def test_that_time_describing_the_ingredient_still_asks_about_today(question):
     assert resolve_as_of(question, today=date(2026, 12, 24)) == date(2026, 12, 24)
+
+
+# "당시"가 배경 설명이고 지금 해도 되는지를 물으면 오늘이 기준입니다(#247의 남은 한계).
+_BACKGROUND_THEN_PERMISSION = [
+    "2023년 7월 3일 당시에는 막혔는데 석류씨 사도 되나요?",
+    "2023년 7월 3일 당시에도 먹었는데 석류씨 사도 되나요?",
+    "2023년 7월 3일 당시 금지였대요. 석류씨 사도 되나요?",
+    "2023년 7월 3일 당시 차단됐지만 석류씨 반입해도 되나요?",
+    "2023년 7월 3일 당시 통관이 보류됐다고 들었어요, 석류씨 반입해도 돼요?",
+    "2023년 7월 3일 당시 막혔다는 석류씨 먹어도 되나요?",
+]
+
+
+@pytest.mark.parametrize("question", _BACKGROUND_THEN_PERMISSION)
+def test_that_time_as_background_asks_about_today(question):
+    assert resolve_as_of(question, today=date(2026, 12, 24)) == date(2026, 12, 24)
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "2023년 8월 10일 당시 석류씨 반입해도 되나요?",
+        "2023년 8월 10일 당시에 석류씨를 사도 되는지 궁금했는데 알려 주세요",
+        "2023년 8월 10일 당시 석류씨는 차단 대상이었는데 맞나요?",
+        "2023년 8월 10일 당시 여행 중이었는데 석류씨 반입해도 됐나요?",
+    ],
+)
+def test_that_time_as_the_asked_day_keeps_the_written_date(question):
+    assert resolve_as_of(question, today=date(2026, 12, 24)) == date(2023, 8, 10)

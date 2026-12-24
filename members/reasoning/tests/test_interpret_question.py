@@ -261,3 +261,22 @@ def test_reported_date_keeps_the_model_reading_of_now(question):
 def test_model_reading_of_now_is_not_overridden(question):
     result = interpret_question(question, _parsed_without_time("now"), today=date(2026, 12, 24))
     assert result.as_of == date(2026, 12, 24)
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "2023년 7월 3일 당시에는 막혔는데 석류씨 사도 되나요?",
+        "2023년 7월 3일 당시엔 석류씨가 막혔는데 아직 막혀 있나요?",
+        "2023년 7월 3일 당시 막혔다는 석류씨 요즘은 어때요?",
+    ],
+)
+def test_that_time_as_background_stays_today_when_model_misses_the_time(question):
+    result = interpret_question(question, _parsed_without_time("none"), today=date(2026, 12, 24))
+    assert result.as_of == date(2026, 12, 24)
+
+
+def test_that_time_with_a_past_question_uses_the_written_date_when_model_misses_it():
+    question = "2023년 8월 10일 당시 석류씨는 차단 대상이었는데 맞나요?"
+    result = interpret_question(question, _parsed_without_time("none"), today=date(2026, 12, 24))
+    assert result.as_of == date(2023, 8, 10)
