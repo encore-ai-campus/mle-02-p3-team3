@@ -17,6 +17,7 @@
 - [에이전트별 보고서 초안](sections/)
 - [RAGAS 품질 평가 리포트](ragas_report.md)
 - [Trajectory 디버깅 리포트](trajectory.md)
+- [R1 보류 개선 리포트](r1_improvement_report.md)
 - [키 관리 안내](키_관리_안내.md)
 
 ## 개발 참고
