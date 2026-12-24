@@ -8,9 +8,8 @@ uv sync --locked
 ```
 
 ## 상태
-- 브랜치 `fix/search-risk-signals`, `origin/main` `b90b665` 기준. PR은 만들지 않았다.
+- 브랜치 `fix/search-risk-signals`, `origin/main` `b90b665` 기준.
 - 코드 커밋 `c295822` (`members/search/agent.py`, `tests/test_search_node.py`)와, 그 검토에서 나온 문제를 고친 후속 커밋(이 문서와 함께 커밋).
-- `.vscode/settings.json` 커밋은 원래 PC의 편집기 설정을 옮긴 것이다. 패키지 관리자를 `pip`로 지정해 `uv`와 어긋나므로 PR 전에 빼는 것을 권한다.
 
 ## 고친 것
 | 질문 유형 | 이전 `main` | 지금 |
@@ -39,8 +38,7 @@ uv sync --locked
 
 ## 남은 일
 1. 원천 데이터와 Neo4j가 있는 환경에서 `uv run python -m eval.sweep_ingredients`.
-2. `.vscode/settings.json` 커밋을 PR에서 뺄지 결정.
-3. PR 생성.
+2. PR 리뷰.
 
 ## 알려진 한계
 - 해제 성분의 과보류: `라즈베리 케톤 든 제품 반입되나요? 궁금해요`, `… 함유 제품 문제 없이 살 수 있나요?`, `… 들어간 제품 직구하면 압수되나요?`.
