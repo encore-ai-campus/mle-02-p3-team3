@@ -24,6 +24,8 @@ def _no_real_supervisor_llm(monkeypatch):
     def unavailable(system, summary):
         raise LLMUnavailable("시험에서는 호출하지 않습니다")
 
+    for key in ("LANGFUSE_BASE_URL", "LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY"):
+        monkeypatch.delenv(key, raising=False)  # 화면 시험이 실제 Langfuse로 보내지 않게 합니다
     monkeypatch.setattr(screen, "llm_ask", unavailable)
     from integration import supervisor_policy
 
@@ -608,3 +610,38 @@ def test_confirm_button_keeps_the_asked_period(monkeypatch):
     assert not app.exception
     assert asked[0] == (date(2025, 6, 1), date(2025, 6, 30))
     assert asked[-1] == asked[0]
+
+
+def test_articles_cited_only_as_exclusions_are_not_shown_as_basis():
+    from integration.app import not_basis_nodes
+
+    path = {"node_ids": ["ING-000200", "44조의3①-2", "LAW-FOOD_SANIT-제2조-ALL-20261008", "LAW-PHARM-제2조-ALL-20261112"]}
+
+    assert not_basis_nodes({"paths": [path]}) == {"LAW-FOOD_SANIT-제2조-ALL-20261008"}
+    assert not_basis_nodes({"paths": []}) == set()
+
+
+@pytest.mark.parametrize(("trace", "expected"), [(True, 1), (False, 0)])
+def test_only_the_screen_sends_a_trace(monkeypatch, trace, expected):
+    from integration import app as screen
+
+    sent = []
+
+    class Sink:
+        def send(self, record):
+            sent.append(record.input["question"])
+
+    class Now(screen.Thread):
+        def start(self):
+            self.run()
+
+    monkeypatch.setattr(screen.LangfuseSink, "from_env", classmethod(lambda cls, env=None: Sink()))
+    monkeypatch.setattr(screen, "Thread", Now)
+    empty = {"entities": [], "match_tier": None, "chunks": [], "paths": []}
+    real = supervisor.default_nodes()
+    monkeypatch.setattr(screen, "default_nodes", lambda: {**real, "search": lambda state: {"retrieval": empty}})
+
+    state = screen.ask(QUESTION, None, False, trace=trace)
+
+    assert state["verdict"].status == "HOLD"
+    assert sent == [QUESTION] * expected

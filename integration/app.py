@@ -8,6 +8,7 @@ import re
 import sys
 from datetime import date
 from pathlib import Path
+from threading import Thread
 from typing import Any
 
 # `streamlit run`은 이 파일의 폴더만 import 경로에 넣으므로 저장소 루트를 더합니다.
@@ -29,6 +30,7 @@ from integration.display import (
 )
 from integration.supervisor import build_graph, default_nodes, initial_state
 from integration.supervisor_policy import llm_ask
+from integration.tracing import LangfuseSink, run_traced
 from members.reasoning.agent import INTERPRET_FAILED_MESSAGE
 from members.search.tools.suggest_names import (
     name_in_question,
@@ -36,6 +38,7 @@ from members.search.tools.suggest_names import (
     suggest_for_question,
 )
 from members.verify.tools.check_claims import APPROVED_LINKS_LABEL
+from shared.answer import is_basis_article
 from shared.contracts.schemas import Interpretation
 
 EXAMPLES = (
@@ -88,8 +91,28 @@ def label(node_id: str, names: dict[str, str]) -> str:
     return node_id
 
 
+class BackgroundSink:
+    """기록 전송을 뒤에서 해서 답변이 전송을 기다리지 않게 합니다."""
+
+    def __init__(self, sink: LangfuseSink):
+        self._sink = sink
+
+    def send(self, record: Any) -> None:
+        Thread(target=self._sink.send, args=(record,), daemon=True).start()
+
+
+def run_graph(graph: Any, state: Any, trace: bool) -> dict:
+    """그래프를 실행합니다. `trace`이고 환경 변수에 Langfuse 키가 다 있으면 질문 한 번을 기록 하나로 남깁니다.
+
+    평가도 `ask`를 부르므로 기본은 기록하지 않고, 화면만 `trace=True`로 부릅니다.
+    """
+    sink = LangfuseSink.from_env() if trace else None
+    return graph.invoke(state) if sink is None else run_traced(graph, state, sink=BackgroundSink(sink))
+
+
 def ask_confirmed(
-    question: str, name: str, as_of: date | None, use_llm: bool, product: bool = False, as_of_start: date | None = None
+    question: str, name: str, as_of: date | None, use_llm: bool, product: bool = False, as_of_start: date | None = None,
+    trace: bool = False,
 ) -> dict:
     """사용자가 버튼으로 확인한 성분이나 제품 이름을 해석 결과로 넘겨 처음부터 검사합니다.
 
@@ -111,10 +134,10 @@ def ask_confirmed(
         supervise=True,
         ask=llm_ask if use_llm else None,
     )
-    return graph.invoke(initial_state(question, as_of, read_question=False))
+    return run_graph(graph, initial_state(question, as_of, read_question=False), trace)
 
 
-def ask(question: str, as_of: date | None, use_llm: bool) -> dict:
+def ask(question: str, as_of: date | None, use_llm: bool, trace: bool = False) -> dict:
     """그래프를 한 번 실행합니다. Supervisor는 항상 켜 두고 결정을 `decisions`에 남깁니다.
 
     LLM을 켜면 Supervisor도 LLM이 고르고(실패하면 규칙표), 끄면 규칙표만 씁니다. 끈 실행은 단어 규칙만 쓰고
@@ -138,7 +161,7 @@ def ask(question: str, as_of: date | None, use_llm: bool) -> dict:
         )
     else:
         graph = build_graph(default_nodes(), supervise=True)
-    return graph.invoke(initial_state(question, as_of, read_question=not use_llm))
+    return run_graph(graph, initial_state(question, as_of, read_question=not use_llm), trace)
 
 
 def _get(obj: Any, name: str, default: Any = None) -> Any:
@@ -158,9 +181,22 @@ def show_search_and_decisions(retrieval: Any, decisions: Any) -> None:
             st.caption("결정 기록이 없습니다.")
 
 
-def show_cited_sources(draft: Any) -> None:
+def not_basis_nodes(retrieval: Any) -> set[str]:
+    """경로의 규칙이 제외·면제로만 인용한 조문 버전입니다(예: ①-2의 식품위생법 제2조). 다른 규칙의 근거이면 빼지 않습니다."""
+    basis, excluded = set(), set()
+    for path in _get(retrieval, "paths") or []:
+        nodes = _get(path, "node_ids") or []
+        rules = [node for node in nodes if _RULE_ID.fullmatch(node)]
+        for node in nodes:
+            if rules and _VERSION_ID.fullmatch(node):
+                (basis if any(is_basis_article(rule, node) for rule in rules) else excluded).add(node)
+    return excluded - basis
+
+
+def show_cited_sources(draft: Any, hidden: set[str]) -> None:
     """답변이 인용한 법령 조문의 출처를 누를 수 있는 링크로 보입니다. 답변 문장은 바꾸지 않습니다."""
-    if not (sources := cited_sources(draft)):
+    cited = [e for e in _get(draft, "evidence_path") or [] if not {_get(e, "evidence_id"), _get(e, "node_id")} & hidden]
+    if not (sources := cited_sources({"evidence_path": cited})):
         return
     st.subheader("인용 근거")
     for source in sources:
@@ -323,7 +359,9 @@ def show(state: dict, number: int = 0) -> None:
             folded.setdefault(_get(chunk, "node_id"), []).append(_get(chunk, "evidence_id"))
         else:
             items.append(chunk)
-    sources = [*nodes, *items]  # 이름이 있는 성분·규칙·조문을 먼저 보입니다.
+    hidden = not_basis_nodes(retrieval)
+    # 규칙이 제외·면제로만 인용한 조문은 근거가 아니라서 화면에서 뺍니다. 판정은 바꾸지 않습니다.
+    sources = [item for item in [*nodes, *items] if _get(item, "evidence_id") not in hidden]  # 이름이 있는 성분·규칙·조문을 먼저 보입니다.
     result_tab, source_tab, process_tab = st.tabs(["판정 결과", f"근거 원문 ({len(sources)})", "확인 과정"])
     with result_tab:
         answer_side, path_side = st.columns([3, 2], gap="medium")
@@ -351,7 +389,7 @@ def show(state: dict, number: int = 0) -> None:
             for warning in _get(verdict, "warnings") or []:
                 st.warning(readable(warning, names))
             if answered:
-                show_cited_sources(state.get("draft"))
+                show_cited_sources(state.get("draft"), hidden)
 
         with path_side.container(key=f"result-path-{number}"):
             st.subheader("근거 경로")
@@ -359,7 +397,7 @@ def show(state: dict, number: int = 0) -> None:
             if not paths:
                 st.write("조회된 경로가 없습니다.")
             for position, path in enumerate(paths):
-                node_ids = _get(path, "node_ids")
+                node_ids = [node_id for node_id in _get(path, "node_ids") if node_id not in hidden]
                 theme.show_chain([label(node_id, names) for node_id in node_ids], key=f"chain-{number}-{position}")
                 edge = _get(path, "edge")
                 if edge:
@@ -440,9 +478,9 @@ def page() -> str:
         with st.spinner("국경을 넘기 전에 확인하고 있습니다."):
             if confirmed:
                 question_, name, confirmed_as_of, product, since = confirmed
-                state = ask_confirmed(question_, name, confirmed_as_of, use_llm, product, since)
+                state = ask_confirmed(question_, name, confirmed_as_of, use_llm, product, since, trace=True)
             else:
-                state = ask(question.strip(), as_of, use_llm)
+                state = ask(question.strip(), as_of, use_llm, trace=True)
     except Exception as exc:  # noqa: BLE001 - 접속 주소·키가 화면에 나오지 않게 종류만 보입니다.
         st.error(f"실행하지 못했습니다 ({type(exc).__name__}). 원천 데이터(shared/data/raw)와 환경 변수를 확인해 주세요.")
         return "idle"
