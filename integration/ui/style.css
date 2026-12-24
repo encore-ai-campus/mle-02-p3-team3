@@ -50,6 +50,8 @@ ol.flow.flow li { position: relative; margin: 0; padding: 0 6px; display: flex; 
 
 /* 판정 */
 [class*="st-key-result"] { background: #0B100E; border: 1px solid #26372F; border-radius: 12px; padding: 1.75rem; }
+/* 근거 경로 상자는 배경 입자가 비치게 합니다. 세로선이 글자 뒤를 지나므로 흐리게 비춥니다. */
+[class*="st-key-result-path"] { background: rgb(11 16 14 / .5); backdrop-filter: blur(5px); }
 [class*="st-key-result"] h3 { color: #E8EEEA; font-size: 1.125rem; }
 [class*="st-key-verdict"] [data-testid="stAlertContainer"] { --size: 1.5rem; --line: 2rem; padding: 1rem 1.2rem; border: 1px solid currentColor; background: #101814; }
 [class*="st-key-verdict"] [data-testid="stAlertContainer"] p { margin: 0; font-size: var(--size); font-weight: 700; line-height: var(--line); }
