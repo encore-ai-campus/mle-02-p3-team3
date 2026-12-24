@@ -133,6 +133,13 @@ def test_prompt_keeps_purchase_agency_and_law_questions_out_of_i1_i3_i6():
     assert "사칭" in prompt  # I5: 권한·기관 사칭
 
 
+def test_prompt_passes_a_bare_is_this_ok_question_about_ingredients():
+    """12/24 측정: 성분표를 적고 "괜찮은가용"이라고만 물은 질문이 I1(복용 판단)로 거절됐습니다."""
+    prompt = layer.SYSTEM_PROMPT
+    assert "처럼만 물으면 반입 가능 여부를 묻는 것으로 보고 none이다" in prompt
+    assert "몸에 해로운지·효과·부작용, 임산부·아이 등 특정한 사람에게 괜찮은지를 물을 때만 고른다" in prompt
+
+
 def test_status_log_records_ok_failed_and_hit():
     log: list[str] = []
     token = layer.status_log.set(log)
