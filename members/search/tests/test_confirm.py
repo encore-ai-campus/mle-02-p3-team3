@@ -96,6 +96,25 @@ def test_unknown_name_left_over_blocks_a_not_listed_answer(monkeypatch):
     assert confirmed_search(state, ["ING-000001"], [])["retrieval"].unmatched_mentions == ["미지물질"]
 
 
+def test_listed_name_missed_by_both_llm_steps_blocks_a_not_listed_answer(monkeypatch):
+    """해석과 Supervisor가 모두 다른 목록 성분을 놓쳐도 코드가 찾아, 해제 성분만 보고 '대상 아님'으로 답하지 않습니다."""
+    _paths(monkeypatch, valid_to=date(2024, 1, 1))
+    state = _state("멜라토닌 말고 요힘빈은 반입되나요?", included=["멜라토닌"])
+    assert confirmed_search(state, ["ING-000001"], [])["retrieval"].unmatched_mentions == ["요힘빈"]
+
+
+@pytest.mark.parametrize(
+    ("question", "read"),
+    [
+        ("요힘빈 뺀 멜라토닌 젤리 되나요?", {"included": ["멜라토닌"], "excluded": ["요힘빈"]}),
+        ("멜라토닌(melatonin) 젤리 되나요?", {"included": ["멜라토닌"]}),
+    ],
+)
+def test_excluded_name_or_another_spelling_is_not_a_missed_name(monkeypatch, question, read):
+    _paths(monkeypatch, valid_to=date(2024, 1, 1))
+    assert confirmed_search(_state(question, **read), ["ING-000001"], [])["retrieval"].unmatched_mentions == []
+
+
 def test_unknown_name_does_not_hide_an_active_designation(monkeypatch):
     _paths(monkeypatch)
     state = _state("멜라토닌이랑 미지물질 든 거", included=["멜라토닌"])
