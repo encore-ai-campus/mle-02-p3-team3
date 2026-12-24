@@ -20,8 +20,11 @@ from members.verify.tools.timeline import is_active
 from shared.contracts.schemas import Interpretation, RetrievalResult
 
 MAX_CANDIDATES = 10
-# "같은 이유로"나 영어 문장의 "on the list"는 다른 물질 이름이 아닙니다. "○○ sulfate"도 지나가므로 그것은 LLM이 걸러야 합니다.
-_PLAIN_NEXT = re.compile(r"[^0-9a-z가-힣]*(?:같은|[a-z]+)(?![0-9a-z가-힣])")
+# "같은 이유로"나 영어 문장의 "on the list"는 다른 물질 이름이 아닙니다. sulfate·hydrochloride 같은 염·유도체 이름은 뺍니다.
+_PLAIN_NEXT = re.compile(
+    r"[^0-9a-z가-힣]*(?!(?:[a-z]*(?:ate|ide)|hcl|extract|ester|salt|derivatives?|analog(?:ue)?s?)(?![a-z]))"
+    r"(?:같은|[a-z]+)(?![0-9a-z가-힣])"
+)
 
 
 class Candidate(NamedTuple):

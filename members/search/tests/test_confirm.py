@@ -140,6 +140,10 @@ def test_unapproved_product_ingredient_keeps_the_hold():
         "멜라토닌 유도체 되나요?",
         "멜라토닌 같은 성분 되나요?",
         "melatonin free 젤리 되나요?",
+        "멜라토닌 sulfate 되나요?",
+        "melatonin hydrochloride allowed?",
+        "melatonin HCl 되나요?",
+        "melatonin extract 되나요?",
     ],
 )
 def test_name_with_a_risk_signal_is_barred(text):
