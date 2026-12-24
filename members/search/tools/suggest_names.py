@@ -164,7 +164,7 @@ def names_listed_ingredient(question: str, resolver: EntityResolver) -> bool:
 def is_released(name: str, resolver: EntityResolver) -> bool:
     """지정이 해제된 성분의 이름인지 봅니다(원천의 목록 상태 N).
 
-    해제 성분은 잘못 확정하면 "반입차단 목록에 해당 없음"이 나가므로, 화면이 확인 버튼을 두지 않습니다.
+    해제 성분은 잘못 확정하면 "반입차단 목록에 해당 없음"이 나가므로, 화면이 해제 이력과 안내의 범위를 함께 적습니다.
     """
     key = normalize_name(name)
     return any(
@@ -172,6 +172,21 @@ def is_released(name: str, resolver: EntityResolver) -> bool:
         for entity_id, ingredient in resolver.ingredients.items()
         if _keys(resolver).get(key) == entity_id
     )
+
+
+def released_dates(name: str) -> tuple[str, str] | None:
+    """해제된 성분의 (지정일, 해제일)입니다. 해제 성분이 아니거나 날짜나 원천 파일이 없으면 None입니다."""
+    from members.search import agent
+
+    try:
+        resolver = agent._resolver()
+    except (OSError, ValueError):
+        return None
+    if not is_released(name, resolver):
+        return None
+    row = resolver.ingredients[_keys(resolver)[normalize_name(name)]]
+    dates = row.get("designated_at"), row.get("released_at")
+    return dates if all(dates) else None
 
 
 def name_in_question(question: str) -> tuple[str | None, bool, bool]:

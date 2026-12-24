@@ -490,16 +490,52 @@ def test_blocked_answer_shows_names_and_why(monkeypatch):
     assert "ING-" not in answer
 
 
-def test_released_ingredient_gets_no_confirm_button(monkeypatch):
+def _released_app(monkeypatch, search, as_of=None):
     from members.search.tools import suggest_names
 
     monkeypatch.setattr(suggest_names, "name_in_question", lambda question: ("라즈베리 케톤", True, True))
+    monkeypatch.setattr(suggest_names, "released_dates", lambda name: ("2023-07-03", "2024-04-15"))
     monkeypatch.setattr(suggest_names, "suggest_for_question", lambda question: [])
-    empty = {"entities": [], "match_tier": None, "chunks": [], "paths": []}
-    app = _run(monkeypatch, lambda state: {"retrieval": empty})
+    real = supervisor.default_nodes()
+    monkeypatch.setattr(supervisor, "default_nodes", lambda: {**real, "search": search})
+    app = AppTest.from_file(APP, default_timeout=30).run()
+    app.text_input[0].set_value("라즈베리 케톤 들어간 영양제 사도 돼요?")
+    if as_of:
+        app.date_input[0].set_value(as_of)
+    next(b for b in app.button if b.label == "확인").click().run()
+    assert not app.exception
+    return app
 
-    assert not [b for b in app.button if b.label.endswith("성분으로 확인하기")]
-    assert any("지정이 해제된 성분" in i.value for i in app.info)
+
+def test_released_ingredient_shows_its_history_but_keeps_the_hold(monkeypatch):
+    empty = {"entities": [], "match_tier": None, "chunks": [], "paths": []}
+    app = _released_app(monkeypatch, lambda state: {"retrieval": empty})
+
+    assert [w.value for w in app.warning] == ["보류 (확정하지 않음)"] and not app.success
+    assert any("그 성분만 물으신 것인지 확실하지 않아" in t.value for t in app.text)
+    assert not any("성분명을 확인하지 못했습니다" in t.value for t in app.text)
+    guidance = next(i.value for i in app.info if "라즈베리 케톤" in i.value)
+    assert "2023-07-03" in guidance and "2024-04-15에 해제" in guidance
+    assert "라즈베리 케톤 성분에만 해당" in guidance and "다른 원료" in guidance
+    assert "해제되기 전 날짜" not in guidance
+
+
+@pytest.mark.parametrize(("as_of", "warned"), [(date(2024, 4, 15), True), (date(2024, 4, 16), False)])
+def test_released_ingredient_button_checks_that_ingredient_on_the_same_date(monkeypatch, as_of, warned):
+    asked = []
+
+    def search(state):
+        included = state["interpretation"].included if state.get("interpretation") else []
+        asked.append((state["question"], included, state["as_of"]))
+        return {"retrieval": {"entities": [], "match_tier": None, "chunks": [], "paths": []}}
+
+    app = _released_app(monkeypatch, search, as_of)
+    # 해제일 당일까지는 지정 중이라, 그날까지를 물으면 해제 이력만 보고 넘기지 않게 알립니다.
+    assert any("해제되기 전 날짜" in i.value for i in app.info) is warned
+    next(b for b in app.button if b.label == "라즈베리 케톤 성분만 확인하기").click().run()
+
+    assert not app.exception
+    assert asked[-1] == ("라즈베리 케톤 반입되나요?", ["라즈베리 케톤"], as_of)
 
 
 def test_date_input_is_tucked_away_and_still_passed_on(monkeypatch):
