@@ -276,7 +276,15 @@ def test_that_time_as_background_stays_today_when_model_misses_the_time(question
     assert result.as_of == date(2026, 12, 24)
 
 
-def test_that_time_with_a_past_question_uses_the_written_date_when_model_misses_it():
-    question = "2023년 8월 10일 당시 석류씨는 차단 대상이었는데 맞나요?"
+@pytest.mark.parametrize(
+    "question",
+    [
+        "2023년 8월 10일 당시 석류씨는 차단 대상이었는데 맞나요?",
+        "2023년 8월 10일 당시 석류씨 막혔다는 게 사실인가요?",
+        "2023년 8월 10일 당시 석류씨가 차단이었는지 알려 주세요",
+        "2023년 8월 10일 당시 기준으로 막혔는데 석류씨 사도 되나요?",
+    ],
+)
+def test_that_time_with_a_past_question_uses_the_written_date_when_model_misses_it(question):
     result = interpret_question(question, _parsed_without_time("none"), today=date(2026, 12, 24))
     assert result.as_of == date(2023, 8, 10)
