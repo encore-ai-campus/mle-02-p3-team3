@@ -179,12 +179,12 @@ class FollowUp(NamedTuple):
 def follow_up(question: str, read: Any, since: str, resolver: EntityResolver) -> FollowUp | None:
     """질문에 목록 이름의 앞부분만 적혀 있으면 되물을 성분 하나를 고릅니다. 확정하지 않습니다.
 
-    `since`(묻는 날짜나 기간의 시작일)에 지정 중인 성분만 묻습니다. 잘못 "예"라고 답해도 "차단 대상 아님"이 나가지 않습니다.
+    `since`(묻는 날짜나 기간의 시작일)에 지정 중인 성분만 묻습니다. 해제 성분이나 지정 전 날짜는 "차단 대상 아님"으로 이어질 수 있습니다.
     """
     if named_ingredient(question, resolver):
         return None
     keys = _keys(resolver)
-    found: dict[str, tuple[float, str]] = {}  # 성분 ID -> (목록 이름 중 적은 비율, 적은 말)
+    found: dict[str, str] = {}  # 성분 ID -> 이름의 앞부분으로 적은 말
     for token in _TOKEN.findall(question):
         particle = next((item for item in _PARTICLES if token.endswith(item)), "")
         for written in {token, token.removesuffix(particle)}:
@@ -193,24 +193,30 @@ def follow_up(question: str, read: Any, since: str, resolver: EntityResolver) ->
                 continue
             for key, entity_id in keys.items():
                 if key.startswith(start):
-                    found[entity_id] = max(found.get(entity_id, (0.0, "")), (len(start) / len(key), written))
+                    found[entity_id] = max(found.get(entity_id, ""), written, key=len)
     if len(found) != 1:
         return None
-    entity_id, (ratio, written) = found.popitem()
+    entity_id, written = found.popitem()
     row = resolver.ingredients[entity_id]
-    listed = row["source_listing_status"] == "Y" and (row.get("designated_at") or "9999") <= since
-    if ratio < MIN_FOLLOW_UP_RATIO or not listed:
+    if row["source_listing_status"] != "Y" or (row.get("designated_at") or "9999") > since:
         return None
-    name = _registered_name(entity_id, resolver)
+    name, name_en = _registered_name(entity_id, resolver), (row.get("name_en") or "").strip()
+    # 화면에 보이는 이름으로만 묻습니다. 별칭("꼭두서니과")의 앞부분이면 다른 원료를 물은 것일 수 있습니다.
+    start = normalize_name(written)
+    shown = [key for text in (display_name(name), name_en) if (key := normalize_name(text)).startswith(start)]
+    if not shown or len(start) < MIN_FOLLOW_UP_RATIO * min(map(len, shown)):
+        return None
     before = Interpretation.model_validate(read or {})
     names = {
         field: [text.replace(written, name) for text in getattr(before, field)]
         for field in ("included", "unclear", "excluded", "products")
     }
     names["included"] = list(dict.fromkeys([name, *names["included"]]))
+    # 차단 이유를 물었으면(basis) 그대로 답합니다. 성분이 확인되므로 law·unclear는 더 이상 맞지 않습니다.
+    question_type = "basis" if before.question_type == "basis" else "status"
     asked = FollowUp(
-        written, name, (row.get("name_en") or "").strip(), question.replace(written, name),
-        before.model_copy(update={**names, "question_type": "status"}),
+        written, name, name_en, question.replace(written, name),
+        before.model_copy(update={**names, "question_type": question_type}),
     )
     return asked if _settles(asked, entity_id, resolver) else None
 

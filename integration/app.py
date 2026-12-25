@@ -295,7 +295,10 @@ def answer_follow_up(asked: FollowUp, as_of: Any, as_of_start: Any, reply: str |
 def show_follow_up(asked: FollowUp, as_of: Any, as_of_start: Any) -> None:
     """목록의 이름과 조금 다르게 적은 성분을 한 번 되묻습니다. 답하기 전에는 확정하지 않습니다."""
     name_en = f" ({asked.name_en})" if asked.name_en else ""
-    st.info(f"적으신 이름은 '{asked.written}'입니다. 목록에 있는 **{asked.name}**{name_en} 성분을 물으신 건가요?")
+    st.info(
+        f"목록에서 앞부분이 '{asked.written}'인 이름은 **{asked.name}**{name_en} 하나입니다. 이 성분을 물으신 건가요?\n\n"
+        "종이나 부위가 다르면 '아니요'를 골라 주세요."
+    )
     with st.container(horizontal=True, gap="small"):
         for reply in REPLIES:
             st.button(reply, key=f"follow-up-{reply}", on_click=answer_follow_up, args=(asked, as_of, as_of_start, reply))

@@ -194,13 +194,17 @@ def test_products_that_cannot_be_told_apart_or_asked_as_ingredient_are_not_sugge
 
 def _follow_up_resolver():
     rows = [
-        {"RAW_IRDNT_NM": name, "RAW_IRDNT_ENG_NM": name_en, "APPN_RELS_DVS": status, "APPN_DT": "2023-07-03"}
-        for name, name_en, status in [
-            ("테르미날리아 아르주나", "Terminalia arjuna", "Y"),
-            ("구연산실데나필", "Sildenafil citrate", "Y"),
-            ("플루티카손 프로피오네이트", "Fluticasone propionate", "Y"),
-            ("플루티카손 프로에이트", "Fluticasone furoate", "Y"),
-            ("라즈베리 케톤", "Raspberry ketone", "N"),
+        {
+            "RAW_IRDNT_NM": name, "RAW_IRDNT_ENG_NM": name_en, "RAW_IRDNT_ETC_NM": other,
+            "APPN_RELS_DVS": status, "APPN_DT": "2023-07-03",
+        }
+        for name, name_en, other, status in [
+            ("테르미날리아 아르주나", "Terminalia arjuna", "", "Y"),
+            ("구연산실데나필", "Sildenafil citrate", "", "Y"),
+            ("플루티카손 프로피오네이트", "Fluticasone propionate", "", "Y"),
+            ("플루티카손 프로에이트", "Fluticasone furoate", "", "Y"),
+            ("라즈베리 케톤", "Raspberry ketone", "", "N"),
+            ("파극천", "Morinda officinalis", "꼭두서니과", "Y"),
         ]
     ]
     id_map = {
@@ -226,6 +230,7 @@ def test_follow_up_finds_the_listed_name_that_starts_with_the_written_word(writt
         "테르미날리아 없는 차는 직구 되나요?",
         "테르미날리아 추출물 직구 되나요?",
         "구연산 직구 되나요?",  # 흔한 첨가물이고 목록 이름의 앞 세 글자일 뿐입니다
+        "꼭두서니 직구 되나요?",  # 화면에 보이지 않는 별칭(꼭두서니과)의 앞부분이고 다른 원료입니다
         "플루티카손 직구 되나요?",  # 두 성분의 앞부분입니다
         "라즈베리 직구 되나요?",  # 해제 성분은 "차단 대상 아님"으로 이어집니다
         "테르미날리아 아르주나 직구 되나요?",  # 이름을 다 적었으면 기존 확인 버튼이 맡습니다
@@ -253,3 +258,11 @@ def test_follow_up_is_not_asked_before_the_designation_date():
 def test_follow_up_keeps_what_the_interpretation_left_unsettled(read):
     question = "테르미날리아랑 엘더베리 같이 든 차 되나요?"
     assert follow_up(question, read, "2026-12-25", _follow_up_resolver()) is None
+
+
+@pytest.mark.parametrize(("asked", "kept"), [("basis", "basis"), ("status", "status"), ("law", "status"), ("unclear", "status")])
+def test_follow_up_keeps_a_question_about_the_reason(asked, kept):
+    read = Interpretation(included=["테르미날리아"], question_type=asked)
+    found = follow_up("테르미날리아는 왜 차단됐나요?", read, "2026-12-25", _follow_up_resolver())
+
+    assert found.interpretation.question_type == kept
