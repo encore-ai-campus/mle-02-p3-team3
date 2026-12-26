@@ -461,7 +461,14 @@ def show(state: dict, number: int = 0) -> None:
         status == "HOLD"
         and "R1" in reasons
         and text != INTERPRET_FAILED_MESSAGE
-        and (name_in_question(question := state.get("question") or "")[2] or names_beside_released(question)[1])
+        and names_beside_released(state.get("question") or "")[1]
+    ):
+        text = "질문에 다른 성분 이름도 보여, 그 성분이 제품에 들어 있는지 확인할 때까지 판정을 보류했습니다."
+    elif (
+        status == "HOLD"
+        and "R1" in reasons
+        and text != INTERPRET_FAILED_MESSAGE
+        and name_in_question(state.get("question") or "")[2]
     ):
         # 바로 아래에 그 성분의 해제 이력을 보여 주므로 "성분명을 확인하지 못했습니다"와 어긋나지 않게 합니다.
         text = "해제된 성분의 이름은 찾았지만, 그 성분만 물으신 것인지 확실하지 않아 판정을 보류했습니다."

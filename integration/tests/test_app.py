@@ -714,6 +714,7 @@ def test_listed_name_beside_a_released_one_is_asked_back(monkeypatch, button, na
 
     assert [w.value for w in app.warning] == ["보류 (확정하지 않음)"] and not app.success
     assert any("**석류피**" in i.value and "들어 있나요?" in i.value for i in app.info)
+    assert any("들어 있는지 확인할 때까지" in t.value for t in app.text)  # 보류한 이유가 아래에서 묻는 말과 같아야 합니다
     next(b for b in app.button if b.label == button).click().run()
     assert not app.exception
     assert asked[-1][:2] == (f"{name} 반입되나요?", [name])
@@ -732,6 +733,7 @@ def test_clearly_written_name_beside_a_released_one_is_asked_back_too(monkeypatc
 
     assert [w.value for w in app.warning] == ["보류 (확정하지 않음)"]
     assert any("**석류피**" in i.value and "들어 있나요?" in i.value for i in app.info) is asked_back
+    assert any("들어 있는지 확인할 때까지" in t.value for t in app.text) is asked_back
     assert any("한 번에 한 성분씩" in t.value for t in app.text) is not asked_back
 
 
