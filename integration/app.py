@@ -36,6 +36,7 @@ from members.search.tools.suggest_names import (
     FollowUp,
     follow_up_for_question,
     name_in_question,
+    names_beside_released,
     products_for_question,
     released_dates,
     suggest_for_question,
@@ -356,9 +357,31 @@ def show_released_scope(retrieval: Any, names: dict[str, str]) -> None:
         )
 
 
+def show_names_beside(names: list[tuple[str, str]], question: str, state: dict) -> None:
+    """해제 성분과 함께 적힌 목록 이름이 제품에 든 성분인지 되묻습니다. 누르기 전에는 보류 그대로입니다."""
+    st.info(
+        f"질문에 목록의 다른 성분으로 읽히는 말이 있습니다: **{', '.join(shown for shown, _ in names)}**. "
+        "이 성분도 제품에 들어 있나요?\n\n"
+        "들어 있으면 아래 버튼으로 그 성분부터 확인해 주세요. 다른 뜻으로 적으신 말이면 누르지 않아도 됩니다."
+    )
+    for shown, name in names:
+        st.button(
+            f"{shown} 성분으로 확인하기",
+            key=f"beside-{question}-{name}",
+            on_click=confirm_name,
+            args=(name, state.get("as_of"), False, state.get("as_of_start")),
+        )
+
+
 def show_name_guidance(state: dict, typo_hint: list[str], asked: FollowUp | None = None) -> None:
     """성분 미확인(R1) 보류에 다음에 할 일을 안내합니다. 판정은 바꾸지 않습니다."""
     question = state.get("question") or ""
+    released_name, beside = names_beside_released(question)
+    if beside:
+        show_names_beside(beside, question, state)
+        if released_name:
+            show_released_guidance(released_name, question, state)
+        return
     name, listed, released = name_in_question(question)
     if name and released:
         show_released_guidance(name, question, state)
@@ -436,7 +459,7 @@ def show(state: dict, number: int = 0) -> None:
         status == "HOLD"
         and "R1" in reasons
         and text != INTERPRET_FAILED_MESSAGE
-        and name_in_question(state.get("question") or "")[2]
+        and (name_in_question(question := state.get("question") or "")[2] or names_beside_released(question)[1])
     ):
         # 바로 아래에 그 성분의 해제 이력을 보여 주므로 "성분명을 확인하지 못했습니다"와 어긋나지 않게 합니다.
         text = "해제된 성분의 이름은 찾았지만, 그 성분만 물으신 것인지 확실하지 않아 판정을 보류했습니다."

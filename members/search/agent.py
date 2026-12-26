@@ -642,32 +642,30 @@ def _index_search(question: str, mode: str) -> list[Evidence] | None:
 
 # 다른 성분과 이어 적은 자리입니다. 조사와 달리 _NAME_PARTICLE이 받지 않아, 남은 이름을 찾을 때만 더합니다.
 _JOINED_NEXT = re.compile(r"[\-‐‑‒–—―−·ㆍ]|처럼|같은|보다")
-# 한 글자 이름("은"·"디")은 조사나 다른 말("비타민 디")일 수 있어, 질문 맨 앞이거나 성분을 나열하는 기호가 바로 붙을 때만 셉니다.
+# 조사("지금은")나 다른 말("비타민 디")에 늘 나오는 이름입니다. 질문 맨 앞이거나 성분을 나열하는 기호가 바로 붙을 때만 셉니다.
+_COMMON_SYLLABLES = frozenset({"은", "디"})
 _LISTED_NEXT = re.compile(r"[+·ㆍ&/]")
-# 이 길이부터는 뒤에 무엇이 붙어도("요힘빈이고"·"CBDoil") 셉니다. "PEA"와 "peach"처럼 겹치는 말도 보류되지만, 놓치면 "차단 대상 아님"이 됩니다.
-# 두 글자 이름은 다른 말의 앞부분("대마도"·"도인지")과 자주 겹쳐 넓히지 않습니다.
-_LONG_NAME = 3
 
 
 def _stands_alone(name: str, before: str, after: str) -> bool:
-    """이름이 다른 낱말의 일부가 아닌지 봅니다. 놓친 이름을 보류할 때만 쓰므로 확정할 때(_clearly_named)보다 넓게 셉니다."""
+    """놓친 이름으로 셀 자리인지 봅니다. 보류할 때만 쓰므로 확정할 때(_clearly_named)보다 넓게 셉니다.
+
+    앞뒤에 붙는 말은 끝이 없어 가리지 않습니다("대마추출물"·"유기농크라톰"). "대마도"처럼 글자만 겹친 말도 보류되지만,
+    화면에서 되물으면 됩니다. 놓치면 "차단 대상 아님"이 됩니다.
+    """
+    if name not in _COMMON_SYLLABLES:
+        return True
     if re.search(r"[0-9a-z가-힣_]$", before):
         return False
-    if len(name) >= _LONG_NAME:
-        return True
     if not (_NAME_PARTICLE.match(after) or _JOINED_NEXT.match(after)):
         return False
-    return (
-        len(name) > 1
-        or not re.search(r"[0-9a-z가-힣]", before)
-        or bool(_LISTED_NEXT.match(after))
-    )
+    return not re.search(r"[0-9a-z가-힣]", before) or bool(_LISTED_NEXT.match(after))
 
 
 def _unconfirmed_listed_names(
     question: str, confirmed: set[str], resolver: EntityResolver
 ) -> dict[str, set[str]]:
-    """질문에 독립된 낱말로 적혀 있는데 확정하지 않은 목록 이름과 그 성분 ID입니다.
+    """질문에 적혀 있는데 확정하지 않은 목록 이름과 그 성분 ID입니다.
 
     보류 신호로만 쓰고 확정에는 쓰지 않습니다. 괄호 앞 이름("후박(껍질)"의 "후박")도 보므로 다른 부위일 수 있습니다.
     """
