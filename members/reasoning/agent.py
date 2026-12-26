@@ -65,6 +65,7 @@ def law_writer_node(state: GraphState, write: LawWriter | None = None) -> dict:
     `write`가 없으면 쓸 설명이 없는 빈 초안을 냅니다. law 관문(Gate 2)은 이를 "근거 없음" 보류(R2)로 닫으므로
     LLM Writer가 붙기 전에도 law 질문이 인용 없는 답으로 나가지 않습니다. 답변 조립은 관문이 L8로 대조하는
     `compose_law_answer`와 같은 함수를 씁니다. 인용 구절(`quote`)은 Writer가 구간만 고르고 코드가 원문에서 자릅니다.
+    질문이 조문에 없는 호를 지목하면 `write`를 부르지 않고 코드가 없다고 답합니다.
     """
     raw_as_of = state.get("as_of")
     as_of = date.fromisoformat(raw_as_of) if isinstance(raw_as_of, str) else raw_as_of or date.today()
@@ -73,15 +74,19 @@ def law_writer_node(state: GraphState, write: LawWriter | None = None) -> dict:
 
     empty = {"draft": Draft(answer=compose_law_answer([], {}), claims=[], evidence_path=[], as_of_used=as_of)}
     raw_retrieval = state.get("retrieval")
-    if write is None or raw_retrieval is None:
-        return empty
-    retrieval = RetrievalResult.model_validate(raw_retrieval)
-    claims = write(state, retrieval, as_of)
-    if not claims:
+    if raw_retrieval is None:
         return empty
     from members.verify.tools.check_law import law_chunks
 
+    from .tools.write_law import missing_item_claims
+
+    retrieval = RetrievalResult.model_validate(raw_retrieval)
     chunks = {e.evidence_id: e for e in law_chunks(retrieval)}
+    claims = missing_item_claims(state.get("question") or "", list(chunks.values()))
+    if not claims and write is not None:
+        claims = write(state, retrieval, as_of)
+    if not claims:
+        return empty
     cited = list(dict.fromkeys(i for c in claims for i in c.evidence_ids if i in chunks))
     return {
         "draft": Draft(
