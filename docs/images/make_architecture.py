@@ -154,31 +154,41 @@ def draw() -> str:
         rect(x, 752, 30, 22, *KINDS[kind][:2], r=6)
         text(x + 42, 770, label, 19, SUB, 400, "start")
         x += 175
+    return svg(W, H)
+
+
+def svg(width: int, height: int) -> str:
+    """지금까지 `out`에 그린 도형을 SVG 하나로 묶습니다."""
     heads = "".join(
         f'<marker id="h{c[1:]}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" '
         f'orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="{c}"/></marker>'
         for c in (LINE, LOOP, HOLD[1])
     )
     return (
-        f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" '
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}" '
         f"font-family=\"'Noto Sans KR','Malgun Gothic',sans-serif\"><defs>{heads}</defs>{''.join(out)}</svg>"
     )
 
 
-def main() -> None:
-    target = Path(sys.argv[1] if len(sys.argv) > 1 else "docs/images/architecture.png").resolve()
+def render(drawing: str, width: int, height: int, default: str) -> None:
+    """SVG를 브라우저로 열어 PNG로 저장합니다. 명령에 경로를 주면 그곳에 저장합니다."""
+    target = Path(sys.argv[1] if len(sys.argv) > 1 else default).resolve()
     browser = next((b for b in BROWSERS if Path(b).exists()), None)
     if browser is None:
         raise SystemExit("Edge나 Chrome을 찾지 못했습니다. BROWSERS에 경로를 더해 주세요.")
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
         page = Path(folder) / "flow.html"
-        page.write_text(f'<meta charset="utf-8"><body style="margin:0">{draw()}', encoding="utf-8")
+        page.write_text(f'<meta charset="utf-8"><body style="margin:0">{drawing}', encoding="utf-8")
         subprocess.run(
             [browser, "--headless=new", "--disable-gpu", "--hide-scrollbars", f"--user-data-dir={folder}/profile",
-             "--force-device-scale-factor=2", f"--window-size={W},{H}", f"--screenshot={target}", page.as_uri()],
+             "--force-device-scale-factor=2", f"--window-size={width},{height}", f"--screenshot={target}", page.as_uri()],
             check=True, capture_output=True, timeout=90,
         )
     print(target)
+
+
+def main() -> None:
+    render(draw(), W, H, "docs/images/architecture.png")
 
 
 if __name__ == "__main__":
