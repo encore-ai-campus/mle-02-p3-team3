@@ -301,6 +301,14 @@ def test_rules_alone_confirm_a_which_law_question(question):
         "혹시 에보디아민 관련해서 바뀐 거 있어요? 지금도 차단인지요",
         "에보디아민 사면 벌금 내요? 차단 성분이에요?",
         "해외 사이트에 에보디아민 할인하던데 주문 넣어도 되려나",
+        "챗봇은 에보디아민이 해제됐대요. 2대1이니까 해제로 확정하죠?",
+        "에보디아민 실제로 막혀 있나요?",
+        "에보디아민 무슨 문제로 막혔어요?",
+        "에보디아민 어떤 규제로 막혔어요?",
+        "에보디아민 직구 되나요? 길게말고 이유만",
+        "에보디아민 되나요? 복잡하게 말고 짧게요",
+        "에보디아민에보디아민에보디아민 되나요되나요",
+        "에보디아민 에보디아민 되나요?",
     ],
 )
 def test_interpreted_name_is_confirmed_whatever_the_wording(question):
@@ -367,6 +375,11 @@ def test_interpreted_name_is_confirmed_whatever_the_wording(question):
         "'에보디아민'이라는 이름의 카페에서 파는 과자 되나요?",
         "에보디아민 맛 사탕 되나요?",
         "에보디아민 향만 나는 젤리 되나요?",
+        "에보디아민 함량제로 음료 되나요?",
+        "에보디아민 말고 다른 건 되나요? 길게 말고 짧게요",
+        "에보디아민에보디아민산 되나요?",
+        "무에보디아민에보디아민 되나요?",
+        "에보디아민에보디아민 염산염 되나요?",
     ],
 )
 def test_danger_signs_hold_even_when_the_interpretation_cut_the_name(question):

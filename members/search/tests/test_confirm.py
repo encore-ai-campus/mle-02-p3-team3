@@ -150,6 +150,7 @@ def test_unapproved_product_ingredient_keeps_the_hold():
         "멜라토닌 빠진 제품은요?",
         "멜라토닌 성분이 빠졌나요?",
         "멜라토닌 이제 없는 제품인데 되나요?",
+        "멜라토닌 함량제로 젤리 되나요?",
     ],
 )
 def test_name_with_a_risk_signal_is_barred(text):
@@ -176,6 +177,9 @@ def test_name_with_a_risk_signal_is_barred(text):
         "멜라토닌 차단 성분에서 빠졌나요?",
         "멜라토닌 목록에서 없어졌나요?",
         "멜라토닌 차단 목록에 이제 없죠?",
+        "멜라토닌 해제로 확정하죠?",
+        "멜라토닌 되나요? 길게말고 이유만",
+        "멜라토닌멜라토닌멜라토닌 되나요되나요",
     ],
 )
 def test_everyday_wording_is_still_confirmable(text):

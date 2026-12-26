@@ -113,6 +113,17 @@ def name_candidates(name: str) -> tuple[str, ...]:
     return (name, stripped) if stripped and stripped != name else (name,)
 
 
+# 이름 뒤에 적힌 함량은 이름이 아닙니다. "0mg"은 들어 있지 않다는 말일 수 있어 떼지 않습니다.
+_DOSE_TAIL = re.compile(
+    r"\s*(?=[\d.,]*[1-9])\d[\d,]*(?:\.\d+)?\s*(?:mg|mcg|[μµu]g|㎎|㎍|g|iu|밀리그램|그램)$", re.IGNORECASE
+)
+
+
+def _without_dose(name: str) -> str:
+    """"Evodiamine 50mg" → "Evodiamine". 함량만 적혀 있으면 그대로 둡니다."""
+    return _DOSE_TAIL.sub("", name.strip()) or name
+
+
 def _norm(text: str) -> str:
     return "".join(unicodedata.normalize("NFKC", text).casefold().split())
 
@@ -145,12 +156,13 @@ def interpret_question(question: str, parse: Parse, as_of: date | None = None, t
     included, unclear, excluded = [], [], []
     for mention in parsed.ingredients:
         in_question = bool(mention.text.strip()) and _norm(mention.text) in _norm(question)
+        name = _without_dose(mention.text)
         if mention.use == "제외":
-            excluded.append(mention.text)
+            excluded.append(name)
         elif mention.use == "포함" and in_question:
-            included.append(mention.text)
+            included.append(name)
         else:  # 불분명이거나 질문에 없는 글자를 만들어 낸 경우
-            unclear.append(mention.text)
+            unclear.append(name)
 
     products = tuple(name for p in parsed.products if (name := _GENERIC_NOUNS.sub("", p.strip()).strip())
                      and name not in ("제품", "캡슐", "젤리", "식품"))

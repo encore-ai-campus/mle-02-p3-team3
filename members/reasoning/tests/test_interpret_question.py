@@ -84,6 +84,27 @@ def test_name_not_written_in_the_question_is_not_confirmed():
     assert result.unclear == ("에보디아민",)
 
 
+@pytest.mark.parametrize(
+    ("text", "name"),
+    [("Evodiamine 50mg", "Evodiamine"), ("에보디아민 2.5 g", "에보디아민"), ("5-HTP 200mg", "5-HTP"), ("비타민 D3 1,000IU", "비타민 D3")],
+)
+def test_dose_written_after_a_name_is_not_part_of_the_name(text, name):
+    assert run(f"성분표에 {text} 있어요 괜찮나요?", ingredients=[(text, "포함")]).included == (name,)
+
+
+@pytest.mark.parametrize("text", ["에보디아민 0mg", "에보디아민 0.0 g", "에보디아민 98%", "Evodiamine 19-acetate", "50mg"])
+def test_zero_dose_and_other_numbers_stay_in_the_name(text):
+    """"0mg"은 들어 있지 않다는 말일 수 있어, 떼면 그 성분으로 확정될 수 있습니다."""
+    assert run(f"성분표에 {text} 있어요 괜찮나요?", ingredients=[(text, "포함")]).included == (text,)
+
+
+def test_dose_is_dropped_from_excluded_and_unclear_names_without_including_them():
+    """함량을 떼도 "뺐다"·"불분명"으로 읽은 이름이 포함으로 바뀌지 않습니다."""
+    result = run("에보디아민 50mg은 뺐고 5-HTP 200mg 비슷한 거래요", ingredients=[("에보디아민 50mg", "제외"), ("5-HTP 200mg", "불분명")])
+
+    assert (result.included, result.excluded, result.unclear) == ((), ("에보디아민",), ("5-HTP",))
+
+
 def test_blank_and_generic_product_names_are_dropped():
     result = run("에보디아민 제품 되나요?", products=["", "제품", "에보디아민 제품", "슬림업"])
 
