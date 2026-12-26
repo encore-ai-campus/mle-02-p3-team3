@@ -7,6 +7,7 @@ import pytest
 from integration.supervisor import build_graph, initial_state
 from members.reasoning.agent import law_writer_node
 from members.search import agent
+from members.search.tools import law_search
 from members.search.tools.law_search import search_law_chunks
 from members.search.tools.resolve_entity import EntityResolver
 from members.verify.agent import gate1_node, gate2_node
@@ -194,4 +195,45 @@ def test_items_of_a_picked_paragraph_follow_the_top_k(tmp_path):
 
     found = search_law_chunks("지정 해제", path, k=1)
 
-    assert [c.text.split()[0] for c in found] == ["제1조(해제)", "1.", "2."]
+    assert [c.text.split()[0] for c in found] == ["제1조(해제)", "1.", "2.", "②"]
+
+
+@pytest.fixture
+def three_paragraphs(tmp_path):
+    """질문과 겹치는 말이 첫 항에만 있는 조문과, 질문과 겹치지 않는 다른 조문입니다."""
+    rows = [
+        {
+            "law_key": "T",
+            "law": "시험법",
+            "article": article,
+            "effective_from": "20261008",
+            "text": text,
+            "url": "https://example.test",
+            "observed_at": "2026-12-13",
+        }
+        for article, text in (
+            (
+                "제1조",
+                "제1조(인정) ① 원료 인정 신청.\n1. 자료\n② 취소하여야 한다.\n③ 처장이 정한다.\n1. 방법",
+            ),
+            ("제2조", "제2조(과태료) ① 과태료.\n② 납부."),
+        )
+    ]
+    path = tmp_path / "articles.json"
+    path.write_text(json.dumps(rows, ensure_ascii=False), encoding="utf-8")
+    return path
+
+
+def test_other_paragraphs_of_a_picked_article_come_last(three_paragraphs):
+    """덧붙인 항에 딸린 호(③의 1.)와 다른 조문의 항은 넣지 않습니다."""
+    found = search_law_chunks("원료 인정 신청", three_paragraphs, k=1)
+
+    assert [c.text.split()[0] for c in found] == ["제1조(인정)", "1.", "②", "③"]
+
+
+def test_paragraphs_that_do_not_all_fit_are_left_out(three_paragraphs, monkeypatch):
+    monkeypatch.setattr(law_search, "LAW_MAX_CHUNKS", 3)
+
+    found = search_law_chunks("원료 인정 신청", three_paragraphs, k=1)
+
+    assert [c.text.split()[0] for c in found] == ["제1조(인정)", "1."]
