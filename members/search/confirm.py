@@ -48,7 +48,7 @@ def _keys(entity_id: str, resolver: EntityResolver) -> set[str]:
 
 def _spans(key: str, query: str) -> list[tuple[int, int]]:
     """이름이 독립된 낱말로 적힌 자리입니다. "리튬배터리"의 "리튬"처럼 다른 말이 앞뒤에 붙은 것은 뺍니다(조사는 허용)."""
-    found = re.finditer(agent._NAME_SEPARATORS.join(map(re.escape, key)), query)
+    found = re.finditer(agent._spelling(key), query)
     return [
         at.span() for at in found
         if not re.search(r"[0-9a-z가-힣_\-]$", query[: at.start()]) and agent._NAME_PARTICLE.match(query[at.end():])

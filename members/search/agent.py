@@ -121,11 +121,12 @@ _RELATED_ONLY = re.compile(r"유도체|유사체|유사\s*(?:물질|성분)|비�
     r"(?:^|\s)같은\s*(?:성분|물질|거|것|종류)")
 _NOT_CONTENT = r"(?:문제|상관|탈|이상|필요|근거|규정|조항|이유|효과|부작용|기준|목록|명단|리스트|수|일|적|법|걱정|관계|관련|답|시간|돈|말)"
 # "문제없다", "목록에 없다"처럼 들어 있는지가 아닌 "없다"는 부정으로 보지 않습니다.
+# "해제로·실제로·문제로·규제로"의 "제로"와, 답하는 방식을 말하는 "길게·어렵게·복잡하게 말고"도 같습니다.
 _NOT_CONTAINED = re.compile(
     r"안\s*(?:들|든|넣|쓴|썼|포함|함유)|(?:들|들어가|들어\s*있|들어가\s*있|포함되|포함하|함유되|함유하|넣|쓰)(?:지|진|지는|지도)\s*(?:는\s*)?않|"
     r"제거|불검출|미검출|검출\s*(?:안|되지)|(?<![\d.])0(?:\.0+)?\s*(?:mg|mcg|g|%|밀리|퍼센트)|"
-    r"무첨가|미함유|불포함|미포함|(?<![가-힣])프리(?![가-힣])|(?<![a-z])free(?![a-z])|제로|"
-    r"(?<!지)(?<!지\s)말고|대신|빼고|뺀|뺐|뺄|"
+    r"무첨가|미함유|불포함|미포함|(?<![가-힣])프리(?![가-힣])|(?<![a-z])free(?![a-z])|(?<![해실문규])제로|"
+    r"(?<!지)(?<!지\s)(?<![길렵하]게)(?<![길렵하]게\s)말고|대신|빼고|뺀|뺐|뺄|"
     r"(?<!목록에서\s)(?<!대상에서\s)(?<!명단에서\s)(?<!지정에서\s)"
     r"(?<!금지\s성분에서\s)(?<!차단\s성분에서\s)(?<!지정\s성분에서\s)(?:제외|빠진|빠졌)"
 )
@@ -198,6 +199,12 @@ def _mention_pattern(name: str) -> str:
     )
 
 
+def _spelling(key: str) -> str:
+    """이름이 적힌 꼴(정규식)입니다. 같은 이름을 붙여 거듭 적으면("멜라토닌멜라토닌") 한 자리로 봅니다("은은" 같은 한 글자 이름은 제외)."""
+    once = _NAME_SEPARATORS.join(map(re.escape, key))
+    return rf"(?:{once})+" if len(key) > 1 else once
+
+
 def _clearly_named(query: str, start: int, end: int, *, allowed_next: re.Pattern[str] | None = None) -> bool:
     """질문의 그 자리에 적힌 이름이 다른 물질의 일부가 아니고, 없다·뺐다고 한 말도 아닌지 봅니다.
 
@@ -248,7 +255,7 @@ def _interpreted_ids(
         for candidate in name_candidates(name):
             key = normalize_name(candidate)
             hits = resolver.ingredient_names.get(key, set()) | resolver.ingredient_aliases.get(key, set())
-            spellings = list(re.finditer(_NAME_SEPARATORS.join(map(re.escape, key)), query)) if hits else []
+            spellings = list(re.finditer(_spelling(key), query)) if hits else []
             if key in resolver.leading_only_names and any(query[: at.start()].strip() for at in spellings):
                 continue
             # 해제된 성분은 잘못 확정하면 "차단 대상 아님"이 됩니다. 해석만으로는 확정하지 않고 규칙 매칭에 맡깁니다.
