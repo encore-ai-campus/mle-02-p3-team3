@@ -148,11 +148,21 @@ def _other_names(question: str, confirmed: set[str], read: Interpretation, resol
         for key, ids in table.items() if key and key in text
         for entity_id in ids if entity_id not in confirmed
     }
-    return [
+    spelled = [
         name
         for entity_id in sorted(named) if not _keys(entity_id, resolver) & excluded
         for name in _spellings(entity_id, question, resolver) if name not in known
     ]
+    # 위 검사가 놓치는 이름("대마", "요힘빈·카페인")은 첫 검색과 같은 함수로 찾아 더합니다.
+    missed = [
+        name
+        for name, ids in sorted(
+            agent._unconfirmed_listed_names(question, confirmed, resolver).items()
+        )
+        if name not in excluded
+        and not all(_keys(i, resolver) & excluded for i in ids - confirmed)
+    ]
+    return list(dict.fromkeys([*spelled, *missed]))
 
 
 def confirmed_search(state: Any, ids: list[str], unresolved: list[str]) -> dict[str, RetrievalResult]:

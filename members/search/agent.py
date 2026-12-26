@@ -38,6 +38,7 @@ from .tools.resolve_entity import (
     normalize_name,
     resolve_entity,
 )
+from .tools.suggest_names import display_name
 
 _SNAPSHOT_DATE = date(2026, 12, 13)
 _RESOLVER: EntityResolver | None = None
@@ -632,6 +633,72 @@ def _index_search(question: str, mode: str) -> list[Evidence] | None:
     ]
 
 
+# 다른 성분과 이어 적은 자리입니다. 조사와 달리 _NAME_PARTICLE이 받지 않아, 남은 이름을 찾을 때만 더합니다.
+_JOINED_NEXT = re.compile(r"[\-‐‑‒–—―−·ㆍ]|처럼|같은|보다")
+# 한 글자 이름("은"·"디")은 조사나 다른 말("비타민 디")일 수 있어, 질문 맨 앞이거나 성분을 나열하는 기호가 바로 붙을 때만 셉니다.
+_LISTED_NEXT = re.compile(r"[+·ㆍ&/]")
+# 이 길이부터는 뒤에 무엇이 붙어도("요힘빈이고"·"CBDoil") 셉니다. "PEA"와 "peach"처럼 겹치는 말도 보류되지만, 놓치면 "차단 대상 아님"이 됩니다.
+# 두 글자 이름은 다른 말의 앞부분("대마도"·"도인지")과 자주 겹쳐 넓히지 않습니다.
+_LONG_NAME = 3
+
+
+def _stands_alone(name: str, before: str, after: str) -> bool:
+    """이름이 다른 낱말의 일부가 아닌지 봅니다. 놓친 이름을 보류할 때만 쓰므로 확정할 때(_clearly_named)보다 넓게 셉니다."""
+    if re.search(r"[0-9a-z가-힣_]$", before):
+        return False
+    if len(name) >= _LONG_NAME:
+        return True
+    if not (_NAME_PARTICLE.match(after) or _JOINED_NEXT.match(after)):
+        return False
+    return (
+        len(name) > 1
+        or not re.search(r"[0-9a-z가-힣]", before)
+        or bool(_LISTED_NEXT.match(after))
+    )
+
+
+def _unconfirmed_listed_names(
+    question: str, confirmed: set[str], resolver: EntityResolver
+) -> dict[str, set[str]]:
+    """질문에 독립된 낱말로 적혀 있는데 확정하지 않은 목록 이름과 그 성분 ID입니다.
+
+    보류 신호로만 쓰고 확정에는 쓰지 않습니다. 괄호 앞 이름("후박(껍질)"의 "후박")도 보므로 다른 부위일 수 있습니다.
+    """
+    query, text = (
+        unicodedata.normalize("NFKC", question).casefold(),
+        normalize_name(question),
+    )
+    owners: dict[str, set[str]] = {}
+    for table in (resolver.ingredient_names, resolver.ingredient_aliases):
+        for key, ids in table.items():
+            if key and key in text:
+                owners.setdefault(key, set()).update(ids)
+    for entity_id, row in resolver.ingredients.items():
+        if (key := normalize_name(display_name(row["name"]))) and key in text:
+            owners.setdefault(key, set()).add(entity_id)
+    spans = {
+        key: [
+            at.span()
+            for at in re.finditer(_NAME_SEPARATORS.join(map(re.escape, key)), query)
+            if _stands_alone(key, query[: at.start()], query[at.end() :])
+        ]
+        for key in owners
+    }
+    every = [span for found in spans.values() for span in found]
+    return {
+        key: ids
+        for key, ids in owners.items()
+        if ids - confirmed
+        # 더 긴 목록 이름 안에만 있으면 그 이름의 일부입니다.
+        and any(
+            not any(
+                a <= start and end <= b and (a, b) != (start, end) for a, b in every
+            )
+            for start, end in spans[key]
+        )
+    }
+
+
 class _Identified(NamedTuple):
     """질문에서 식별한 후보와, 확정 단계가 쓰는 값입니다."""
 
@@ -664,6 +731,11 @@ def _identify(question: str, state, resolver: EntityResolver) -> _Identified:
             if normalize_name(name) not in resolver.product_names
             and not _all_confirmed(name, positive_ids, resolver)
         ]
+        # 확정한 성분이 모두 해제 성분이면, 이름 매칭이 놓친 목록 성분("대마", "요힘빈·카페인")도 버리지 않습니다.
+        if all(_any_released({i}, resolver) for i in positive_ids):
+            doubtful += sorted(
+                _unconfirmed_listed_names(question, positive_ids, resolver)
+            )
     if interpretation.failed:
         positive_ids, doubtful = set(), [question.strip()]
     candidates = [
