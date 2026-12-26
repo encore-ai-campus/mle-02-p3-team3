@@ -117,6 +117,12 @@ _OTHER_SUBSTANCE_NEXT = re.compile(
     rf"(?!{_ENGLISH_FILLER}(?=$|[^a-z0-9])|{_DOSE})[0-9]*[\-]?[a-z][a-z0-9]*|"
     rf"(?!{_DOSE})\d+)"
 )
+# 이름 바로 뒤의 포장 수량입니다("3통", "2병씩", "500ml 2병"). "0ml"은 수량이 아니고, "3통합"처럼 이어지는 낱말은 `_clearly_named`가 거릅니다.
+_PACKAGE_QUANTITY = re.compile(
+    rf"""(?:\s*["'”’)\]]+)?{_NAME_PARTICLE.pattern}"""
+    r"(?:[^0-9a-z가-힣]*(?!0+(?:\.0+)?(?![\d.]))\d+(?:\.\d+)?\s*"
+    r"(?:통|병|박스|상자|팩|봉지?|포|세트|묶음|캔|스틱|ml|리터|kg|킬로|키로)(?:씩|짜리|정도|쯤)?)+"
+)
 _RELATED_ONLY = re.compile(r"유도체|유사체|유사\s*(?:물질|성분)|비슷한|닮은|계열|친척|대체\s*(?:물질|성분|품)|사촌|친척뻘|흉내|모방|본떠|본뜬|따라\s*만|변형|개량|바꾼\s*(?:거|건|것|성분|물질|버전)|바꿔\s*만|"
     r"(?:^|\s)같은\s*(?:성분|물질|거|것|종류)")
 _NOT_CONTENT = r"(?:문제|상관|탈|이상|필요|근거|규정|조항|이유|효과|부작용|기준|목록|명단|리스트|수|일|적|법|걱정|관계|관련|답|시간|돈|말)"
@@ -227,6 +233,15 @@ def _clearly_named(query: str, start: int, end: int, *, allowed_next: re.Pattern
     return all(absent["subject"] for absent in _ABSENT.finditer(rest))
 
 
+def _skip_quantity(query: str, end: int) -> int:
+    """이름 뒤에 포장 수량이 있으면 수량이 끝나는 자리를, 없으면 이름이 끝나는 자리를 돌려줍니다.
+
+    "○○ 3통 염산염"을 "○○ 염산염"과 똑같이 검사하려는 것입니다.
+    """
+    quantity = _PACKAGE_QUANTITY.match(query, end)
+    return quantity.end() if quantity else end
+
+
 def _ends_as_question(after: str) -> bool:
     """이름 뒤가 "제품" 같은 말을 지나 질문 말로 끝나는지 봅니다."""
     if _PLAIN_QUESTION_TAIL.match(after) or _LAW_QUESTION_TAIL.match(after):
@@ -261,7 +276,9 @@ def _interpreted_ids(
             # 해제된 성분은 잘못 확정하면 "차단 대상 아님"이 됩니다. 해석만으로는 확정하지 않고 규칙 매칭에 맡깁니다.
             if _any_released(hits, resolver):
                 continue
-            if spellings and all(_clearly_named(query, at.start(), at.end()) for at in spellings):
+            if spellings and all(
+                _clearly_named(query, at.start(), _skip_quantity(query, at.end())) for at in spellings
+            ):
                 ids = hits
                 break
         if ids:
@@ -297,8 +314,9 @@ def _interpreted_product(question: str, interpretation: Interpretation, resolver
     if not found:
         return None
     for at in found:
-        before, after = query[: at.start()], re.sub(r"""^\s*["'”’)\]]+""", "", query[at.end():])
-        if not _clearly_named(query, at.start(), at.end()):
+        end = _skip_quantity(query, at.end())
+        before, after = query[: at.start()], re.sub(r"""^\s*["'”’)\]]+""", "", query[end:])
+        if not _clearly_named(query, at.start(), end):
             return None
         if _OTHER_PRODUCT_BEFORE.search(before) or _OTHER_PRODUCT_NEXT.search(after) or _OTHER_PRODUCT_AFTER.search(after):
             return None
