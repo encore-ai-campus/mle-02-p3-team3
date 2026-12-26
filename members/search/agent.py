@@ -33,6 +33,7 @@ from .tools.law_search import search_law_chunks
 from .tools.multi_hop import GraphPathRow, multi_hop_paths
 from .tools.resolve_entity import (
     _APPROVED_STATUSES,
+    _PARTICLES,
     EntityResolver,
     normalize_name,
     resolve_entity,
@@ -48,6 +49,7 @@ _ID_MARK = re.compile(r"\(ING-\d{6}\)")
 
 _MENTION_BOUNDARY = r"""[\s,.;:!?()\[\]{}<>"'“”‘’|/\\]"""
 _NAME_SEPARATORS = r"[\s\-‐‑‒–—―−·ㆍ]*"
+_OPENING_MARKS = " \t\r\n\"'“‘(["
 _MENTION_ENDING = r"(?:만으로도|으로|에서|은|는|이|가|을|를|의|도|만|과|와|로|에|인)?"
 _NEGATED_MENTION = re.compile(
     r"""^[\s"'“”‘’()]*"""
@@ -325,6 +327,9 @@ def _ingredient_mentions(
                 if _CHEMICAL_PREFIX.search(before) or _ALTERED_BEFORE.search(before):
                     continue
                 if name in resolver.leading_only_names and before.strip():
+                    continue
+                if mention.group() in _PARTICLES and before.strip(_OPENING_MARKS):
+                    # "슬림컷(Slim Cut)은"의 "은"은 성분 은(Silver)이 아니라 조사일 수 있습니다("은이"·"은도"는 이름입니다). 후보에는 남깁니다.
                     continue
                 if _NEGATED_MENTION.match(after):
                     negated.update(ids)
