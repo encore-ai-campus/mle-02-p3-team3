@@ -125,9 +125,12 @@ _NOT_CONTAINED = re.compile(
     r"제거|불검출|미검출|검출\s*(?:안|되지)|(?<![\d.])0(?:\.0+)?\s*(?:mg|mcg|g|%|밀리|퍼센트)|"
     r"무첨가|미함유|불포함|미포함|(?<![가-힣])프리(?![가-힣])|(?<![a-z])free(?![a-z])|제로|"
     r"(?<!지)(?<!지\s)말고|대신|빼고|뺀|뺐|뺄|"
-    r"(?<!목록에서\s)(?<!대상에서\s)(?<!명단에서\s)(?<!지정에서\s)(?:제외|빠진|빠졌)"
+    r"(?<!목록에서\s)(?<!대상에서\s)(?<!명단에서\s)(?<!지정에서\s)"
+    r"(?<!금지\s성분에서\s)(?<!차단\s성분에서\s)(?<!지정\s성분에서\s)(?:제외|빠진|빠졌)"
 )
-_ABSENT = re.compile(rf"(?P<subject>{_NOT_CONTENT}(?:이|가|은|는|에|에는|엔|도)?\s*)?없")
+_ABSENT = re.compile(
+    rf"(?P<subject>{_NOT_CONTENT}(?:이|가|은|는|에|에는|에서|엔|도)?\s*(?:(?:이제|이젠|더는|더\s*이상)\s*)?)?없"
+)
 _ALTERED_BEFORE = re.compile(r"(?:합성|유사|변형|개량|가짜)\s*$")
 _OTHER_SUBSTANCE_BEFORE = re.compile(
     r"(?:식물성|천연|볶은|발효|무|비|탈|염산|인산|황산|구연산|질산|초산|주석산|타르타르산|브롬화)\s*$|"
@@ -194,8 +197,11 @@ def _mention_pattern(name: str) -> str:
     )
 
 
-def _clearly_named(query: str, start: int, end: int) -> bool:
-    """질문의 그 자리에 적힌 이름이 다른 물질의 일부가 아니고, 없다·뺐다고 한 말도 아닌지 봅니다."""
+def _clearly_named(query: str, start: int, end: int, *, allowed_next: re.Pattern[str] | None = None) -> bool:
+    """질문의 그 자리에 적힌 이름이 다른 물질의 일부가 아니고, 없다·뺐다고 한 말도 아닌지 봅니다.
+
+    allowed_next에 맞는 말은 이름 바로 뒤에 와도 다른 물질 이름으로 보지 않습니다.
+    """
     before, after = query[:start], re.sub(r"""^\s*["'”’)\]]+""", "", query[end:])
     if before and re.search(r"[0-9a-z가-힣_\-‐‑‒–—―−·ㆍ]$", before):
         return False
@@ -206,7 +212,9 @@ def _clearly_named(query: str, start: int, end: int) -> bool:
     rest = after[particle.end():]
     if _NEGATED_MENTION.match(after) or _NEGATED_MENTION.match(rest) or _DENIED_PRODUCT.match(rest):
         return False
-    if _OTHER_SUBSTANCE_NEXT.match(rest) or _RELATED_ONLY.search(rest) or _NOT_CONTAINED.search(rest):
+    if _OTHER_SUBSTANCE_NEXT.match(rest) and not (allowed_next and allowed_next.match(rest)):
+        return False
+    if _RELATED_ONLY.search(rest) or _NOT_CONTAINED.search(rest):
         return False
     return all(absent["subject"] for absent in _ABSENT.finditer(rest))
 

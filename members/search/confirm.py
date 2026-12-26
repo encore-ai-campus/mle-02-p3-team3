@@ -20,6 +20,11 @@ from members.verify.tools.timeline import is_active
 from shared.contracts.schemas import Interpretation, RetrievalResult
 
 MAX_CANDIDATES = 10
+# 이름 바로 뒤에 와도 다른 물질 이름이 아닌 말입니다. 물질 이름은 끝없이 많아 막을 말이 아니라 허용할 말을 적습니다.
+_PLAIN_NEXT = re.compile(
+    r"[^0-9a-z가-힣]*(?:같은|gumm(?:y|ies)|capsules?|tablets?|softgels?|pills?|supplements?|may|on|under|listed|delisted|released|restricted|prohibited|"
+    r"removed\s+from\s+(?:the\s+)?(?:[a-z]+\s+)?list)(?![0-9a-z가-힣])"
+)
 
 
 class Candidate(NamedTuple):
@@ -28,7 +33,7 @@ class Candidate(NamedTuple):
     name: str
     name_en: str
     spellings: list[str]  # 질문에 독립된 낱말로 글자 그대로 적힌 등록 이름·별칭. 비어 있으면 확정할 수 없습니다.
-    barred: bool  # 질문 해석이 "없다·뺐다" 또는 불확실로 본 이름인가. 확정할 수 없습니다.
+    barred: bool  # 질문 해석이 "없다·뺐다"·불확실로 봤거나 이름 앞뒤에 위험 신호가 있는가. 확정할 수 없습니다.
 
 
 def _keys(entity_id: str, resolver: EntityResolver) -> set[str]:
@@ -50,8 +55,8 @@ def _spans(key: str, query: str) -> list[tuple[int, int]]:
     ]
 
 
-def _spellings(entity_id: str, question: str, resolver: EntityResolver) -> list[str]:
-    """질문에 글자 그대로 적힌 성분 이름입니다. 다른 성분의 더 긴 이름 안에만 있으면 적힌 것이 아닙니다."""
+def _named_spans(entity_id: str, question: str, resolver: EntityResolver) -> dict[str, list[tuple[int, int]]]:
+    """질문에 글자 그대로 적힌 성분 이름과 그 자리입니다. 다른 성분의 더 긴 이름 안에만 있으면 적힌 것이 아닙니다."""
     text, query = normalize_name(question), unicodedata.normalize("NFKC", question).casefold()
     longer = [
         span
@@ -59,12 +64,26 @@ def _spellings(entity_id: str, question: str, resolver: EntityResolver) -> list[
         for key, ids in table.items() if key and entity_id not in ids and key in text
         for span in _spans(key, query)
     ]
-    return sorted(
-        key for key in _keys(entity_id, resolver) if key and key in text
-        and any(
-            not any(left <= start and end <= right and (left, right) != (start, end) for left, right in longer)
-            for start, end in _spans(key, query)
-        )
+    named = {
+        key: [
+            (start, end) for start, end in _spans(key, query)
+            if not any(left <= start and end <= right and (left, right) != (start, end) for left, right in longer)
+        ]
+        for key in _keys(entity_id, resolver) if key and key in text
+    }
+    return {key: spans for key, spans in named.items() if spans}
+
+
+def _spellings(entity_id: str, question: str, resolver: EntityResolver) -> list[str]:
+    return sorted(_named_spans(entity_id, question, resolver))
+
+
+def _has_risk_signal(entity_id: str, question: str, resolver: EntityResolver) -> bool:
+    """"○○ 제품 말고"·"염산 ○○"처럼 검색이 일부러 보류한 이름인가. LLM이 골라도 되돌리지 않도록 같은 검사를 씁니다."""
+    query = unicodedata.normalize("NFKC", question).casefold()
+    spans = _named_spans(entity_id, question, resolver).values()
+    return any(
+        not agent._clearly_named(query, start, end, allowed_next=_PLAIN_NEXT) for found in spans for start, end in found
     )
 
 
@@ -102,7 +121,8 @@ def confirmation_candidates(state: Any) -> list[Candidate]:
     candidates = [
         Candidate(
             i, "성분", resolver.ingredients[i]["name"], resolver.ingredients[i].get("name_en") or "",
-            _spellings(i, question, resolver), bool(_keys(i, resolver) & barred),
+            _spellings(i, question, resolver),
+            bool(_keys(i, resolver) & barred) or _has_risk_signal(i, question, resolver),
         )
         for i in sorted(approved, key=lambda i: (rank[i], i))[:MAX_CANDIDATES]
     ]

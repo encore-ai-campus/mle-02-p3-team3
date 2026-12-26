@@ -125,3 +125,70 @@ def test_unapproved_product_ingredient_keeps_the_hold():
     state = _state("테스트 캡슐", products=["테스트 캡슐"])
     product = next(c for c in confirmation_candidates(state) if c.kind == "제품")
     assert confirmed_search(state, [product.id], [])["retrieval"].unmatched_mentions
+
+
+# 검색이 일부러 보류한 질문을 LLM이 잘못 골라도 다시 확정하지 않습니다.
+@pytest.mark.parametrize(
+    "text",
+    [
+        "멜라토닌 제품 말고 다른 제품은 직구해도 되나요?",
+        "멜라토닌 제품이 아니라 그냥 비타민인데 되나요?",
+        "멜라토닌 든 제품은 아니고 녹차인데 괜찮아요?",
+        "염산 멜라토닌 직구해도 되나요?",
+        "발효 멜라토닌 되나요?",
+        "멜라토닌 황산염 되나요?",
+        "멜라토닌 유도체 되나요?",
+        "멜라토닌 같은 성분 되나요?",
+        "melatonin free 젤리 되나요?",
+        "멜라토닌 sulfate 되나요?",
+        "melatonin hydrochloride allowed?",
+        "melatonin HCl 되나요?",
+        "melatonin extract 되나요?",
+        "melatonin methylated allowed?",
+        "melatonin precursor allowed?",
+        "melatonin removed formula allowed?",
+        "멜라토닌 빠진 제품은요?",
+        "멜라토닌 성분이 빠졌나요?",
+        "멜라토닌 이제 없는 제품인데 되나요?",
+    ],
+)
+def test_name_with_a_risk_signal_is_barred(text):
+    assert _candidates(text, included=["멜라토닌"])["ING-000001"].barred
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "멜라토닌 들어간거 아직도 막혔나요 ㅠ 풀렸다던데",
+        "멜라토닌 든 제품 반입되나요? 궁금해요",
+        "멜라토닌 들어간 제품 직구하면 압수되나요?",
+        "멜라토닌 제가 먹는 건 아니고 엄마가 드시는데 되나요?",
+        "멜라토닌 직구하면 안 되나요?",
+        "멜라토닌은 같은 이유로 막히나요?",
+        "is melatonin on the ban list?",
+        "melatonin under which rule?",
+        "melatonin removed from the ban list?",
+        "melatonin still restricted?",
+        "melatonin delisted?",
+        "melatonin gummies 되나요?",
+        "melatonin may be imported?",
+        "멜라토닌 반입금지 성분에서 빠졌나요?",
+        "멜라토닌 차단 성분에서 빠졌나요?",
+        "멜라토닌 목록에서 없어졌나요?",
+        "멜라토닌 차단 목록에 이제 없죠?",
+    ],
+)
+def test_everyday_wording_is_still_confirmable(text):
+    found = _candidates(text, included=["멜라토닌"])["ING-000001"]
+    assert found.spellings and not found.barred
+
+
+def test_short_name_asked_beside_its_longer_name_is_still_confirmable():
+    found = _candidates("요힘빈 염산염이랑 요힘빈 되나요?", included=["요힘빈 염산염", "요힘빈"])
+    assert found["ING-000002"].spellings and not found["ING-000002"].barred
+
+
+def test_other_name_with_a_risk_signal_is_still_left_over():
+    """확정할 수 없는 이름이라고 해서 질문에 없던 이름이 되지는 않습니다."""
+    found = confirmed_search(_state("요힘빈이랑 염산 멜라토닌 되나요?", included=["요힘빈"]), ["ING-000002"], [])
+    assert "멜라토닌" in found["retrieval"].unmatched_mentions
