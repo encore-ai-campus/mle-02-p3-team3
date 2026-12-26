@@ -443,8 +443,10 @@ def show(state: dict, number: int = 0) -> None:
 
         interpretation = state.get("interpretation")
         included = _get(interpretation, "included", []) or []
-        multiple_ingredients = has_multiple_ingredient_mentions(state.get("question") or "", included)
-        if not multiple_ingredients:
+        # 해제 성분 하나와 다른 이름이 함께 적힌 질문은 "한 번에 한 성분씩" 대신 걸린 이름을 보여 주고 되묻습니다.
+        asks_back = _get(verdict, "message") != INTERPRET_FAILED_MESSAGE and all(names_beside_released(state.get("question") or ""))
+        multiple_ingredients = not asks_back and has_multiple_ingredient_mentions(state.get("question") or "", included)
+        if not asks_back and not multiple_ingredients:
             same_name = same_name_product_hint(state.get("question") or "")
     # 확정하지 않은 판정에서는 초안 문장을 보여 주지 않습니다.
     text = _get(state.get("draft"), "answer") if answered else _get(verdict, "message")

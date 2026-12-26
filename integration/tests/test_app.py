@@ -719,6 +719,22 @@ def test_listed_name_beside_a_released_one_is_asked_back(monkeypatch, button, na
     assert asked[-1][:2] == (f"{name} 반입되나요?", [name])
 
 
+@pytest.mark.parametrize(
+    ("question", "asked_back"),
+    [
+        ("석류피랑 석류씨 든 차예요. 석류씨 통관되나요?", True),
+        ("석류피랑 골든실 루트(뿌리) 든 차예요. 통관되나요?", False),  # 해제 성분을 묻지 않았습니다
+    ],
+)
+def test_clearly_written_name_beside_a_released_one_is_asked_back_too(monkeypatch, question, asked_back):
+    """두 이름이 모두 또렷해도 "한 번에 한 성분씩"이라고만 하지 않고, 걸린 이름을 보여 주고 되묻습니다."""
+    app, _ = _similar_name_app(monkeypatch, question)
+
+    assert [w.value for w in app.warning] == ["보류 (확정하지 않음)"]
+    assert any("**석류피**" in i.value and "들어 있나요?" in i.value for i in app.info) is asked_back
+    assert any("한 번에 한 성분씩" in t.value for t in app.text) is not asked_back
+
+
 def test_released_question_without_another_listed_name_is_not_asked_back(monkeypatch):
     app, _ = _similar_name_app(monkeypatch, "석류씨 들어간 영양제 사도 돼요?")
 
