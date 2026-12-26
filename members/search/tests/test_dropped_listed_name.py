@@ -7,6 +7,7 @@ import pytest
 from members.search import agent
 from members.search.confirm import confirmed_search
 from members.search.tools.resolve_entity import EntityResolver, normalize_name
+from members.search.tools.suggest_names import names_beside_released
 from members.verify.agent import verify_node
 from shared.contracts.schemas import Interpretation
 
@@ -19,6 +20,7 @@ LISTED = [
     ("시부트라민", "Y", SIBUTRAMINE),
     ("요힘빈", "Y", "ING-000213"),
     ("은", "Y", "ING-000218"),
+    ("숯", "Y", "ING-000902"),
     ("디(시험용 한 글자 이름)", "Y", "ING-000901"),
     ("라즈베리", "Y", "ING-000900"),
     ("라즈베리 케톤", "N", KETONE),
@@ -40,6 +42,12 @@ DROPPED = [
     ("요힘빈추출물 들었대요. 라즈베리 케톤 반입되나요?", KETONE, "요힘빈"),
     ("CBD500 먹고 있어요. 석류씨 반입되나요?", SEED, "cbd"),
     ("CBDoil 먹고 있어요. 석류씨 반입되나요?", SEED, "cbd"),
+    ("후박추출물이랑 석류씨 든 차예요. 석류씨 반입되나요?", SEED, "후박"),
+    ("유기농요힘빈 든 제품이에요. 석류씨 반입되나요?", SEED, "요힘빈"),
+    ("숯가루 든 환이에요. 라즈베리 케톤 반입되나요?", KETONE, "숯"),
+    # 글자만 겹친 말도 보류하고 화면에서 되묻습니다. "대마도"를 풀어 주는 규칙은 "대마추출물"도 풀어 줍니다.
+    ("갈대마을 다녀왔어요. 석류씨 반입되나요?", SEED, "대마"),
+    ("대마도에서 샀어요. 석류씨 반입되나요?", SEED, "대마"),
 ]
 
 
@@ -98,12 +106,11 @@ def test_two_recognized_names_still_hold():
         ("석류씨 오일 샀어요. 석류씨 반입되나요?", SEED),
         ("시부트라민 직구해도 되나요?", SIBUTRAMINE),
         ("비타민 디 먹고 있어요. 석류씨 반입되나요?", SEED),
-        ("갈대마을 다녀왔어요. 석류씨 반입되나요?", SEED),
-        ("대마도에서 샀어요. 석류씨 반입되나요?", SEED),
+        ("오늘은 쉬어요. 석류씨 반입되나요?", SEED),
     ],
 )
 def test_question_about_one_ingredient_is_still_confirmed(question, entity_id):
-    """더 긴 이름의 일부("라즈베리 케톤"의 "라즈베리")나 다른 낱말의 일부("갈대마을"·"대마도에서"), 문장 중간의 한 글자("비타민 디")는 남은 이름으로 세지 않습니다."""
+    """더 긴 이름의 일부("라즈베리 케톤"의 "라즈베리")나 문장 중간의 흔한 한 글자("비타민 디"·"오늘은")는 남은 이름으로 세지 않습니다."""
     retrieval = agent.search_node({"question": question, "as_of": AS_OF})["retrieval"]
     assert (retrieval.entities, retrieval.unmatched_mentions) == ([entity_id], [])
 
@@ -178,3 +185,37 @@ def test_name_confirmation_ignores_another_spelling_of_an_excluded_name():
     question = "요힘빈·카페인은 빠졌대요. 석류씨 이거 별일 없겠죠?"
     state = _state(question, included=["석류씨"], excluded=["Yohimbine"])
     assert confirmed_search(state, [SEED], [])["retrieval"].unmatched_mentions == []
+
+
+@pytest.mark.parametrize(
+    ("question", "asked", "shown"),
+    [
+        (
+            "후박추출물이랑 석류씨 든 차예요. 석류씨 반입되나요?",
+            "석류씨",
+            ["후박(껍질)"],
+        ),
+        ("대마도에서 샀어요. 석류씨 반입되나요?", "석류씨", ["대마"]),
+        (
+            "숯가루에 요힘빈도 든 환이에요. 라즈베리 케톤 되나요?",
+            "라즈베리 케톤",
+            ["요힘빈", "숯"],
+        ),
+        ("석류씨랑 라즈베리 케톤에 요힘빈도 들었어요.", None, ["요힘빈"]),
+        ("오늘은 라즈베리 케톤 샀어요. 반입되나요?", "라즈베리 케톤", []),
+        ("요힘빈 반입되나요?", None, []),
+    ],
+)
+def test_names_to_ask_back_are_found_beside_a_released_one(question, asked, shown):
+    released, beside = names_beside_released(question)
+    assert (released, [name for name, _ in beside]) == (asked, shown)
+
+
+def test_asked_back_name_is_confirmed_by_its_registered_name():
+    """화면에는 짧게 "대마"로 보여도, 대조표에 등록된 이름으로 다시 검사해야 확정됩니다."""
+    [(_, registered)] = names_beside_released("대마도에서 샀어요. 석류씨 반입되나요?")[
+        1
+    ]
+    question = f"{registered} 반입되나요?"
+    retrieval = agent.search_node(_state(question, included=[registered]))["retrieval"]
+    assert (retrieval.entities, retrieval.unmatched_mentions) == (["ING-000063"], [])

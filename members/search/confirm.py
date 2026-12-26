@@ -26,6 +26,8 @@ _PLAIN_NEXT = re.compile(
     r"removed\s+from\s+(?:the\s+)?(?:[a-z]+\s+)?list)(?![0-9a-z가-힣])"
 )
 
+_BESIDES = re.compile(agent._BESIDES + r"(?:에도|에|의)?")
+
 
 class Candidate(NamedTuple):
     id: str
@@ -78,13 +80,26 @@ def _spellings(entity_id: str, question: str, resolver: EntityResolver) -> list[
     return sorted(_named_spans(entity_id, question, resolver))
 
 
+def _speaks_of_others(after: str, resolver: EntityResolver) -> bool:
+    """이름 뒤에서 그 밖의 것을 묻거나("그 외 제품은"), 같은 문장에서 목록에 없는 것을 더하는가("○○ 외에 비타민도", "○○ 외 3종").
+
+    "○○ 외에 요힘빈도"처럼 목록에 있는 이름을 더하는 말은 아닙니다. 그 이름은 따로 확인합니다.
+    """
+    if agent._ASKS_OTHERS.search(after):
+        return True
+    sentence = re.split(r"[.?!]", after, maxsplit=1)[0]
+    listed = tuple(key for table in (resolver.ingredient_names, resolver.ingredient_aliases) for key in table if len(key) > 1)
+    return any(not normalize_name(sentence[found.end():]).startswith(listed) for found in _BESIDES.finditer(sentence))
+
+
 def _has_risk_signal(entity_id: str, question: str, resolver: EntityResolver) -> bool:
     """"○○ 제품 말고"·"염산 ○○"처럼 검색이 일부러 보류한 이름인가. LLM이 골라도 되돌리지 않도록 같은 검사를 씁니다."""
     query = unicodedata.normalize("NFKC", question).casefold()
-    spans = _named_spans(entity_id, question, resolver).values()
-    return any(
-        not agent._clearly_named(query, start, end, allowed_next=_PLAIN_NEXT) for found in spans for start, end in found
-    )
+    spans = [span for found in _named_spans(entity_id, question, resolver).values() for span in found]
+    # 해제 성분은 무엇이 더 들었는지 모르면 "차단 대상 아님"이 틀릴 수 있습니다.
+    if agent._any_released({entity_id}, resolver) and any(_speaks_of_others(query[end:], resolver) for _, end in spans):
+        return True
+    return any(not agent._clearly_named(query, start, end, allowed_next=_PLAIN_NEXT) for start, end in spans)
 
 
 def _interpretation(state: Any) -> Interpretation:

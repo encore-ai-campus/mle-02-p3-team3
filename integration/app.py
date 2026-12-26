@@ -36,6 +36,7 @@ from members.search.tools.suggest_names import (
     FollowUp,
     follow_up_for_question,
     name_in_question,
+    names_beside_released,
     products_for_question,
     released_dates,
     suggest_for_question,
@@ -356,9 +357,31 @@ def show_released_scope(retrieval: Any, names: dict[str, str]) -> None:
         )
 
 
+def show_names_beside(names: list[tuple[str, str]], question: str, state: dict) -> None:
+    """해제 성분과 함께 적힌 목록 이름이 제품에 든 성분인지 되묻습니다. 누르기 전에는 보류 그대로입니다."""
+    st.info(
+        f"질문에 목록의 다른 성분으로 읽히는 말이 있습니다: **{', '.join(shown for shown, _ in names)}**. "
+        "이 성분도 제품에 들어 있나요?\n\n"
+        "들어 있으면 아래 버튼으로 그 성분부터 확인해 주세요. 다른 뜻으로 적으신 말이면 누르지 않아도 됩니다."
+    )
+    for shown, name in names:
+        st.button(
+            f"{shown} 성분으로 확인하기",
+            key=f"beside-{question}-{name}",
+            on_click=confirm_name,
+            args=(name, state.get("as_of"), False, state.get("as_of_start")),
+        )
+
+
 def show_name_guidance(state: dict, typo_hint: list[str], asked: FollowUp | None = None) -> None:
     """성분 미확인(R1) 보류에 다음에 할 일을 안내합니다. 판정은 바꾸지 않습니다."""
     question = state.get("question") or ""
+    released_name, beside = names_beside_released(question)
+    if beside:
+        show_names_beside(beside, question, state)
+        if released_name:
+            show_released_guidance(released_name, question, state)
+        return
     name, listed, released = name_in_question(question)
     if name and released:
         show_released_guidance(name, question, state)
@@ -420,8 +443,10 @@ def show(state: dict, number: int = 0) -> None:
 
         interpretation = state.get("interpretation")
         included = _get(interpretation, "included", []) or []
-        multiple_ingredients = has_multiple_ingredient_mentions(state.get("question") or "", included)
-        if not multiple_ingredients:
+        # 해제 성분 하나와 다른 이름이 함께 적힌 질문은 "한 번에 한 성분씩" 대신 걸린 이름을 보여 주고 되묻습니다.
+        asks_back = _get(verdict, "message") != INTERPRET_FAILED_MESSAGE and all(names_beside_released(state.get("question") or ""))
+        multiple_ingredients = not asks_back and has_multiple_ingredient_mentions(state.get("question") or "", included)
+        if not asks_back and not multiple_ingredients:
             same_name = same_name_product_hint(state.get("question") or "")
     # 확정하지 않은 판정에서는 초안 문장을 보여 주지 않습니다.
     text = _get(state.get("draft"), "answer") if answered else _get(verdict, "message")
@@ -432,6 +457,13 @@ def show(state: dict, number: int = 0) -> None:
             "같은 이름의 제품이 있어 판정을 보류했습니다. "
             f'성분을 물으신 것이면 "{same_name} 반입되나요?"처럼 국문 성분명으로 질문해 주세요.'
         )
+    elif (
+        status == "HOLD"
+        and "R1" in reasons
+        and text != INTERPRET_FAILED_MESSAGE
+        and names_beside_released(state.get("question") or "")[1]
+    ):
+        text = "질문에 다른 성분 이름도 보여, 그 성분이 제품에 들어 있는지 확인할 때까지 판정을 보류했습니다."
     elif (
         status == "HOLD"
         and "R1" in reasons

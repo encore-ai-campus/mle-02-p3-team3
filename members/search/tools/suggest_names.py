@@ -291,6 +291,32 @@ def name_in_question(question: str) -> tuple[str | None, bool, bool]:
         return None, True, False
 
 
+def names_beside_released(question: str) -> tuple[str | None, list[tuple[str, str]]]:
+    """(물은 해제 성분, 함께 적힌 다른 목록 성분의 (보여 줄 이름, 등록 이름) 목록)입니다.
+
+    보류할 때 "이 성분도 들어 있나요?"라고 되묻는 데만 씁니다. 검색이 보류한 이유와 어긋나지 않게 같은 함수로 찾습니다.
+    해제 성분이 둘이면 어느 쪽을 물었는지 몰라 None입니다. 해제 성분이 없거나 원천 파일을 읽지 못하면 목록도 비웁니다.
+    """
+    from members.search import agent
+
+    try:
+        resolver = agent._resolver()
+    except (OSError, ValueError):
+        return None, []
+    found = set().union(*agent._unconfirmed_listed_names(question, set(), resolver).values())
+    released = {entity_id for entity_id in found if agent._any_released({entity_id}, resolver)}
+    if not released:
+        return None, []
+    asked = _registered_name(min(released), resolver) if len(released) == 1 else None
+    names = [
+        _registered_name(entity_id, resolver)
+        for entity_id in sorted(found - released)
+        if resolver.ingredients[entity_id].get("review_status") == "APPROVED"
+    ]
+    # 법 조항이 붙은 긴 이름("대마(「마약류…」)")은 앞부분만 보여 줍니다. 부위("우슬(꽃)")는 사용자가 보고 고르도록 남깁니다.
+    return asked, [(display_name(name) if "「" in name else name, name) for name in names]
+
+
 def _words(text: str) -> list[str]:
     return _WORD.findall(unicodedata.normalize("NFKC", text).lower())
 

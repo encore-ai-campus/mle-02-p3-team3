@@ -120,6 +120,20 @@ _OTHER_SUBSTANCE_NEXT = re.compile(
 _RELATED_ONLY = re.compile(r"유도체|유사체|유사\s*(?:물질|성분)|비슷한|닮은|계열|친척|대체\s*(?:물질|성분|품)|사촌|친척뻘|흉내|모방|본떠|본뜬|따라\s*만|변형|개량|바꾼\s*(?:거|건|것|성분|물질|버전)|바꿔\s*만|"
     r"(?:^|\s)같은\s*(?:성분|물질|거|것|종류)")
 _NOT_CONTENT = r"(?:문제|상관|탈|이상|필요|근거|규정|조항|이유|효과|부작용|기준|목록|명단|리스트|수|일|적|법|걱정|관계|관련|답|시간|돈|말)"
+# "석류씨 이외의"·"석류씨 외에"·"석류씨 외 제품"의 "외"와 "그 밖"입니다. "해외·국내외·예외"처럼 다른 낱말의 끝은 아닙니다.
+_BESIDES = r"(?:(?:(?<![가-힣])|(?<=성분)|(?<=제품))이?외|(?<![가-힣])그\s*밖)(?=의|에|엔|는|로|라면|\s)"
+# "외에 비타민도"·"외 3종"·"외에 다른 성분이 든"은 그 이름에 더하는 말입니다. "직구해도"·"먹어도"의 "도"는 아닙니다.
+_ADDED_NEXT = (
+    r"(?:에도|\s*\d+\s*(?:종|가지|개)|(?:의|에)?\s+(?:혹시\s+)?(?:"
+    r"(?:[^\s.?!]+\s+)?[0-9a-z가-힣]+(?<![해사와])(?<!먹어)(?<!받아)(?<!들여)도(?![0-9a-z가-힣])|"
+    r"(?:[^\s.?!]+\s+){0,2}(?:들어|들었|든(?![가-힣])|함유|포함|섞)))"
+)
+# 더하는 말이 아니면 그 이름이 아닌 것을 묻는 말입니다: "A 이외의 제품은", "A 외에는", "A 외에 다른 건".
+_ANYTHING_BUT = (
+    rf"{_BESIDES}(?!{_ADDED_NEXT})(?:의|에는|엔|는|로|라면|에?\s+(?:혹시\s+)?(?:다른|나머지|모든|제품|상품|영양제|보충제|성분|"
+    r"것|건|거|게|걸|뭐|뭔|무엇|무슨|어떤|어느|직구|반입|수입|구매|통관|차단|사도|살))"
+)
+_ASKS_OTHERS = re.compile(_ANYTHING_BUT)
 # "문제없다", "목록에 없다"처럼 들어 있는지가 아닌 "없다"는 부정으로 보지 않습니다.
 # "해제로·실제로·문제로·규제로"의 "제로"와, 답하는 방식을 말하는 "길게·어렵게·복잡하게 말고"도 같습니다.
 _NOT_CONTAINED = re.compile(
@@ -128,7 +142,11 @@ _NOT_CONTAINED = re.compile(
     r"무첨가|미함유|불포함|미포함|(?<![가-힣])프리(?![가-힣])|(?<![a-z])free(?![a-z])|(?<![해실문규])제로|"
     r"(?<!지)(?<!지\s)(?<![길렵하]게)(?<![길렵하]게\s)말고|대신|빼고|뺀|뺐|뺄|"
     r"(?<!목록에서\s)(?<!대상에서\s)(?<!명단에서\s)(?<!지정에서\s)"
-    r"(?<!금지\s성분에서\s)(?<!차단\s성분에서\s)(?<!지정\s성분에서\s)(?:제외|빠진|빠졌)"
+    r"(?<!금지\s성분에서\s)(?<!차단\s성분에서\s)(?<!지정\s성분에서\s)(?:제외|빠진|빠졌)|"
+    # "살을 빼면"이 아니라 이름이나 "제품·성분"을 빼는 말만 봅니다.
+    r"(?:^|제품|상품|성분|것|거|건)(?:을|은|만)?\s*빼면|"
+    # "그 외·그 밖의 성분"은 그 이름에 더하는 말일 수 있어, 제품명과 해제 성분에서만 봅니다(_ASKS_OTHERS).
+    rf"(?<!그\s)(?!그){_ANYTHING_BUT}"
 )
 _ABSENT = re.compile(
     rf"(?P<subject>{_NOT_CONTENT}(?:이|가|은|는|에|에는|에서|엔|도)?\s*(?:(?:이제|이젠|더는|더\s*이상)\s*)?)?없"
@@ -301,6 +319,8 @@ def _interpreted_product(question: str, interpretation: Interpretation, resolver
         if not _clearly_named(query, at.start(), at.end()):
             return None
         if _OTHER_PRODUCT_BEFORE.search(before) or _OTHER_PRODUCT_NEXT.search(after) or _OTHER_PRODUCT_AFTER.search(after):
+            return None
+        if _ASKS_OTHERS.search(after):
             return None
     rest = spelling.sub(" , ", query)
     if any(item["kind"] == "제품" and item["tier"] <= 3 for item in resolve_entity(rest, resolver)):
@@ -642,32 +662,30 @@ def _index_search(question: str, mode: str) -> list[Evidence] | None:
 
 # 다른 성분과 이어 적은 자리입니다. 조사와 달리 _NAME_PARTICLE이 받지 않아, 남은 이름을 찾을 때만 더합니다.
 _JOINED_NEXT = re.compile(r"[\-‐‑‒–—―−·ㆍ]|처럼|같은|보다")
-# 한 글자 이름("은"·"디")은 조사나 다른 말("비타민 디")일 수 있어, 질문 맨 앞이거나 성분을 나열하는 기호가 바로 붙을 때만 셉니다.
+# 조사("지금은")나 다른 말("비타민 디")에 늘 나오는 이름입니다. 질문 맨 앞이거나 성분을 나열하는 기호가 바로 붙을 때만 셉니다.
+_COMMON_SYLLABLES = frozenset({"은", "디"})
 _LISTED_NEXT = re.compile(r"[+·ㆍ&/]")
-# 이 길이부터는 뒤에 무엇이 붙어도("요힘빈이고"·"CBDoil") 셉니다. "PEA"와 "peach"처럼 겹치는 말도 보류되지만, 놓치면 "차단 대상 아님"이 됩니다.
-# 두 글자 이름은 다른 말의 앞부분("대마도"·"도인지")과 자주 겹쳐 넓히지 않습니다.
-_LONG_NAME = 3
 
 
 def _stands_alone(name: str, before: str, after: str) -> bool:
-    """이름이 다른 낱말의 일부가 아닌지 봅니다. 놓친 이름을 보류할 때만 쓰므로 확정할 때(_clearly_named)보다 넓게 셉니다."""
+    """놓친 이름으로 셀 자리인지 봅니다. 보류할 때만 쓰므로 확정할 때(_clearly_named)보다 넓게 셉니다.
+
+    앞뒤에 붙는 말은 끝이 없어 가리지 않습니다("대마추출물"·"유기농크라톰"). "대마도"처럼 글자만 겹친 말도 보류되지만,
+    화면에서 되물으면 됩니다. 놓치면 "차단 대상 아님"이 됩니다.
+    """
+    if name not in _COMMON_SYLLABLES:
+        return True
     if re.search(r"[0-9a-z가-힣_]$", before):
         return False
-    if len(name) >= _LONG_NAME:
-        return True
     if not (_NAME_PARTICLE.match(after) or _JOINED_NEXT.match(after)):
         return False
-    return (
-        len(name) > 1
-        or not re.search(r"[0-9a-z가-힣]", before)
-        or bool(_LISTED_NEXT.match(after))
-    )
+    return not re.search(r"[0-9a-z가-힣]", before) or bool(_LISTED_NEXT.match(after))
 
 
 def _unconfirmed_listed_names(
     question: str, confirmed: set[str], resolver: EntityResolver
 ) -> dict[str, set[str]]:
-    """질문에 독립된 낱말로 적혀 있는데 확정하지 않은 목록 이름과 그 성분 ID입니다.
+    """질문에 적혀 있는데 확정하지 않은 목록 이름과 그 성분 ID입니다.
 
     보류 신호로만 쓰고 확정에는 쓰지 않습니다. 괄호 앞 이름("후박(껍질)"의 "후박")도 보므로 다른 부위일 수 있습니다.
     """
