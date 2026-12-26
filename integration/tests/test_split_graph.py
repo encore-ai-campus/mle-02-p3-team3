@@ -181,3 +181,40 @@ def test_first_search_hold_after_a_keep_decision_still_closes_with_r1():
     assert state["verdict"].status == "HOLD"
     assert [str(r) for r in state["verdict"].hold_reasons] == ["R1"]
     assert [name for name, _ in run.calls] == ["interpret"]
+
+
+@pytest.mark.parametrize("field", ["included", "unclear", "excluded", "products"])
+def test_a_name_missing_from_every_part_keeps_the_original_question(field):
+    """해석이 읽은 이름이 나눈 문장에서 사라지면 그 이름에 답하지 않게 되므로, 나누지 않고 원문 그대로 진행합니다."""
+    read = {"included": ["에보디아민", "실데나필"], "question_type": "status"}
+    read[field] = [*read.get(field, []), "요힘빈"]
+
+    def ask(system, summary):
+        if summary["point"] == "split":
+            return {"action": "split", "search_mode": "none", "reason": "각각 묻는다"}
+        return {"action": "search", "search_mode": "graph", "reason": "그래프"}
+
+    question = "에보디아민, 실데나필, 요힘빈은 각각 차단 성분인가요?"
+    run = Run(interpretation=Interpretation(**read), statuses=("HOLD",))
+    state = _graph(run, ask=ask).invoke(initial_state(question, read_question=False))
+    assert not state.get("parts")
+    assert _decisions(state)[:2] == [("split", "split", None, "llm"), ("split", "keep", None, "rule")]
+    assert state["verdict"].status == "HOLD"
+
+    parts = [*PARTS, "요힘빈은 차단 성분인가요?"]
+    run = Run(interpretation=Interpretation(**read))
+    state = _graph(run, ask=ask, decompose=lambda q: parts).invoke(initial_state(question, read_question=False))
+    assert [part.question for part in state["parts"]] == parts
+
+
+@pytest.mark.parametrize("words", ["이외의 제품은", "는 빼고 다른 건"])
+def test_a_question_about_the_rest_is_kept_without_calling_the_decomposer(words):
+    """이름을 대고 그 밖의 것을 물으면, 나눈 문장에서 "이외"가 어느 이름에 붙는지 코드가 확인하지 못하므로 나누지 않습니다."""
+
+    def never(question):
+        raise AssertionError("그 밖의 것을 묻는 질문은 분해기를 부르지 않습니다")
+
+    run = Run(statuses=("HOLD",))
+    state = _graph(run, decompose=never).invoke(initial_state(f"에보디아민이랑 실데나필 {words} 되나요?", read_question=False))
+    assert _decisions(state)[:2] == [("split", "split", None, "rule"), ("split", "keep", None, "rule")]
+    assert not state.get("parts")

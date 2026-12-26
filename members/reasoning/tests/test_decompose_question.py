@@ -4,7 +4,9 @@ from members.reasoning.tools.decompose_question import (
     MAX_PARTS,
     SYSTEM,
     Decomposition,
+    asks_beyond_names,
     decompose_question,
+    parts_keep_names,
     parts_stay_within_question,
 )
 
@@ -147,3 +149,106 @@ def test_same_date_written_twice_still_decomposes():
     question = "2024년 4월 14일 기준 에보디아민은 차단이었나요? 2024년 4월 14일 기준 실데나필은요?"
     parts = ["2024년 4월 14일 기준 에보디아민은 차단이었나요?", "2024년 4월 14일 기준 실데나필은 차단이었나요?"]
     assert decompose_question(question, _fake(parts)) == parts
+
+
+# --- 나누면서 이름이나 제외하는 말이 빠지면 묻지 않은 성분을 "차단 대상 아님"으로 답합니다 --------------------------
+
+RELEASED = ["라즈베리 케톤", "석류씨"]
+
+
+@pytest.mark.parametrize("word", ["무첨가", "미함유", "미포함", "불포함"])
+def test_a_dropped_free_of_word_falls_back(word):
+    question = f"에보디아민 {word} 제품은 되나요, 그리고 해제 기준은 뭔가요?"
+    assert decompose_question(question, _fake(["에보디아민 제품은 되나요?", "해제 기준은 뭔가요?"])) == [question]
+    kept = [f"에보디아민 {word} 제품은 되나요?", "해제 기준은 뭔가요?"]
+    assert decompose_question(question, _fake(kept)) == kept
+
+
+def test_a_dropped_word_for_excluded_from_the_list_falls_back():
+    """"대상에서 제외"는 그 밖의 것을 묻는 말이 아니라 나눌 수 있지만, 빠지면 제외 기준이 차단 기준으로 바뀝니다."""
+    question = "차단 대상에서 제외되는 기준이 뭔가요? 그리고 에보디아민은 차단 성분인가요?"
+    assert decompose_question(question, _fake(["차단 대상 기준이 뭔가요?", "에보디아민은 차단 성분인가요?"])) == [question]
+    kept = ["차단 대상에서 제외되는 기준이 뭔가요?", "에보디아민은 차단 성분인가요?"]
+    assert decompose_question(question, _fake(kept)) == kept
+
+
+@pytest.mark.parametrize(
+    "words",
+    [
+        "이외 제품은", "이외의 제품은", "이외에 다른 건", "외에 다른 건", "외에도 되는 게 있나요,", "외의 성분은", "말고 다른 건", "말고는", "빼고 나머지는", "빼면",
+        "뺀 제품은", "뺐다는 제품은", "제외한 제품은", "대신 다른 건", "대신 사용할 다른 건", "든 제품 말고 다른 건", "는 알아요. 이거 말고 다른 건",
+    ],
+)
+def test_a_question_about_everything_but_the_names_is_beyond_them(words):
+    assert asks_beyond_names(f"라즈베리 케톤이랑 석류씨 {words} 직구해도 되나요?", RELEASED)
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "라즈베리 케톤 외에 석류씨도 차단 성분인가요?",  # 더해 묻는 말
+        "라즈베리케톤 이외에도 석류씨가 차단 성분인가요?",
+        "석류씨는 되나요? 차단 대상에서 제외되는 기준도 궁금해요.",
+        "석류씨는 금지 목록에서제외됐나요?",
+        "살 빼고 싶은데 라즈베리 케톤이랑 석류씨는 되나요?",
+        "석류씨로 살빼고 싶은데 되나요?",
+        "석류씨로 살 뺀 친구가 있는데 되나요?",
+        "석류씨로 살을 빼면 좋다는데 되나요?",
+        "석류씨를 해외에서 샀는데 되나요?",
+        "석류씨를 시외에서 샀는데 되나요?",
+        "석류씨를 해외에 사는 친구가 줬는데 되나요?",
+        "석류씨를 국외에 있는 가게나 야외에 있는 시장에서 샀는데 되나요?",
+        "석류씨가 예외의 경우인가요?",
+        "석류씨를 국내외의 사이트에서 파는데 되나요?",
+        "석류씨를 국내외에 파는데 되나요?",
+        "석류씨를 실외에 뒀는데 되나요?",
+        "석류씨가 의외의 성분인데 되나요?",
+        "석류씨와 말고기는 되나요?",
+        "석류씨 걱정하지 말고 사도 되나요?",
+        "석류씨 걱정하지말고 사도 되나요?",
+        "석류씨를 부모님 대신 사도 되나요?",
+        *(f"석류씨를 부모님 대신 {buy} 되나요?" for buy in ("주문해도", "구매해도", "구입해도", "구해도", "받아도")),
+        "다른 건 말고 석류씨만 되나요?",
+    ],
+)
+def test_words_that_only_look_like_an_exclusion_are_not(question):
+    assert not asks_beyond_names(question, RELEASED)
+
+
+def test_an_excluded_name_followed_by_the_asked_ones_is_still_an_exclusion():
+    """더해 묻는 말은 "외에"뿐입니다. "A는 빼고 B와 C는"을 나누면 "빼고"가 B에 옮겨 붙어도 알 수 없습니다."""
+    question = "요힘빈은 빼고 라즈베리 케톤과 석류씨는 각각 차단 성분인가요?"
+    assert asks_beyond_names(question, [*RELEASED, "요힘빈"])
+
+
+def test_an_exclusion_with_no_name_to_attach_to_is_treated_as_one():
+    assert asks_beyond_names("이거 말고 다른 건 되나요?", [])
+    assert not asks_beyond_names("해제 기준이 뭔가요?", [])
+
+
+THREE = "요힘빈, 라즈베리 케톤, 석류씨 각각 직구해도 되나요?"
+THREE_PARTS = ["요힘빈은 직구해도 되나요?", "라즈베리케톤은 직구해도 되나요?", "석류씨는 직구해도 되나요?"]
+
+
+def test_every_name_must_be_in_some_part():
+    names = ["요힘빈", "라즈베리 케톤", "석류씨"]
+    assert parts_keep_names(THREE, THREE_PARTS, names)  # 띄어쓰기는 달라도 됩니다
+    for dropped in range(3):
+        assert not parts_keep_names(THREE, THREE_PARTS[:dropped] + THREE_PARTS[dropped + 1 :], names)
+
+
+def test_a_short_name_inside_a_longer_one_does_not_count():
+    question = "라즈베리, 라즈베리 케톤, 석류씨 각각 직구해도 되나요?"
+    names = ["라즈베리", "라즈베리 케톤", "석류씨"]
+    assert not parts_keep_names(question, ["라즈베리 케톤은 직구해도 되나요?", "석류씨는 직구해도 되나요?"], names)
+    # 질문에도 긴 이름 안에만 있으면 따로 요구하지 않습니다.
+    assert parts_keep_names("라즈베리 케톤이랑 석류씨는?", ["라즈베리 케톤은?", "석류씨는?"], names)
+
+
+def test_a_one_letter_name_cannot_be_told_from_a_particle():
+    question = "은, 라즈베리 케톤, 석류씨 각각 직구해도 되나요?"
+    assert not parts_keep_names(question, THREE_PARTS[1:], ["은", "라즈베리 케톤", "석류씨"])
+
+
+def test_a_name_that_is_not_in_the_question_cannot_be_checked():
+    assert not parts_keep_names("석류피랑 석류씨는 되나요?", ["석류피는 되나요?", "석류씨는 되나요?"], ["석류 껍질", "석류씨"])
