@@ -18,7 +18,7 @@ from shared.contracts.schemas import Evidence, SearchMode
 from .chunk_law import LawChunk, build_chunks
 
 LAW_TOP_K = 5  # 순위로 고르는 청크 수
-# 고른 항에 딸린 호를 덧붙인 뒤의 상한. law Writer가 프롬프트에 싣는 청크 수(MAX_CHUNKS_IN_PROMPT)와 같게 둡니다.
+# 딸린 호와 나머지 항을 덧붙인 뒤의 상한. law Writer가 프롬프트에 싣는 청크 수(MAX_CHUNKS_IN_PROMPT)와 같게 둡니다.
 LAW_MAX_CHUNKS = 20
 RRF_K = 60  # RRF의 관례값입니다. 평가로 정한 값이 아닙니다.
 # "제44조의3 제1항 제2호", "44조의3 1항 2호" 꼴의 지목. 항·호는 조 번호 바로 뒤에 온 것만 읽습니다.
@@ -72,6 +72,32 @@ def _with_items(picked: list[LawChunk], chunks: list[LawChunk]) -> list[LawChunk
     return selected
 
 
+def _with_paragraphs(
+    selected: list[LawChunk], picked: list[LawChunk], chunks: list[LawChunk]
+) -> list[LawChunk]:
+    """순위로 고른 청크(picked)가 속한 조문의 나머지 항을 selected 뒤에 덧붙입니다.
+
+    같은 조문의 의무·취소·예외는 다른 항에 있고, 질문과 말이 다르면 순위에 들지 못하기 때문입니다.
+    호와 마찬가지로 한 조문의 나머지 항을 다 담을 수 없으면 그 조문은 건너뜁니다.
+    덧붙인 항에 딸린 호는 넣지 않습니다.
+    """
+    selected = list(selected)
+    taken = {c.doc_id for c in selected}
+    for version_id in dict.fromkeys(c.version_id for c in picked):
+        paragraphs = [
+            c
+            for c in chunks
+            if c.version_id == version_id
+            and c.paragraph is not None
+            and c.item is None
+            and c.doc_id not in taken
+        ]
+        if len(selected) + len(paragraphs) <= LAW_MAX_CHUNKS:
+            selected += paragraphs
+            taken.update(c.doc_id for c in paragraphs)
+    return selected
+
+
 def _cosine(a: list[float], b: list[float]) -> float:
     norm = math.hypot(*a) * math.hypot(*b)
     return sum(x * y for x, y in zip(a, b, strict=True)) / norm if norm else 0.0
@@ -97,7 +123,8 @@ def search_law_chunks(
 ) -> list[Evidence]:
     """질문이 지목한 조문 청크를 앞에, 검색 순위의 청크를 그 뒤에 돌려줍니다. 둘 다 없으면 빈 목록입니다.
 
-    앞의 k개를 고른 뒤, 그중 항 청크에 딸린 호를 덧붙입니다(합쳐서 LAW_MAX_CHUNKS까지). 그래서 k개보다 많을 수 있습니다.
+    앞의 k개를 고른 뒤, 그중 항 청크에 딸린 호와 고른 조문의 나머지 항을 차례로 덧붙입니다(합쳐서 LAW_MAX_CHUNKS까지).
+    그래서 k개보다 많을 수 있습니다.
 
     mode가 없으면 글자 겹침, `vector`·`hybrid`면 query_vector와 vectors(청크 ID -> 벡터)가 필요합니다.
     semantic(가까운 순 청크 ID, 벡터 인덱스 결과)을 넘기면 query_vector·vectors 대신 그 순위를 씁니다.
@@ -132,6 +159,7 @@ def search_law_chunks(
     )
     rest = sorted(set(scores) - set(referenced), key=lambda i: (-scores[i], i))
     ranked = [chunks[i] for i in [*referenced, *rest]]
+    picked, every = ranked[:k], list(chunks.values())
     return [
         Evidence(
             evidence_id=chunk.doc_id,
@@ -142,5 +170,5 @@ def search_law_chunks(
             effective_date=date.fromisoformat(chunk.version_id.rsplit("-", 1)[1]),
             node_id=chunk.version_id,
         )
-        for chunk in _with_items(ranked[:k], list(chunks.values()))
+        for chunk in _with_paragraphs(_with_items(picked, every), picked, every)
     ]
