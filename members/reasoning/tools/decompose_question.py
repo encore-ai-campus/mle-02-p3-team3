@@ -17,7 +17,7 @@ LLM은 하위 질문 문장만 냅니다. 코드가 그 문장이 원문에서 �
 
 import re
 import unicodedata
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 
 from pydantic import BaseModel, ConfigDict
 
@@ -81,7 +81,12 @@ _DATE_EXPRESSION = re.compile(
     r"\d{4}\s*[-./]\s*\d{1,2}\s*[-./]\s*\d{1,2}|\d{4}\s*년(?:\s*\d{1,2}\s*월)?(?:\s*\d{1,2}\s*일)?|\d{1,2}\s*월(?:\s*\d{1,2}\s*일)?|\d{1,2}\s*일"
 )
 # 부정어: "안 든", "들지 않은", "없는", "못", "아닌". 한 글자 "안"은 낱말 하나일 때만 봅니다("안전"·"안내" 제외).
-_NEGATION = re.compile(r"(?<![가-힣])안(?![가-힣])|(?<![가-힣])못(?![가-힣])|않|없|아닌|아니")
+_NEGATION = re.compile(r"(?<![가-힣])안(?![가-힣])|(?<![가-힣])못(?![가-힣])|않|없|아닌|아니|제외|무첨가|미함유|미포함|불포함")
+# 이름을 대고 그 밖의 것을 묻는 말: "A 이외의", "A 말고", "A를 빼고". "해외에서", "국내외의", "말고기", "살 빼고", "걱정하지 말고", "대상에서 제외", "부모님 대신 주문"은 아닙니다.
+_BEYOND = re.compile(
+    r"(?P<also>(?<![해국내야실예의])(?:이외|외)에(?!서)도?)|이외|(?<![해국내야실예의])외의|(?<!지)(?<!지\s)말고(?!기)|"
+    r"(?<!살)(?<!살\s)(?<!살을\s)(?:빼고|빼면|뺀|뺐)|(?<!에서)(?<!에서\s)제외|대신(?!\s*(?:사(?!용)|주문|구매|구입|구해|받))"
+)
 # 질문을 나누면서 새로 생길 수 있는 일반 질문 낱말입니다. 이름·숫자가 아니라 말투라서 원문에 없어도 됩니다.
 QUESTION_WORDS = frozenset(
     ["알려", "알려주", "알려줘", "무엇", "어떻", "어떤", "어디", "언제", "누가", "누구", "반입", "반입차단", "반입되", "차단", "차단되", "차단됐", "대상", "성분", "제품", "직구", "대행", "여부", "가능", "가능한", "기준", "근거", "법령", "조문", "이유", "지금", "현재", "해제", "해제된", "지정", "절차", "시행", "시행규칙", "시행됐", "확인", "각각", "모두", "함께", "그리고", "또한", "포함", "들어간", "들어", "든", "궁금", "뭔가", "뭔지", "뭐가", "어때", "어느", "어디서", "얼마", "며칠", "경우", "때문", "이후", "이전", "기간", "날짜", "규정", "규칙", "조항", "항목", "관련", "해당", "정의", "설명", "내용", "의미", "목록", "등록", "판매", "구매", "수입", "되는", "있는", "하는", "하려", "하면"]
@@ -164,6 +169,39 @@ def parts_stay_within_question(question: str, parts: list[str]) -> bool:
         return False
     # 부정어가 줄면 뜻이 반대인 질문에 답하게 됩니다("안 든 제품" → "든 제품").
     return sum(len(_NEGATION.findall(_norm(part))) for part in parts) >= len(_NEGATION.findall(_norm(question)))
+
+
+def asks_beyond_names(question: str, names: Iterable[str]) -> bool:
+    """이름을 대고 그 밖의 것을 묻는 질문("A랑 B 이외의 제품은")인지 봅니다. `names`는 질문 해석이 읽은 이름입니다.
+
+    나누면 "이외"가 빠지거나 다른 이름에 붙어도 코드가 알 수 없고, 묻지 않은 A와 B에 답하게 됩니다. "A 외에 B도"처럼 바로 뒤에 다른 이름이
+    오면 더해 묻는 말이라 아닙니다. 읽은 이름이 없으면 무엇을 뺀 것인지 알 수 없어 참입니다.
+    """
+    text = _norm(question).casefold()
+    keys = tuple(key for name in names if (key := _compact(name)))
+    for found in _BEYOND.finditer(text):
+        before, after = _compact(text[: found.start()]), _compact(text[found.end() :])
+        if keys and not any(key in before for key in keys):
+            continue
+        if not (found["also"] and after.startswith(keys)):
+            return True
+    return False
+
+
+def parts_keep_names(question: str, parts: list[str], names: Iterable[str]) -> bool:
+    """질문 해석이 읽은 이름이 모두 하위 질문에 남아 있는지 봅니다. 빠진 이름에는 답이 나가지 않아, 차단 성분이 조용히 사라집니다.
+
+    긴 이름부터 지우며 찾아, "라즈베리 케톤" 안의 "라즈베리"를 남아 있는 것으로 세지 않습니다. 질문에도 긴 이름 안에만 있으면 넘어갑니다.
+    한 글자 이름은 조사와 구별되지 않아("은") 확인할 수 없으므로 거짓입니다.
+    """
+    original = left = _compact(question)
+    kept = _compact(" ".join(parts))
+    for name in sorted({_compact(name) for name in names} - {""}, key=len, reverse=True):
+        inside_longer = name in original and name not in left
+        if len(name) < MIN_STEM_CHARS or (name not in kept and not inside_longer):
+            return False
+        left, kept = left.replace(name, "|"), kept.replace(name, "|")
+    return True
 
 
 def decompose_question(question: str, complete: Complete = llm_complete) -> list[str]:

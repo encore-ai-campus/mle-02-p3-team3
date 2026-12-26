@@ -224,19 +224,26 @@ def make_run_parts(subgraph: Any, decompose: Callable[[str], list[str]] | None =
     """결정 ④가 split일 때 질문을 나누고 하위 질문마다 하위 그래프를 돌리는 노드입니다.
 
     나누는 문장은 `decompose_question`(LLM)이 내고, 코드 검사를 통과하지 못하면 원문 한 개가 돌아옵니다. 그러면 나누지 않은 것으로
-    기록(keep)하고 원문 그대로 첫 검색으로 갑니다(fail-closed). 하위 그래프는 분해를 끈 같은 그래프라서 하위 질문마다 입력 레일, Gate 1·2,
-    출력 레일을 지나고, 다시 나누지 않습니다. 판정은 합치지 않고 하위 질문마다 `PartResult`로 담습니다.
+    기록(keep)하고 원문 그대로 첫 검색으로 갑니다(fail-closed). 질문 해석이 읽은 이름이 나눈 문장에서 하나라도 사라지거나,
+    "A 이외의 제품은"처럼 이름을 대고 그 밖의 것을 묻는 질문이어도 같습니다.
+    하위 그래프는 분해를 끈 같은 그래프라서 하위 질문마다 입력 레일, Gate 1·2, 출력 레일을 지나고, 다시 나누지 않습니다. 판정은 합치지 않고
+    하위 질문마다 `PartResult`로 담습니다.
     기준일: 부모가 질문 해석으로 정한 기준일을 하위 질문에 그대로 넘깁니다(분해 검사가 날짜를 하나로 맞춥니다). 월·연도로 물은 기간 질문은
     하위 질문이 기간의 시작일을 다시 만들지 못하므로 결정 ④에서 나누지 않습니다(`_can_split`).
     """
-    if decompose is None:
-        from members.reasoning.tools.decompose_question import (
-            decompose_question as decompose,
-        )
+    from members.reasoning.tools.decompose_question import (
+        asks_beyond_names,
+        decompose_question,
+        parts_keep_names,
+    )
+
+    decompose = decompose or decompose_question
 
     def run_parts(state: GraphState) -> dict:
-        parts = decompose(state["question"])
-        if len(parts) < 2:
+        question, read = state["question"], state.get("interpretation")
+        names = [name for field in ("included", "unclear", "excluded", "products") for name in _field(read, field, [])]
+        parts = [question] if asks_beyond_names(question, names) else decompose(question)
+        if len(parts) < 2 or not parts_keep_names(question, parts, names):
             keep = Decision(
                 point="split", action="keep", reason="나눈 문장이 검사를 통과하지 못해 원문 한 개로 진행합니다", source="rule"
             )
