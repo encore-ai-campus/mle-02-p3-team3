@@ -81,10 +81,12 @@ def test_listed_name_beside_a_released_one_holds(question, released, dropped):
 
 
 def test_two_recognized_names_still_hold():
-    retrieval = agent.search_node(
-        {"question": "요힘빈, 라즈베리 케톤 반입되나요?", "as_of": AS_OF}
-    )["retrieval"]
-    assert retrieval.entities == []
+    state = {"question": "요힘빈, 라즈베리 케톤 반입되나요?", "as_of": AS_OF}
+    state.update(agent.search_node(state))
+    assert state["retrieval"].entities == []
+    assert "요힘빈" in state["retrieval"].unmatched_mentions
+    verdict = verify_node({**state, "retries": 2}, today=AS_OF)["verdict"]
+    assert (verdict.status, verdict.hold_reasons) == ("HOLD", ["R1"])
 
 
 @pytest.mark.parametrize(
