@@ -669,6 +669,131 @@ def test_product_choices_do_not_hide_the_ingredient_typo_hint(monkeypatch):
     assert [b.label for b in app.button if b.label.endswith("제품으로 확인하기")] == ["Sample Product 제품으로 확인하기"]
 
 
+def _similar_name_app(monkeypatch, question, search=None):
+    """실제 이름 제안 코드를 합성 대조표로 돌립니다. (화면, 검색이 받은 (질문, 해석한 성분, 시작일, 기준일) 목록)을 돌려줍니다."""
+    from members.search import agent
+    from members.search.tools.resolve_entity import EntityResolver
+
+    rows = [
+        {"RAW_IRDNT_NM": name, "RAW_IRDNT_ENG_NM": name_en, "APPN_RELS_DVS": status, "APPN_DT": "2023-07-03"}
+        for name, name_en, status in [
+            ("테르미날리아 아르주나", "Terminalia arjuna", "Y"),
+            ("석류피", "Pomegranate bark", "Y"),
+            ("석류씨", "Pomegranate seed", "N"),
+            ("골든실 루트(뿌리)", "Goldenseal", "Y"),
+        ]
+    ]
+    id_map = {
+        agent.normalize_name(row["RAW_IRDNT_NM"]): {"canonical_id": f"ING-00000{i}", "review_status": "APPROVED"}
+        for i, row in enumerate(rows, 1)
+    }
+    monkeypatch.setattr(agent, "_RESOLVER", EntityResolver(rows, [], id_map))
+    asked = []
+
+    def hold(state):
+        read = state.get("interpretation")  # LLM 없이 물은 첫 질문에는 없습니다
+        included = Interpretation.model_validate(read).included if read else []
+        asked.append((state["question"], included, state.get("as_of_start"), state.get("as_of")))
+        return {"retrieval": {"entities": [], "match_tier": None, "chunks": [], "paths": []}}
+
+    real = supervisor.default_nodes()
+    monkeypatch.setattr(supervisor, "default_nodes", lambda: {**real, "search": search or hold})
+    app = AppTest.from_file(APP, default_timeout=30).run()
+    app.text_input[0].set_value(question)
+    next(b for b in app.button if b.label == "확인").click().run()
+    assert not app.exception
+    return app, asked
+
+
+def _reply(app, text, typed=False):
+    if typed:
+        app.chat_input[0].set_value(text).run()
+    else:
+        next(b for b in app.button if b.label == text).click().run()
+    assert not app.exception
+
+
+@pytest.mark.parametrize(("text", "typed"), [("예", False), ("네, 맞아요!", True)])
+def test_similar_name_is_searched_after_the_follow_up_is_confirmed(monkeypatch, text, typed):
+    app, asked = _similar_name_app(monkeypatch, "2025년 6월에 테르미날리아 직구해도 됐나요?")
+    assert [w.value for w in app.warning] == ["보류 (확정하지 않음)"]  # 답하기 전에는 판정하지 않습니다
+    assert any("테르미날리아 아르주나" in i.value and "Terminalia arjuna" in i.value for i in app.info)
+    assert len(asked) == 1
+    _reply(app, text, typed)
+
+    assert asked[1:] == [
+        ("2025년 6월에 테르미날리아 아르주나 직구해도 됐나요?", ["테르미날리아 아르주나"], date(2025, 6, 1), date(2025, 6, 30))
+    ]
+    assert not app.chat_input  # 같은 것을 다시 묻지 않습니다
+    assert app.text_input[0].value == "2025년 6월에 테르미날리아 직구해도 됐나요?"
+    assert any("확인하신 '테르미날리아 아르주나' 성분으로" in c.value for c in app.caption)
+
+
+@pytest.mark.parametrize(("text", "typed"), [("아니요", False), ("모름", False), ("아뇨.", True), ("잘 모르겠어요", True)])
+def test_follow_up_that_is_not_confirmed_stays_on_hold(monkeypatch, text, typed):
+    app, asked = _similar_name_app(monkeypatch, "테르미날리아 직구해도 되나요?")
+    _reply(app, text, typed)
+
+    assert len(asked) == 1  # 다시 검색하지 않습니다
+    assert [w.value for w in app.warning] == ["보류 (확정하지 않음)"]
+    assert any("반입할 수 있다는 뜻은 아닙니다" in i.value for i in app.info)
+
+
+@pytest.mark.parametrize("text", ["네?", "네 그런데 석류피는 되나요?", "석류피 직구해도 되나요?"])
+def test_any_other_reply_is_a_new_question(monkeypatch, text):
+    app, asked = _similar_name_app(monkeypatch, "테르미날리아 직구해도 되나요?")
+    _reply(app, text, typed=True)
+
+    assert asked[-1][:2] == (text, [])
+    assert app.text_input[0].value == text
+
+
+def test_follow_up_answer_can_be_retried_after_a_connection_error(monkeypatch):
+    calls = []
+
+    def search(state):
+        calls.append(state["question"])
+        if len(calls) == 2:
+            raise ConnectionError
+        return {"retrieval": {"entities": [], "match_tier": None, "chunks": [], "paths": []}}
+
+    app, _ = _similar_name_app(monkeypatch, "테르미날리아 직구해도 되나요?", search)
+    _reply(app, "예")
+    assert any("ConnectionError" in e.value for e in app.error)
+    _reply(app, "확인")  # 질문 칸에 원래 질문이 남아 있습니다
+    _reply(app, "예")
+
+    original, confirmed = "테르미날리아 직구해도 되나요?", "테르미날리아 아르주나 직구해도 되나요?"
+    assert calls == [original, confirmed, original, confirmed]
+
+
+@pytest.mark.parametrize(
+    ("question", "asks"),
+    [
+        ("석류 껍질 직구해도 되나요?", False),  # 석류피와 해제된 석류씨 둘 다 비슷해 글로만 안내합니다
+        ("골든실 루투 직구해도 되나요?", True),  # 부위까지 보여 주고 묻습니다
+    ],
+)
+def test_follow_up_skips_released_names_and_shows_the_part(monkeypatch, question, asks):
+    app, _ = _similar_name_app(monkeypatch, question)
+
+    assert not [b.label for b in app.button if b.label.endswith("성분으로 확인하기")]
+    assert bool(app.chat_input) is asks
+    assert any(("골든실 루트(뿌리)" if asks else "혹시 이 중 하나") in i.value for i in app.info)
+
+
+def test_split_question_does_not_ask_a_follow_up(monkeypatch):
+    from integration import app as screen
+
+    asked = []
+    monkeypatch.setattr(screen, "follow_up_for_question", lambda *args: asked.append(args))
+    state = {"question": QUESTION, "as_of": date(2026, 12, 25), "verdict": Verdict(status="HOLD", hold_reasons=["R1"])}
+    screen.show(state, 1)
+    assert not asked
+    screen.show(state)
+    assert len(asked) == 1
+
+
 def test_confirm_button_keeps_the_asked_period(monkeypatch):
     from members.search.tools import suggest_names
 

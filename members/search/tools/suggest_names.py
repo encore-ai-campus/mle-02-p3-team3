@@ -10,8 +10,14 @@ from __future__ import annotations
 import difflib
 import re
 import unicodedata
+from typing import Any, NamedTuple
 
-from members.search.tools.resolve_entity import EntityResolver, normalize_name
+from members.search.tools.resolve_entity import (
+    _PARTICLES,
+    EntityResolver,
+    normalize_name,
+)
+from shared.contracts.schemas import Interpretation
 
 MAX_SUGGESTIONS = 3
 CUTOFF = 0.75  # 확정에 쓰는 값(0.85)보다 낮습니다. 후보는 보여 주기만 하기 때문입니다.
@@ -19,6 +25,7 @@ SHORT_CUTOFF = 0.66  # 4글자 이하 한글 이름은 한 글자만 틀려도 �
 SHORT_LENGTH = 4
 CLOSE_TO_BEST = 0.1  # 가장 비슷한 후보와 점수 차가 이보다 크면 보여 주지 않습니다.
 MIN_TOKEN_CHARS = 3
+MIN_FOLLOW_UP_RATIO = 0.5  # 적은 말이 목록 이름의 절반보다 짧으면 되묻지 않습니다(예: 구연산 → 구연산실데나필).
 _TOKEN = re.compile(r"[0-9A-Za-z가-힣][0-9A-Za-z가-힣\-]*")
 _HANGUL = re.compile(r"[가-힣]+")
 _PAREN = re.compile(r"[(（].*$")
@@ -131,6 +138,14 @@ def suggest_for_question(question: str) -> list[str]:
         return []
 
 
+def _registered_name(entity_id: str, resolver: EntityResolver) -> str:
+    """대조표에 등록된 이름입니다. 법 조항 설명은 떼고 부위 표시는 남깁니다. 짧은 이름이 대조표에 없으면(예: 대마) 그대로 씁니다."""
+    name = resolver.ingredients[entity_id]["name"].split("*")[0].strip()
+    short = display_name(name)
+    known = resolver.ingredient_names.keys() | resolver.ingredient_aliases.keys()
+    return short if "「" in name and normalize_name(short) in known else name
+
+
 def named_ingredient(question: str, resolver: EntityResolver) -> str | None:
     """질문에 정확히 적힌 승인 성분이 하나뿐이면 대조표에 등록된 이름을 돌려줍니다. 둘 이상이거나 없으면 None입니다.
 
@@ -148,11 +163,82 @@ def named_ingredient(question: str, resolver: EntityResolver) -> str | None:
     ids = {entity_id for key, entity_id in found.items() if not any(key != other and key in other for other in found)}
     if len(ids) != 1:
         return None
-    name = resolver.ingredients[ids.pop()]["name"].split("*")[0].strip()
-    # 법 조항 설명은 떼고 부위 표시는 남깁니다. 짧은 이름이 대조표에 없으면(예: 대마) 등록된 이름을 그대로 씁니다.
-    short = display_name(name)
-    known = resolver.ingredient_names.keys() | resolver.ingredient_aliases.keys()
-    return short if "「" in name and normalize_name(short) in known else name
+    return _registered_name(ids.pop(), resolver)
+
+
+class FollowUp(NamedTuple):
+    """되물을 이름과, "예"라고 답했을 때 처음부터 다시 검사할 질문·해석입니다."""
+
+    written: str
+    name: str
+    name_en: str
+    question: str
+    interpretation: Interpretation
+
+
+def follow_up(question: str, read: Any, since: str, resolver: EntityResolver) -> FollowUp | None:
+    """질문에 목록 이름의 앞부분만 적혀 있으면 되물을 성분 하나를 고릅니다. 확정하지 않습니다.
+
+    `since`(묻는 날짜나 기간의 시작일)에 지정 중인 성분만 묻습니다. 해제 성분이나 지정 전 날짜는 "차단 대상 아님"으로 이어질 수 있습니다.
+    """
+    if named_ingredient(question, resolver):
+        return None
+    keys = _keys(resolver)
+    found: dict[str, str] = {}  # 성분 ID -> 이름의 앞부분으로 적은 말
+    for token in _TOKEN.findall(question):
+        particle = next((item for item in _PARTICLES if token.endswith(item)), "")
+        for written in {token, token.removesuffix(particle)}:
+            start = normalize_name(written)
+            if len(start) < (4 if start.isascii() else MIN_TOKEN_CHARS):
+                continue
+            for key, entity_id in keys.items():
+                if key.startswith(start):
+                    found[entity_id] = max(found.get(entity_id, ""), written, key=len)
+    if len(found) != 1:
+        return None
+    entity_id, written = found.popitem()
+    row = resolver.ingredients[entity_id]
+    if row["source_listing_status"] != "Y" or (row.get("designated_at") or "9999") > since:
+        return None
+    name, name_en = _registered_name(entity_id, resolver), (row.get("name_en") or "").strip()
+    # 화면에 보이는 이름으로만 묻습니다. 별칭("꼭두서니과")의 앞부분이면 다른 원료를 물은 것일 수 있습니다.
+    start = normalize_name(written)
+    shown = [key for text in (display_name(name), name_en) if (key := normalize_name(text)).startswith(start)]
+    if not shown or len(start) < MIN_FOLLOW_UP_RATIO * min(map(len, shown)):
+        return None
+    before = Interpretation.model_validate(read or {})
+    names = {
+        field: [text.replace(written, name) for text in getattr(before, field)]
+        for field in ("included", "unclear", "excluded", "products")
+    }
+    names["included"] = list(dict.fromkeys([name, *names["included"]]))
+    # 차단 이유를 물었으면(basis) 그대로 답합니다. 성분이 확인되므로 law·unclear는 더 이상 맞지 않습니다.
+    question_type = "basis" if before.question_type == "basis" else "status"
+    asked = FollowUp(
+        written, name, name_en, question.replace(written, name),
+        before.model_copy(update={**names, "question_type": question_type}),
+    )
+    return asked if _settles(asked, entity_id, resolver) else None
+
+
+def _settles(asked: FollowUp, entity_id: str, resolver: EntityResolver) -> bool:
+    """검색이 "예" 뒤의 질문을 그 성분 하나로 확정하는지 봅니다. "말고"·"없는"이나 확인 못 한 다른 이름이 있으면 아닙니다."""
+    from members.search import agent
+
+    identified = agent._identify(asked.question, {"interpretation": asked.interpretation}, resolver)
+    products, candidates = agent._split_linked(identified.candidates)
+    entities, unmatched, _ = agent._confirm(asked.question, identified, candidates, products, resolver)
+    return entities == [entity_id] and not unmatched
+
+
+def follow_up_for_question(question: str, read: Any, since: Any) -> FollowUp | None:
+    """저장소의 대조표로 되물을 성분을 고릅니다. 날짜를 정하지 못했거나 원천 파일을 읽지 못하면 묻지 않습니다."""
+    from members.search import agent
+
+    try:
+        return follow_up(question, read, str(since), agent._resolver()) if since else None
+    except (OSError, ValueError):
+        return None
 
 
 def names_listed_ingredient(question: str, resolver: EntityResolver) -> bool:
