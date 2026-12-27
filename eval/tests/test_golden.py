@@ -114,6 +114,8 @@ def test_draft_100_keeps_the_answers_of_the_shared_golden_set():
     assert len(draft) == 100
     for item in load_golden(DEFAULT_PATH):
         same = draft[item.id]
-        assert (same.question, same.ground_truth, same.expected_status, same.as_of) == (
-            item.question, item.ground_truth, item.expected_status, item.as_of,
+        assert (same.question, same.ground_truth, same.expected_status, same.as_of, same.expected_path) == (
+            item.question, item.ground_truth, item.expected_status, item.as_of, item.expected_path,
         )
+        # 팀 골든셋에 보류 사유가 없는 문항은 초안에만 적혀 있을 수 있습니다.
+        assert not item.expected_reasons or same.expected_reasons == item.expected_reasons
