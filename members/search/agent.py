@@ -169,8 +169,14 @@ _PHRASE_END = re.compile(
 # "외"가 붙은 말이 이름이 든 제품이 아니라 "차단 대상"·"되는지"이거나, 나라·비용처럼 성분·제품이 아닌 것의 나머지를 가리키는 자리입니다.
 _LISTED_THING = re.compile(r"(?!.*(?:같은|처럼|\s등|해제)).*(?:(?:차단|금지)\s*(?:대상|성분|목록|품목|물질)?|[인는은할될]지)[^0-9a-z가-힣]*$", re.DOTALL)
 _OTHER_NOUN_NEXT = re.compile(_OTHER_NOUN)
-# 직구할 수 있는지 묻고 끝난 문장입니다. "들어보셨나요?"나 "해제됐죠?"는 아닙니다.
-_ASKS_STATUS = re.compile(r"(?:되|될|가능|차단|금지|막히|막혔|해제|통관|반입|직구|허용|괜찮|문제가?\s*없|안전|위험).*(?:나요|까요|가요|니까)\s*$", re.DOTALL)
+_ASKED = re.compile(r"(?:나요|까요|가요|니까|[되돼]요)\s*$")
+# 반입을 물은 문장입니다. "직구했는데 먹어도 되나요?"·"임산부에게 금지인가요?"·"직구해 보셨나요?"처럼 안전·복용·경험을 물은 것은 아닙니다.
+_SAFETY = r"(?:먹|복용|섭취|마시|임산부|임신|수유|아이|부작용|안전|위험)"
+_ASKS_IMPORT = re.compile(
+    rf"(?:{_TRADE}|사도|살\s*수|들여[오올와]|가져[오올와]|^(?!.*{_SAFETY}).*(?:차단|금지|막히|막혔|해제|허용))(?:(?![는은던한]데|지만|셨|봤|했|한\s*적|{_SAFETY}).)*$", re.DOTALL
+)
+# "그 외에" 다음이 다른 제품·성분이 아니라 "주의할 건"·"궁금한 건"처럼 덧붙이는 말인 자리입니다.
+_ASIDE = re.compile(rf"(?!.*(?:{_GOODS}|{_TRADE}(?!\s*(?:할\s*때|하기\s*전|전에))|[되돼될]|가능|[살올]\s*수)).*(?:주의|조심|알아|알려|물어|궁금|확인|준비|참고|필요)", re.DOTALL)
 _NAMED_THING = re.compile(rf"(?:^|.*{_GOODS})[^0-9a-z가-힣]*$", re.DOTALL)
 _PHRASE_REACH = 60  # 이름 뒤로 이만큼만 봅니다. 아주 긴 질문에서 느려지지 않게 합니다
 
@@ -266,7 +272,7 @@ def _said_of_name(pattern: re.Pattern[str], after: str) -> re.Match[str] | None:
     if not found or (stop and stop.end() < found.start()):
         return None
     between, besides = after[: found.start()], _BESIDES_WORD.match(after, found.start())
-    if _LISTED_THING.match(between) or _ASKS_STATUS.search(between.rstrip(" .?!")):
+    if _LISTED_THING.match(between) or _already_asked(between.rstrip(" .?!"), after[found.end():]):
         return None
     if besides and not _NAMED_THING.match(between) and _OTHER_NOUN_NEXT.match(after, besides.end()):
         return None
@@ -312,13 +318,19 @@ def _ends_as_question(after: str) -> bool:
     return bool(_PLAIN_QUESTION_TAIL.match(rest) or _QUESTION_END.match(rest))
 
 
+def _already_asked(sentence: str, following: str) -> bool:
+    """이름을 그 문장에서 이미 물어, 뒤의 "그 외…"가 그 답을 막지 않는지 봅니다. 안전만 물었으면 뒤에서 다른 제품을 묻지 않을 때만 그렇습니다."""
+    if not (_ends_as_question(sentence) or _ASKED.search(sentence)):
+        return False
+    return bool(_ASKS_IMPORT.search(sentence) or _ASIDE.match(following))
+
+
 def _points_back(after: str) -> bool:
     """"○○은 샀는데 그 외 제품은"처럼 이름을 다시 가리켜 그 나머지를 묻는지 봅니다. ○○을 제 문장에서 물었으면("○○ 되나요? 그 외에…") 아닙니다."""
     asked = _NAME_PARTICLE.match(after)
     own_sentence = re.split(r"[.?!]", after[asked.end() if asked else 0:])[0]
-    if _ends_as_question(own_sentence) or (_ASKS_STATUS.search(own_sentence) and not _REST_OF_THAT.search(own_sentence)):
-        return False
-    return bool(_REST_OF_THAT.search(after))
+    back = _REST_OF_THAT.search(after)
+    return bool(back) and (bool(_REST_OF_THAT.search(own_sentence)) or not _already_asked(own_sentence, after[back.end():]))
 
 
 def _any_released(ids: set[str], resolver: EntityResolver) -> bool:

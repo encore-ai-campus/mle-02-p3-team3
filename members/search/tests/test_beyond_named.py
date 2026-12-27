@@ -116,6 +116,39 @@ def test_a_short_question_pointing_back_leaves_it_out(name, tail):
     assert _answerable(name + tail) == set()
 
 
+_OTHERS_ASKED = ["그 외에 다른 건강식품은 반입할 수 있나요?", "그 외 제품은 직구 되나요?", "그 밖에 다른 성분은 반입돼요?", "이거 외에 뭐가 되나요?", "그 외에 주의할 성분은 직구되나요?", "그 외에 되는 것도 알려 주세요"]
+_OTHERS_WANTED = [
+    "그 외에 확인할 제품이 있나요?", "그 외에 직구할 만한 것도 알려 주세요", "그 외에 될 만한 것도 알려 주세요", "그 외에 가능한 것도 알려 주세요",
+    "그 외에 살 수 있는 것도 알려 주세요", "그 외에 가져올 수 있는 것도 알려 주세요", "그 밖에 뭐가 돼요? 알려 주세요",
+]
+
+
+@pytest.mark.parametrize("name", RELEASED)
+@pytest.mark.parametrize("tail", [*_OTHERS_ASKED, *_OTHERS_WANTED])
+@pytest.mark.parametrize(
+    "asked",
+    [
+        " 먹고 속이 울렁거리는데 위험한가요?", " 복용해도 되나요?", " 먹어도 괜찮나요?", "는 안전한가요?", " 먹어도 문제없나요?", "는 괜찮나요?", " 되나요?",
+        "는 임산부에게 금지인가요?", "는 직구했는데 먹어도 되나요?", "는 통관됐는데 괜찮을까요?", "는 반입했지만 안전한가요?", "는 해제됐는데 복용해도 되나요?",
+        " 직구해 보셨나요?", "는 구매했나요?", " 직구한 적 있나요?", " 구매해 봤나요?", "는 통관되지만 괜찮나요?",
+        " 직구하면 위험한가요?", "는 반입 후 안전한가요?", "는 구매 후 부작용이 있나요?", "는 주문 후 섭취해도 되나요?", "는 먹는 게 금지인가요?", "는 복용 금지인가요?",
+        "는 섭취 금지인가요?", "는 마시는 게 금지인가요?", "는 지금 임신 중인데 금지인가요?", "는 수유 중에 금지인가요?", "는 아이에게 금지인가요?",
+    ],
+)
+def test_asking_if_it_is_safe_does_not_answer_what_else_can_be_bought(name, asked, tail):
+    assert _answerable(f"{name}{asked} {tail}") == set()
+
+
+@pytest.mark.parametrize("name", RELEASED)
+@pytest.mark.parametrize("tail", _OTHERS_ASKED)
+@pytest.mark.parametrize(
+    "asked", [" 직구해도 되나요?", "는 차단 성분인가요?", " 통관이 가능할까요?", "는 금지됐나요?", " 사도 되나요?", "를 먹으려고 직구해도 되나요?", "는 들여와도 괜찮나요?",
+              "는 금지 성분입니까?", " 살 수 있나요?", "는 가져와도 되나요?", "는 지금도 막히나요?", "는 지금 막혔나요?", "는 이제 해제됐나요?", "는 이제 허용되나요?"]
+)
+def test_import_question_is_answered_before_asking_about_others(name, asked, tail):
+    assert _answerable(f"{name}{asked} {tail}") == {name}
+
+
 def test_every_name_before_the_exclusion_is_left_out():
     question = f"{KETONE}이랑 {SEED} 이외의 제품은 직구해도 되나요?"
     assert _answerable(question) == set()
@@ -220,6 +253,17 @@ def test_every_listed_name_joined_before_the_exclusion_is_left_out(joint):
         "는 문제가 없을까요? 그 외에 알아 둘 게 있나요?",
         "는 안전한가요? 이 성분 외에 주의할 건 있나요?",
         "는 위험한가요? 그 외에 알아 둘 게 있나요?",
+        "는 부작용이 있나요? 그 외에 주의할 게 있나요?",
+        " 되나요? 그 외 다른 것도 물어볼게요",
+        "는 안전한가요? 그 외에 조심할 건 뭔가요?",
+        "는 안전한가요? 그 외에 궁금한 건 나중에 물을게요",
+        "는 안전한가요? 그 외에 직구할 때 주의할 게 있나요?",
+        "는 안전한가요? 그 외에 구매 전에 확인할 게 있나요?",
+        "는 안전한가요? 그 외에 직구하기 전에 확인할 게 있나요?",
+        "는 안전한가요? 그 외에 확인할 게 있나요?",
+        "는 안전한가요? 그 외에 참고할 게 있나요?",
+        "는 안전한가요? 그 외에 필요한 게 있나요?",
+        "는 수유 중에 먹어도 돼요? 이 외에 준비할 게 있나요?",
         "는 직구해도 돼요? 그 외에 궁금한 건 나중에 물을게요",
         " 직구 가능? 그 외에 궁금한 건 나중에 물을게요",
         "를 사려는데 이 사이트 외에 어디서 사도 되나요?",
