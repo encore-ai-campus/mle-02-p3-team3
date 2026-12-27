@@ -319,6 +319,100 @@ def test_interpreted_name_is_confirmed_whatever_the_wording(question):
     assert retrieval.unmatched_mentions == []
 
 
+# "3개"만 되고 "3통"은 보류되면 같은 질문에 답이 달라집니다.
+UNITS = ["통", "병", "박스", "상자", "팩", "봉", "봉지", "포", "세트", "묶음", "캔", "스틱", "ml", "리터", "kg", "킬로", "키로"]
+
+
+@pytest.mark.parametrize("quantity", [*(f"3{unit}" for unit in UNITS), "12 통", "1.5리터", "0.5kg", "500mL"])
+def test_package_quantity_after_an_interpreted_name_still_confirms(quantity):
+    retrieval = _search(f"에보디아민 {quantity} 직구해도 되나요?", included=["에보디아민"])
+
+    assert retrieval.entities == ["ING-000001"]
+    assert retrieval.unmatched_mentions == []
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "에보디아민을 3통 사도 되나요?",
+        "'에보디아민'을 3통 사도 되나요?",
+        "에보디아민(3통) 되나요?",
+        "에보디아민 3통? 되나요?",
+        "에보디아민 3통까지 되나요?",
+        "에보디아민 3통이면 걸리나요?",
+        "에보디아민 3통을 샀는데 되나요?",
+        "에보디아민 3통씩 사도 되나요?",
+        "에보디아민 3통짜리 되나요?",
+        "에보디아민 3통정도는 되나요?",
+        "에보디아민 3통쯤 사도 되나요?",
+        "에보디아민 500ml 2병 되나요?",
+        "에보디아민 1박스(3통) 되나요?",
+        "에보디아민 2병 50mg짜리 되나요?",
+    ],
+)
+def test_package_quantity_is_read_however_it_is_written(question):
+    retrieval = _search(question, included=["에보디아민"])
+
+    assert retrieval.entities == ["ING-000001"]
+    assert retrieval.unmatched_mentions == []
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        # 수량 뒤에 오는 다른 물질
+        "에보디아민 3통 염산염 되나요?",
+        "에보디아민 3통짜리 추출물 되나요?",
+        "에보디아민 500ml 오일 되나요?",
+        "에보디아민 2병 HCl 되나요?",
+        "에보디아민 500ml 2병 HCl 되나요?",
+        # 단위로 시작할 뿐 수량이 아닌 말
+        "에보디아민 3통합 되나요?",
+        "에보디아민 2병원 되나요?",
+        "에보디아민 2포스페이트 되나요?",
+        "에보디아민 3팩트 되나요?",
+        "에보디아민 3mlx 되나요?",
+        # 들어 있지 않다는 말
+        "에보디아민 0ml 되나요?",
+        "에보디아민 0.0리터 되나요?",
+        "에보디아민 3통 말고 다른 거 되나요?",
+        "에보디아민 3통은 빼고 되나요?",
+        "에보디아민 3통 없는 제품 되나요?",
+        "에보디아민 3통 든 제품은 아니고 비타민인데 되나요?",
+        "에보디아민 3통짜리 제품이 아니라 비타민인데 되나요?",
+        # 단위가 없는 숫자
+        "에보디아민 3 되나요?",
+        "에보디아민 3세대 되나요?",
+    ],
+)
+def test_a_number_that_is_not_a_plain_quantity_still_holds(question):
+    retrieval = _search(question, included=["에보디아민"])
+
+    assert not (retrieval.entities and not retrieval.unmatched_mentions)
+    assert retrieval.unmatched_mentions
+
+
+@pytest.mark.parametrize("words", ["3통", "을 3통", "' 3통", "500ml 2병을", "3통 50mg짜리"])
+def test_package_quantity_after_an_interpreted_product_still_confirms(words):
+    assert _search(f"테스트 캡슐{words if words[0] in "을'" else ' ' + words} 이거 사도 되나요?", products=["테스트 캡슐"]).entities == ["MFDS-PRD-123"]
+
+
+@pytest.mark.parametrize("words", ["딸기맛", "플러스", "맥스", "+ 비타민", "추출물", "말고 다른 제품", "리뉴얼"])
+def test_another_edition_after_the_quantity_is_another_product(words):
+    """"테스트 캡슐 딸기맛"을 보류하면 "테스트 캡슐 3통 딸기맛"도 보류합니다."""
+    for quantity in ("", "3통 ", "2병짜리 "):
+        assert _search(f"테스트 캡슐 {quantity}{words} 이거 사도 되나요?", products=["테스트 캡슐"]).entities == []
+
+
+def test_package_quantity_does_not_confirm_a_released_name(monkeypatch):
+    """해제 성분은 뒤에 다른 말이 붙으면 전처럼 보류합니다. 잘못 확정하면 "차단 대상 아님"이 됩니다."""
+    _released_ketone(monkeypatch)
+    retrieval = _search("라즈베리 케톤 3통 직구해도 되나요?", included=["라즈베리 케톤"])
+
+    assert retrieval.entities == []
+    assert retrieval.unmatched_mentions
+
+
 @pytest.mark.parametrize(
     "question",
     [
