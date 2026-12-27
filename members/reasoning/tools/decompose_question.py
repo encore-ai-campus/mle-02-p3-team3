@@ -84,7 +84,7 @@ _DATE_EXPRESSION = re.compile(
 _NEGATION = re.compile(r"(?<![가-힣])안(?![가-힣])|(?<![가-힣])못(?![가-힣])|않|없|아닌|아니|제외|무첨가|미함유|미포함|불포함")
 # 이름을 대고 그 밖의 것을 묻는 말: "A 이외의", "A 말고", "A를 빼고". "해외에서", "국내외의", "말고기", "살 빼고", "걱정하지 말고", "대상에서 제외", "부모님 대신 주문"은 아닙니다.
 _BEYOND = re.compile(
-    r"(?P<also>(?<![해국내야실예의])(?:이외|외)에(?!서)도?)|이외|(?<![해국내야실예의])외의|(?<!지)(?<!지\s)말고(?!기)|"
+    r"(?P<also>(?<![해국내야실예의])(?:이외|외)에(?!서)도?)|이외|(?<![해국내야실예의])외의|(?P<near>외(?:[엔는]|(?![가-힣])))|(?<!지)(?<!지\s)말고(?!기(?!타|존|능))|"
     r"(?<!살)(?<!살\s)(?<!살을\s)(?:빼고|빼면|뺀|뺐)|(?<!에서)(?<!에서\s)제외|대신(?!\s*(?:사(?!용)|주문|구매|구입|구해|받))"
 )
 # 질문을 나누면서 새로 생길 수 있는 일반 질문 낱말입니다. 이름·숫자가 아니라 말투라서 원문에 없어도 됩니다.
@@ -182,6 +182,9 @@ def asks_beyond_names(question: str, names: Iterable[str]) -> bool:
     for found in _BEYOND.finditer(text):
         before, after = _compact(text[: found.start()]), _compact(text[found.end() :])
         if keys and not any(key in before for key in keys):
+            continue
+        # "외 제품"·"외엔"은 "미국 외 국가"처럼 다른 말에도 흔히 붙어, 이름 바로 뒤에 올 때만 봅니다.
+        if found["near"] and (after.startswith(keys) or not re.sub(r"(?:든|들어간)?(?:제품|성분)$", "", before).endswith(keys)):
             continue
         if not (found["also"] and after.startswith(keys)):
             return True
