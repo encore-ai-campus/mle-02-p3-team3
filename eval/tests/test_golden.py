@@ -102,3 +102,18 @@ def test_verify_new_questions_do_not_repeat_the_existing_golden_questions():
     new = [i.question for i in load_golden(NEW_SETS / "verify_new20.jsonl")]
 
     assert not old & set(new) and len(set(new)) == len(new)
+
+
+DRAFT_100 = Path(__file__).resolve().parents[1] / "drafts" / "golden100_dev_claude_codex.jsonl"
+
+
+def test_draft_100_keeps_the_answers_of_the_shared_golden_set():
+    """팀 골든셋 16문항이 초안에도 들어 있어, 한쪽만 고치면 여기서 알립니다."""
+    draft = {i.id: i for i in load_golden(DRAFT_100)}
+
+    assert len(draft) == 100
+    for item in load_golden(DEFAULT_PATH):
+        same = draft[item.id]
+        assert (same.question, same.ground_truth, same.expected_status, same.as_of) == (
+            item.question, item.ground_truth, item.expected_status, item.as_of,
+        )
