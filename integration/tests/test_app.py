@@ -547,9 +547,10 @@ def test_blocked_answer_shows_names_and_why(monkeypatch):
 
     assert not app.exception
     assert "왜 안 되나요?" in [e.label for e in app.expander]
-    answer = next(t.value for t in app.text if "[c1]" in t.value)
-    assert "샘플성분A은(는)" in answer and "제44조의3 제1항 제2호" in answer
-    assert "ING-" not in answer
+    answer = next(t.value for t in app.text if "샘플성분A은(는)" in t.value)
+    assert "제44조의3 제1항 제2호" in answer
+    assert "ING-" not in answer and "[c" not in answer
+    assert "[c1]." in fixture["draft"]["answer"]  # 검증이 쓰는 원본에는 표시가 남습니다
 
 
 def _released_app(monkeypatch, search, as_of=None):

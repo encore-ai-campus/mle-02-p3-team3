@@ -98,6 +98,7 @@ _NODE_ID = re.compile(r"(ING-\d+|MFDS-PRD-[0-9A-Za-z\-]*\d)([은이])?")
 _RULE_ID = re.compile(r"(\d+조(?:의\d+)?)([①-⑳])-(\d+)")
 _VERSION_ID = re.compile(r"LAW-[A-Z_]+-제\d+조(?:의\d+)?-ALL-\d{8}")
 _BRACKET_ID = re.compile(r"\s?\((?:DOC-[0-9A-Za-z\-]+|LAW-[A-Z_]+-제\d+조(?:의\d+)?-ALL-\d{8})\)")
+_CLAIM_MARK = re.compile(r" \[c\d+\](?=\.)")
 _JOSA = {"은": ("은", "는"), "이": ("이", "가")}
 
 
@@ -120,9 +121,9 @@ def rule_name(rule_id: str) -> str:
 
 
 def readable(text: str, names: Mapping[str, str]) -> str:
-    """화면에 보이는 문장의 내부 번호를 이름으로 바꿉니다. 판정과 검증이 끝난 문장에만 씁니다.
+    """화면에 보이는 문장의 내부 번호를 이름으로 바꾸고 문장 끝의 "[c1]" 표시를 뺍니다. 판정과 검증이 끝난 문장에만 씁니다.
 
-    이름을 모르는 번호는 그대로 둡니다. 지어내지 않습니다.
+    "[c1]"은 검증이 문장과 근거를 대조할 때 쓰는 표시라 `draft.answer`에는 그대로 남습니다. 이름을 모르는 번호는 그대로 둡니다. 지어내지 않습니다.
     """
 
     def node(match: re.Match) -> str:
@@ -131,6 +132,7 @@ def readable(text: str, names: Mapping[str, str]) -> str:
             return match[0]
         return name + (with_josa(name, match[2]) if match[2] else "")
 
+    text = _CLAIM_MARK.sub("", text)
     text = _BRACKET_ID.sub("", text)
     text = _NODE_ID.sub(node, text)
     text = _VERSION_ID.sub(lambda m: article_label(m[0]) or m[0], text)
