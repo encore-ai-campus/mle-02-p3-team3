@@ -116,6 +116,41 @@ def test_a_short_question_pointing_back_leaves_it_out(name, tail):
     assert _answerable(name + tail) == set()
 
 
+@pytest.mark.parametrize("name", RELEASED)
+@pytest.mark.parametrize(
+    "tail",
+    [
+        "는 주문했고 다음으로 이외 상품은 직구 되나요?",
+        "은 풀린 거 확인 이외의 성분은 반입되나요?",
+        " 넣고 만든 거 이외의 제품은 되나요?",
+        "는 오케이 이외의 성분은 직구 되나요?",
+        "는 오케이 이외에 다른 건 직구 되나요?",
+        "는 패스 외에 다른 제품은 되나요?",
+        "는 주문했고 다음으로 이외에는 뭐가 되나요?",
+        "는 오케이 이외 건강식품은 직구 되나요?",
+        "는 오케이 이외의 다른 원료는 직구 되나요?",
+        "는 패스 이외에 또 다른 제품은 되나요?",
+        "는 친구가 줌 이외에 살 만한 게 있나요?",
+        "는 해결 외에 비타민은 직구 되나요?",
+        "는 다 먹음 외에는 다 되나요?",
+        " 직구 외에 다른 제품은 되나요?",
+        "는 이 매장 외에 다른 제품은 되나요?",
+        "는 풀린 거 확인 이외의 3종도 직구 되나요?",
+        "는 온라인 외에 어디서 다른 제품을 사나요?",
+        "는 알겠고 미국 이외의 나라에서 다른 성분은 직구 되나요?",
+    ],
+)
+def test_words_not_known_before_the_exclusion_leave_the_released_ingredient_out(name, tail):
+    """이름과 "이외" 사이가 모르는 말이면, 뒤에서 다른 제품을 묻는 한 그 이름으로 답하지 않습니다."""
+    assert _answerable(name + tail) == set()
+
+
+@pytest.mark.parametrize("name", IDS)
+@pytest.mark.parametrize("tail", ["를 미국 이외의 나라에서 직구해도 되나요?", " 일본 외 지역에서 직구해도 되나요?", "를 아이허브 이외의 곳에서 사도 되나요?", "를 캡슐 이외의 형태로 직구해도 되나요?", "를 아마존 외 판매자에게 사도 되나요?"])
+def test_exclusion_of_a_place_or_form_is_still_answered(name, tail):
+    assert _answerable(name + tail) == {name}
+
+
 _OTHERS_ASKED = ["그 외에 다른 건강식품은 반입할 수 있나요?", "그 외 제품은 직구 되나요?", "그 밖에 다른 성분은 반입돼요?", "이거 외에 뭐가 되나요?", "그 외에 주의할 성분은 직구되나요?", "그 외에 되는 것도 알려 주세요"]
 _OTHERS_WANTED = [
     "그 외에 확인할 제품이 있나요?", "그 외에 직구할 만한 것도 알려 주세요", "그 외에 될 만한 것도 알려 주세요", "그 외에 가능한 것도 알려 주세요",

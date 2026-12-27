@@ -37,6 +37,13 @@ _NOT_IT = re.compile(
     rf"(?:{_GAP}(?:이랑|랑|하고|과|와|이나|나)?{_GAP}{_NAMED}+){{0,3}}[이가]?{_GAP}(?:(?:든|들어간|들어\s*있는)\s+)?{agent._GOODS}?"
     rf"(?:(?:이랑|랑|하고|과|와)\s*(?:다른|딴|나머지|기타)(?![가-힣])|[이만]\s*아니면|[은는을를이가만]?{_GAP}(?:밖의|피하면|아닌\s*(?:다른\s*)?(?:{agent._GOODS}|{_NAMED})))"
 )
+# 성분·제품이 아닌 것의 나머지입니다: "미국 이외의 나라", "온라인 외에 어디서", "직구 외에 구매대행으로". 보류할 말투는 끝없이 많아 답할 말을 적습니다.
+_ELSEWHERE_NEXT = re.compile(
+    rf"{agent._OTHER_NOUN}|(?:의|에)?\s*(?:(?:다른|딴)\s+)?(?:{agent._GOODS}\s*(?:매장|사이트|쇼핑몰)|어디(?:에?서|로)|판매[처점자]|형태)"
+)
+_OTHER_WAY = re.compile(rf"(?:{agent._OTHER_THINGS}|{agent._TRADE})\s*{agent._BESIDES}에?\s*(?:구매\s*대행|배송\s*대행|먹어도|복용해도)")
+_OTHER_GOODS = re.compile(rf"(?:다른|딴|나머지)\s*(?:{agent._GOODS}|것|거|건|게)(?!\s*(?:매장|사이트|쇼핑몰))")  # "미국 외 나라에서 다른 제품은"
+_POINTER_END = re.compile(rf"(?<![가-힣])(?:(?:그|이|저|요)\s*(?:거|것|건|{agent._GOODS})|이)\s*$")  # "되나요? 이거 외에"의 "이거"
 _EXCEPT_BEFORE = re.compile(r"(?:\bexcept|\bapart|\baside|\bexcluding|\bother\s+than)(?:\s+(?:for|from))?\s*$")
 
 
@@ -100,13 +107,29 @@ def _mask_listed_names(query: str, resolver: EntityResolver) -> str:
     return "".join(masked)
 
 
+def _leaves_rest(after: str, at: re.Match[str]) -> bool:
+    """이름 뒤 어딘가의 "이외"가 그 이름의 나머지일 수 있는가. 다른 말의 나머지이거나 그 이름을 이미 물은 뒤라고 알아볼 때만 아닙니다."""
+    before = _POINTER_END.sub("", after[: at.start()])
+    elsewhere = _ELSEWHERE_NEXT.match(after, at.end()) or any(way.start() < at.start() < way.end() for way in _OTHER_WAY.finditer(after))
+    return not (
+        elsewhere and not _OTHER_GOODS.search(after, at.end())
+        or agent._LISTED_THING.match(before)
+        or _ALSO.match(after, _BESIDES.match(after, at.start()).end())
+        or agent._already_asked(before.rstrip(" .?!"), after[at.end():])
+    )
+
+
 def _speaks_of_others(after: str) -> bool:
     """이름 뒤에서 그 밖의 것을 묻거나("그 외 제품은"), 목록에 없는 것을 더하는가("○○ 외에 비타민도", "○○ 외 3종"). `after`는 목록 이름을 가린 글입니다."""
+    whole = after
     while found := agent._said_of_name(_BESIDES, after):
         also = _ALSO.match(after, found.end())
         if not also:
             return True
         after = after[also.end():]  # 더해 적은 이름을 다시 빼면("석류씨 외에 요힘빈 아닌 제품은") 역시 나머지를 묻는 말입니다.
+    # "그 외"는 _points_back이 봅니다.
+    if any(_leaves_rest(whole, at) for at in agent._BESIDES_WORD.finditer(whole) if not re.search(r"그\s*$", whole[: at.start()]) and at[0][0] != "그"):
+        return True
     return bool(_NOT_IT.match(after)) or agent._points_back(after)
 
 
