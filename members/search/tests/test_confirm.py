@@ -160,6 +160,35 @@ def test_name_with_a_risk_signal_is_barred(text):
 @pytest.mark.parametrize(
     "text",
     [
+        "멜라토닌 업는 다이어트약 대나요..??",
+        "멜라토닌이 업슨 젤리 대나여",
+        "멜 라 토 닌 업는 차 사도 대나여",
+        "멜라토닌 말구 딴거 든 젤리는여??",
+        "멜라토닌 빼구 만든 젤리 대나여",
+        "멜라토닌 안드러간 젤리 대나여",
+    ],
+)
+def test_misspelled_absence_is_barred_too(text):
+    """해석이 이름을 못 뽑은 질문도 "없는"을 "업는"으로 적었으면 그 성분을 물은 것이 아닙니다."""
+    assert _candidates(text)["ING-000001"].barred
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "멜라토닌 젤리 부작용 업는데 직구 대나요",
+        "멜라토닌 젤리 파는 업체 직구 되나요",
+        "멜라토닌 먹는데 살 빼구 싶어요. 반입되나요?",
+        "멜라토닌으로 살을 빼고 싶은데 직구 되나요?",
+    ],
+)
+def test_other_words_that_look_like_absence_are_still_confirmable(text):
+    assert not _candidates(text)["ING-000001"].barred
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
         "멜라토닌 들어간거 아직도 막혔나요 ㅠ 풀렸다던데",
         "멜라토닌 든 제품 반입되나요? 궁금해요",
         "멜라토닌 들어간 제품 직구하면 압수되나요?",

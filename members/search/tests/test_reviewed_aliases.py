@@ -8,7 +8,7 @@ from members.search import agent, confirm
 from members.search.tools import resolve_entity as module
 from members.search.tools.resolve_entity import EntityResolver, normalize_name
 
-ECHINACEA, SENNOSIDE = "ING-000201", "ING-000167"
+ECHINACEA, SENNOSIDE, BOVINE = "ING-000201", "ING-000167", "ING-000215"
 INGREDIENTS = [
     {
         "RAW_IRDNT_NM": "에키네시아속",
@@ -21,13 +21,19 @@ INGREDIENTS = [
         "RAW_IRDNT_ETC_NM": "센나, Senna",
         "APPN_RELS_DVS": "Y",
     },
+    {
+        "RAW_IRDNT_NM": "우피유래 성분 * BSE발생 36개국에 한함",
+        "RAW_IRDNT_ENG_NM": "-",
+        "RAW_IRDNT_ETC_NM": "콜라겐, 젤라틴 등",
+        "APPN_RELS_DVS": "Y",
+    },
 ]
 ID_MAP = {
     normalize_name(row["RAW_IRDNT_NM"]): {
         "canonical_id": entity_id,
         "review_status": "APPROVED",
     }
-    for row, entity_id in zip(INGREDIENTS, (ECHINACEA, SENNOSIDE), strict=True)
+    for row, entity_id in zip(INGREDIENTS, (ECHINACEA, SENNOSIDE, BOVINE), strict=True)
 }
 
 
@@ -50,6 +56,10 @@ def _confirmed(
     [
         ("에키네시아가 마약류라서 차단됐다는데 맞나요?", "에키네시아", ECHINACEA),
         ("변비땜에 그런데 센나차 직구 ㄱㄴ?", "센나차", SENNOSIDE),
+        ("우피 유래 원료 사용이라고 적힌 영양제 직구해도 되나요?", "우피 유래 원료", BOVINE),
+        ("성분표에 Gelatin (Bovine)이라고 있는데 직구 되나요?", "Gelatin (Bovine)", BOVINE),
+        ("Bovine Collagen 직구 되나요?", "Bovine Collagen", BOVINE),
+        ("beef gelatine 캡슐 직구 되나요?", "beef gelatine", BOVINE),
     ],
 )
 def test_reviewed_alias_confirms_the_ingredient(question, name, expected, resolver):
@@ -64,6 +74,11 @@ def test_reviewed_alias_confirms_the_ingredient(question, name, expected, resolv
         ("에키네시아 무첨가 차 직구 되나요?", "에키네시아"),
         ("센나차나무 직구 되나요?", "센나차나무"),
         ("센나차 말고 다른 차 직구 되나요?", "센나차"),
+        ("Gelatin 캡슐 직구 되나요?", "Gelatin"),
+        ("fish collagen 직구 되나요?", "fish collagen"),
+        ("Gelatin(Porcine) 캡슐 직구 되나요?", "Gelatin(Porcine)"),
+        ("bovine colostrum 직구 되나요?", "bovine colostrum"),
+        ("Gelatin(Bovine)은 안 들었어요. 직구 되나요?", "Gelatin(Bovine)"),
     ],
 )
 def test_reviewed_alias_does_not_reach_other_names(question, name, resolver):

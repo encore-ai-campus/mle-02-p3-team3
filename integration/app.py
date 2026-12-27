@@ -35,11 +35,13 @@ from members.reasoning.agent import INTERPRET_FAILED_MESSAGE
 from members.search.tools.suggest_names import (
     FollowUp,
     follow_up_for_question,
+    list_date,
     name_in_question,
     names_beside_released,
     products_for_question,
     released_dates,
     suggest_for_question,
+    unlisted_names,
 )
 from members.verify.tools.check_claims import APPROVED_LINKS_LABEL
 from shared.answer import is_basis_article
@@ -412,6 +414,7 @@ def show_name_guidance(state: dict, typo_hint: list[str], asked: FollowUp | None
         elif not asked and not typo_hint and not listed:
             st.info(
                 "질문에서 목록의 성분 이름을 찾지 못했습니다(반입할 수 있다는 뜻은 아닙니다). "
+                "제품에 든 다른 원료 때문에 막힐 수도 있으니, "
                 "성분표에 적힌 성분명을 한 번에 하나씩 넣어 다시 질문해 주세요."
             )
 
@@ -448,6 +451,8 @@ def show(state: dict, number: int = 0) -> None:
         multiple_ingredients = not asks_back and has_multiple_ingredient_mentions(state.get("question") or "", included)
         if not asks_back and not multiple_ingredients:
             same_name = same_name_product_hint(state.get("question") or "")
+    read = state.get("interpretation")
+    unlisted = unlisted_names(state.get("question") or "", Interpretation.model_validate(read) if read else None)
     # 확정하지 않은 판정에서는 초안 문장을 보여 주지 않습니다.
     text = _get(state.get("draft"), "answer") if answered else _get(verdict, "message")
     if multiple_ingredients:
@@ -472,6 +477,11 @@ def show(state: dict, number: int = 0) -> None:
     ):
         # 바로 아래에 그 성분의 해제 이력을 보여 주므로 "성분명을 확인하지 못했습니다"와 어긋나지 않게 합니다.
         text = "해제된 성분의 이름은 찾았지만, 그 성분만 물으신 것인지 확실하지 않아 판정을 보류했습니다."
+    elif status == "HOLD" and "R1" in reasons and text != INTERPRET_FAILED_MESSAGE and unlisted:
+        text = (
+            f"반입차단 성분 목록({list_date()} 기준)에서 다음 이름을 찾지 못했습니다: {', '.join(unlisted)}. "
+            "반입할 수 있다는 뜻은 아닙니다."
+        )
 
     box = {"BLOCKED": st.error, "NOT_LISTED": st.success, "ANSWERED": st.info}.get(status, st.warning)
     retrieval = state.get("retrieval")
@@ -503,6 +513,8 @@ def show(state: dict, number: int = 0) -> None:
                 st.text(readable(text, names))
             if status == "BLOCKED":
                 show_why(state)
+                if unlisted:
+                    st.caption(f"함께 적으신 이름은 성분 목록에서 찾지 못했습니다: {', '.join(unlisted)}. 위 판정은 제품에 든 다른 성분 때문입니다.")
             if reasons:
                 st.caption(f"보류 사유: {', '.join(reasons)}")
             if (
