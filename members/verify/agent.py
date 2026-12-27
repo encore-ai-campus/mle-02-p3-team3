@@ -84,7 +84,8 @@ def gate2_node(state, today: date | None = None) -> dict:
     """초안 뒤 판정: Gate 1을 다시 적용하고 주장↔근거 대조(R5)로 답변·재작성·보류를 정합니다."""
     retrieval, draft, as_of = _read(state)
     if is_law_path(state):
-        report = check_law(draft, retrieval, as_of, names=approved_names()) if draft and retrieval else None
+        question = state.get("question") or ""
+        report = check_law(draft, retrieval, as_of, names=approved_names(), question=question) if draft and retrieval else None
         verdict = decide_law(
             retrieval, as_of, retries=state.get("retries", 0), rewrites=state.get("rewrites", 0), report=report,
         )

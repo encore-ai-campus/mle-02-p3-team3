@@ -17,9 +17,11 @@ from datetime import date
 
 from pydantic import BaseModel, ConfigDict
 
+from members.search.tools.law_search import missing_item
 from members.verify.tools.check_law import (
     MAX_EXPLANATIONS,
     MAX_SENTENCE_CHARS,
+    QUOTE_MAX_CHARS,
     law_chunks,
 )
 from shared.answer import cut_quote
@@ -112,6 +114,16 @@ def claims_from_picks(picks: list[LawPick], chunks: list[Evidence]) -> list[Clai
         if len(claims) == MAX_EXPLANATIONS:
             break
     return claims
+
+
+def missing_item_claims(question: str, chunks: list[Evidence]) -> list[Claim]:
+    """질문이 지목한 호가 조문에 없으면, 없다고 말하고 그 항의 마지막 호를 인용하는 claim입니다. LLM을 쓰지 않습니다."""
+    missing = missing_item(question)
+    last = next((c for c in chunks if missing and c.evidence_id == missing.last_chunk), None)
+    if missing is None or last is None:
+        return []
+    quote = cut_quote(last.text, 0, min(len(last.text), QUOTE_MAX_CHARS))
+    return [Claim(claim_id="c1", text=missing.sentence, kind="explanation", evidence_ids=[last.evidence_id], quote=quote)]
 
 
 def llm_complete(system: str, user: str) -> dict:

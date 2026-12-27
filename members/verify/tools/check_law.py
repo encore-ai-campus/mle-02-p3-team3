@@ -16,12 +16,14 @@ from dataclasses import dataclass
 from datetime import date
 from functools import lru_cache
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from shared.answer import (
     NO_BASIS_MESSAGE,
     compose_law_answer,
     is_allowed_other_text,
     normalize_space,
+    same_sentence,
 )
 from shared.contracts.schemas import (
     ClaimCheck,
@@ -35,6 +37,9 @@ from shared.contracts.schemas import (
 
 from .check_claims import MARK_PATTERN, ClaimReport
 from .decide_hold import MAX_REWRITES, MESSAGES, _law_in_force
+
+if TYPE_CHECKING:
+    from members.search.tools.law_search import MissingItem
 
 R2, R4, R5 = ReasonCode.R2, ReasonCode.R4, ReasonCode.R5
 
@@ -73,10 +78,15 @@ def is_law_path(state) -> bool:
 
     LLM이 붙인 question_type만 믿지 않고, 성분·제품 언급이 없고 검색도 엔티티를 찾지 않았는지 코드가 한 번 더 확인합니다.
     """
+    # 검색 노드가 이 함수를 쓰므로 순환을 피하려고 지연 import 합니다.
+    from members.search.tools.law_search import missing_item
+
     interpretation = _as(Interpretation, state.get("interpretation"))
-    if interpretation is None or interpretation.failed or interpretation.question_type != "law":
+    if interpretation is None or interpretation.failed:
         return False
-    if interpretation.included or interpretation.unclear or interpretation.excluded or interpretation.products:
+    names = interpretation.included or interpretation.unclear or interpretation.excluded or interpretation.products
+    # "제9호에 카페인이 나오던데 뭐라고 써 있어요?"는 이름이 있어도, 그 호가 조문에 없으면 조문을 묻는 질문입니다.
+    if (names or interpretation.question_type != "law") and missing_item(state.get("question") or "") is None:
         return False
     retrieval = _as(RetrievalResult, state.get("retrieval"))
     return retrieval is None or not retrieval.entities
@@ -202,7 +212,7 @@ def _check_l5(text: str, names) -> list[str]:
 
 
 def _check_claim(
-    claim, chunks: Mapping[str, Evidence], as_of: date, names, require_url: bool
+    claim, chunks: Mapping[str, Evidence], as_of: date, names, require_url: bool, missing: "MissingItem | None" = None
 ) -> list[str]:
     if claim.kind == "other":
         return [] if is_allowed_other_text(claim.text) else [
@@ -233,8 +243,10 @@ def _check_claim(
     elif cited and not any(quote in normalize_space(c.text) for c in cited):
         problems.append("L2 인용 구절이 인용한 청크 원문에 없음")
 
-    haystack = " ".join([quote, *(c.text for c in cited), *(c.node_id or "" for c in cited)])
-    problems += _check_l3(claim.text, haystack, [quote, *(c.text for c in cited)])
+    # 없는 호의 번호는 원문에 있을 수 없습니다. 코드가 조문에서 다시 만든 문장과 똑같을 때만 L3를 건너뜁니다.
+    if not (missing and same_sentence(claim.text, missing.sentence) and claim.evidence_ids == [missing.last_chunk]):
+        haystack = " ".join([quote, *(c.text for c in cited), *(c.node_id or "" for c in cited)])
+        problems += _check_l3(claim.text, haystack, [quote, *(c.text for c in cited)])
     problems += _check_l4(claim.text)
     problems += _check_l5(claim.text, names)
     return problems
@@ -263,16 +275,20 @@ def check_law(
     *,
     names=None,
     require_url: bool | None = None,
+    question: str = "",
 ) -> LawReport:
-    """초안의 주장마다 L1~L6을, 답변 전체에 L4(개수)·L8을 확인합니다."""
+    """초안의 주장마다 L1~L6을, 답변 전체에 L4(개수)·L8을 확인합니다. question은 "없는 호" 문장을 대조할 때 씁니다."""
+    from members.search.tools.law_search import missing_item
+
     names = approved_names() if names is None else usable_names(names)
     require_url = REQUIRE_URL if require_url is None else require_url
     chunks = {e.evidence_id: e for e in law_chunks(retrieval)}
+    missing = missing_item(question)
     marks = set(MARK_PATTERN.findall(draft.answer))
 
     checks: list[ClaimCheck] = []
     for claim in draft.claims:
-        problems = _check_claim(claim, chunks, as_of, names, require_url)
+        problems = _check_claim(claim, chunks, as_of, names, require_url, missing)
         if claim.claim_id not in marks:
             problems.append("L8 답변에 [claim_id] 표시가 없음")
         checks.append(ClaimCheck(

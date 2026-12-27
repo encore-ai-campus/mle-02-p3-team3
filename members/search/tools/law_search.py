@@ -10,10 +10,13 @@ from __future__ import annotations
 
 import math
 import re
+from collections.abc import Iterable
 from datetime import date
 from pathlib import Path
+from typing import NamedTuple
 
 from shared.contracts.schemas import Evidence, SearchMode
+from shared.graph.law import ARTICLES
 
 from .chunk_law import LawChunk, build_chunks
 
@@ -27,6 +30,97 @@ _REFERENCE = re.compile(
     r"(?:\s*(?:의|에서)?\s*제?\s*(\d+)\s*항)?"
     r"(?:\s*(?:의|에서)?\s*제?\s*(\d+)\s*호(?:\s*의\s*(\d+))?)?"
 )
+
+_ITEM_NUMBER = re.compile(r"\d+\s*호")
+_RULE_WORD = "시행규칙"  # 저장한 시행규칙은 하나라서 법령명 없이 "시행규칙"만 적어도 어느 것인지 알 수 있습니다.
+# 호 번호 뒤가 처음부터 끝까지 "거기에 뭐라고 써 있나요?"인 질문입니다. 들여와도 되는지를 함께 묻는 말은 끝없이 많아,
+# 막을 말이 아니라 허용할 꼴을 적습니다. 앞에는 "카페인이 나오던데" 같은 한마디만 올 수 있습니다.
+_ASKS_TEXT = re.compile(
+    r"\s*(?:에는|에|엔|은|는|의)?\s*"
+    r"(?:[^.?!,]{1,20}?[이가도]\s*(?:나오|나온|(?:(?:들어|적혀|써|쓰여)\s*)?있)\S{0,5},?\s+)?"
+    r"(?:(?:정확히|정확하게|도대체|대체|실제로)\s*)*"
+    r"(?:(?:뭐라고|어떻게)\s*(?:정확히\s*)?(?:써|쓰여|적혀|돼|되어|나와)\s*있\S{0,5}"
+    r"|무슨\s*내용\S{0,5}|내용[은이]?\s*(?:뭐|뭔|무엇)\S{0,5}|내용[을]?\s*알려\s*(?:줘|주세요)\S{0,2}"
+    r"|무엇을?\s*(?:가리키|말하|뜻하|정하)\S{0,5})"
+    r"[\s.?!~]*"
+)
+
+
+class MissingItem(NamedTuple):
+    """질문이 지목했지만 그 조문에 없는 호입니다."""
+
+    clause: str  # "수입식품안전관리 특별법 시행규칙 제44조의3 제1항"
+    item: str
+    last_item: str
+    last_chunk: str  # 마지막 호의 청크 ID. 답변이 인용합니다.
+
+    @property
+    def sentence(self) -> str:
+        """답변 문장입니다. Writer와 law 관문이 같은 문장을 씁니다."""
+        particle = (
+            "이" if "의" in self.item and self.item[-1] in "013678" else "가"
+        )  # "제1호가", "제1호의3이"
+        return f"{self.clause}에는 {_item_label(self.item)}{particle} 없고, 마지막 호는 {_item_label(self.last_item)}입니다"
+
+
+def _item_label(item: str) -> str:
+    number, _, branch = item.partition("의")
+    return f"제{number}호의{branch}" if branch else f"제{number}호"
+
+
+def _letters(text: str) -> str:
+    return "".join(ch for ch in text if ch.isalnum())
+
+
+def _named_laws(before: str, laws: set[str]) -> set[str]:
+    """조 번호 앞에 적힌 법령입니다. 아무것도 적지 않았으면 모두, 법령명 말고 다른 말이 있으면 빈 집합입니다."""
+    name = _letters(before)
+    if name == _RULE_WORD:
+        return {law for law in laws if law.endswith(_RULE_WORD)}
+    return {law for law in laws if _letters(law) == name} if name else laws
+
+
+def find_missing_item(question: str, chunks: Iterable[LawChunk]) -> MissingItem | None:
+    """질문이 어느 호에 뭐라고 써 있는지 묻는데 그 호가 조문에 없으면 알려 줍니다.
+
+    질문 전체가 그 호의 내용을 묻는 꼴이고, 어느 법령의 어느 항인지 하나로 정해질 때만 봅니다. 들여와도 되는지를 함께 물으면 None입니다.
+    조나 항이 없는 경우는 보지 않습니다. 저장하지 않은 조문일 수 있습니다.
+    """
+    references = list(_REFERENCE.finditer(question))
+    if len(references) != 1 or len(_ITEM_NUMBER.findall(question)) != 1:
+        return None
+    [found] = references
+    article, branch, paragraph, item, item_branch = found.groups()
+    if item is None or not _ASKS_TEXT.fullmatch(question, found.end()):
+        return None
+    label = f"제{article}조" + (f"의{branch}" if branch else "")
+    wanted = item + (f"의{item_branch}" if item_branch else "")
+    same_article = [c for c in chunks if c.article == label]
+    before = re.sub(r"제?\s*$", "", question[: found.start()])
+    laws = _named_laws(before, {c.law_name for c in same_article})
+    clause = [
+        c
+        for c in same_article
+        if c.law_name in laws and c.paragraph == (int(paragraph) if paragraph else None)
+    ]
+    items = [c for c in clause if c.item is not None]
+    if len({c.version_id for c in clause}) != 1 or not items:
+        return None
+    if any(c.item == wanted for c in items):
+        return None
+    last = items[-1]
+    name = f"{last.law_name} {label}" + (f" 제{paragraph}항" if paragraph else "")
+    return MissingItem(name, wanted, last.item, last.doc_id)
+
+
+def missing_item(question: str) -> MissingItem | None:
+    """`find_missing_item`을 저장된 조문 원문으로 봅니다. 원문 파일이 없으면 없는 호인지 알 수 없어 None입니다."""
+    if not _ITEM_NUMBER.search(question):
+        return None
+    try:
+        return find_missing_item(question, build_chunks(ARTICLES))
+    except FileNotFoundError:
+        return None
 
 
 def _grams(text: str) -> set[str]:
@@ -157,6 +251,12 @@ def search_law_chunks(
     referenced.sort(
         key=lambda i: (-len(query & _grams(chunks[i].law_name)), -scores.get(i, 0.0), i)
     )
+    if missing := find_missing_item(question, chunks.values()):
+        # 지목한 호가 없으면, 없다는 답이 인용할 그 항의 마지막 호를 맨 앞에 둡니다.
+        referenced = [
+            missing.last_chunk,
+            *(i for i in referenced if i != missing.last_chunk),
+        ]
     rest = sorted(set(scores) - set(referenced), key=lambda i: (-scores[i], i))
     ranked = [chunks[i] for i in [*referenced, *rest]]
     picked, every = ranked[:k], list(chunks.values())
