@@ -26,7 +26,18 @@ _PLAIN_NEXT = re.compile(
     r"removed\s+from\s+(?:the\s+)?(?:[a-z]+\s+)?list)(?![0-9a-z가-힣])"
 )
 
-_BESIDES = re.compile(agent._BESIDES + r"(?:에도|에|의)?")
+# 해제 성분은 더 든 것을 모르거나("○○ 외에 비타민도") 다른 것을 묻기만 해도 "차단 대상 아님"이 틀릴 수 있어, agent._ASKS_OTHERS보다 넓게 봅니다.
+_BESIDES = re.compile(rf"{agent._BESIDES}(?:에[는도]?|[의엔는])?")
+_NAMED = "\x00"  # 목록 이름을 가린 글자
+_GAP = rf"[^0-9a-z가-힣{_NAMED}]{{0,9}}"  # 쉼표가 수천 개 이어져도 느려지지 않게 길이를 막습니다
+# "석류씨 외에 요힘빈도"처럼 바로 뒤에 목록 이름이 오면 더해 묻는 말입니다. 그 이름은 따로 확인합니다.
+_ALSO = re.compile(rf"{_GAP}(?:(?:또|또한|추가로|혹시|그냥|같이|함께|더|이제|요즘)\s+)*{_GAP}{_NAMED}+")
+# "석류씨와 다른 성분은"·"석류씨 성분이 아닌 제품은"·"석류씨만 피하면"
+_NOT_IT = re.compile(
+    rf"(?:{_GAP}(?:이랑|랑|하고|과|와|이나|나)?{_GAP}{_NAMED}+){{0,3}}[이가]?{_GAP}(?:(?:든|들어간|들어\s*있는)\s+)?{agent._GOODS}?"
+    rf"(?:(?:이랑|랑|하고|과|와)\s*(?:다른|딴|나머지|기타)(?![가-힣])|[이만]\s*아니면|[은는을를이가만]?{_GAP}(?:밖의|피하면|아닌\s*(?:다른\s*)?(?:{agent._GOODS}|{_NAMED})))"
+)
+_EXCEPT_BEFORE = re.compile(r"(?:\bexcept|\bapart|\baside|\bexcluding|\bother\s+than)(?:\s+(?:for|from))?\s*$")
 
 
 class Candidate(NamedTuple):
@@ -80,16 +91,23 @@ def _spellings(entity_id: str, question: str, resolver: EntityResolver) -> list[
     return sorted(_named_spans(entity_id, question, resolver))
 
 
-def _speaks_of_others(after: str, resolver: EntityResolver) -> bool:
-    """이름 뒤에서 그 밖의 것을 묻거나("그 외 제품은"), 같은 문장에서 목록에 없는 것을 더하는가("○○ 외에 비타민도", "○○ 외 3종").
+def _mask_listed_names(query: str, resolver: EntityResolver) -> str:
+    """독립된 낱말로 적힌 목록 이름을 같은 길이의 _NAMED로 가립니다("리튬배터리"의 "리튬"은 그대로). 나머지 글자의 자리는 그대로입니다."""
+    text, masked = normalize_name(query), list(query)
+    keys = {key for table in (resolver.ingredient_names, resolver.ingredient_aliases) for key in table if key and key in text}
+    for start, end in (span for key in keys for span in _spans(key, query)):
+        masked[start:end] = _NAMED * (end - start)
+    return "".join(masked)
 
-    "○○ 외에 요힘빈도"처럼 목록에 있는 이름을 더하는 말은 아닙니다. 그 이름은 따로 확인합니다.
-    """
-    if agent._ASKS_OTHERS.search(after):
-        return True
-    sentence = re.split(r"[.?!]", after, maxsplit=1)[0]
-    listed = tuple(key for table in (resolver.ingredient_names, resolver.ingredient_aliases) for key in table if len(key) > 1)
-    return any(not normalize_name(sentence[found.end():]).startswith(listed) for found in _BESIDES.finditer(sentence))
+
+def _speaks_of_others(after: str) -> bool:
+    """이름 뒤에서 그 밖의 것을 묻거나("그 외 제품은"), 목록에 없는 것을 더하는가("○○ 외에 비타민도", "○○ 외 3종"). `after`는 목록 이름을 가린 글입니다."""
+    while found := agent._said_of_name(_BESIDES, after):
+        also = _ALSO.match(after, found.end())
+        if not also:
+            return True
+        after = after[also.end():]  # 더해 적은 이름을 다시 빼면("석류씨 외에 요힘빈 아닌 제품은") 역시 나머지를 묻는 말입니다.
+    return bool(_NOT_IT.match(after)) or agent._points_back(after)
 
 
 def _has_risk_signal(entity_id: str, question: str, resolver: EntityResolver) -> bool:
@@ -97,8 +115,10 @@ def _has_risk_signal(entity_id: str, question: str, resolver: EntityResolver) ->
     query = unicodedata.normalize("NFKC", question).casefold()
     spans = [span for found in _named_spans(entity_id, question, resolver).values() for span in found]
     # 해제 성분은 무엇이 더 들었는지 모르면 "차단 대상 아님"이 틀릴 수 있습니다.
-    if agent._any_released({entity_id}, resolver) and any(_speaks_of_others(query[end:], resolver) for _, end in spans):
-        return True
+    if agent._any_released({entity_id}, resolver):
+        masked = _mask_listed_names(query, resolver)
+        if any(_EXCEPT_BEFORE.search(query[:start]) or _speaks_of_others(masked[end:]) for start, end in spans):
+            return True
     return any(not agent._clearly_named(query, start, end, allowed_next=_PLAIN_NEXT) for start, end in spans)
 
 

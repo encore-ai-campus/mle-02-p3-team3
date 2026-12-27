@@ -127,7 +127,11 @@ _RELATED_ONLY = re.compile(r"유도체|유사체|유사\s*(?:물질|성분)|비�
     r"(?:^|\s)같은\s*(?:성분|물질|거|것|종류)")
 _NOT_CONTENT = r"(?:문제|상관|탈|이상|필요|근거|규정|조항|이유|효과|부작용|기준|목록|명단|리스트|수|일|적|법|걱정|관계|관련|답|시간|돈|말)"
 # "석류씨 이외의"·"석류씨 외에"·"석류씨 외 제품"의 "외"와 "그 밖"입니다. "해외·국내외·예외"처럼 다른 낱말의 끝은 아닙니다.
-_BESIDES = r"(?:(?:(?<![가-힣])|(?<=성분)|(?<=제품))이?외|(?<![가-힣])그\s*밖)(?=의|에|엔|는|로|라면|\s)"
+_GOODS = r"(?:제품|상품|성분|영양제|보충제|식품)"
+_OTHERS = rf"(?:다른|딴|나머지|기타|모든|{_GOODS}|것|거|건|게|걸)"
+_WORD_START = r"(?:(?<![가-힣])|(?<=성분)|(?<=제품))"
+_BESIDES = rf"(?:{_WORD_START}이?외|(?<![가-힣])그\s*밖)(?=의|에|엔|는|로|라면|\s|{_OTHERS})"
+_BESIDES_WORD = re.compile(_BESIDES)
 # "외에 비타민도"·"외 3종"·"외에 다른 성분이 든"은 그 이름에 더하는 말입니다. "직구해도"·"먹어도"의 "도"는 아닙니다.
 _ADDED_NEXT = (
     r"(?:에도|\s*\d+\s*(?:종|가지|개)|(?:의|에)?\s+(?:혹시\s+)?(?:"
@@ -136,10 +140,41 @@ _ADDED_NEXT = (
 )
 # 더하는 말이 아니면 그 이름이 아닌 것을 묻는 말입니다: "A 이외의 제품은", "A 외에는", "A 외에 다른 건".
 _ANYTHING_BUT = (
-    rf"{_BESIDES}(?!{_ADDED_NEXT})(?:의|에는|엔|는|로|라면|에?\s+(?:혹시\s+)?(?:다른|나머지|모든|제품|상품|영양제|보충제|성분|"
-    r"것|건|거|게|걸|뭐|뭔|무엇|무슨|어떤|어느|직구|반입|수입|구매|통관|차단|사도|살))"
+    rf"{_BESIDES}(?!{_ADDED_NEXT})(?:의|에는|엔|는|로|라면|에?\s*(?:혹시\s+)?(?:{_OTHERS}|"
+    r"뭐|뭔|무엇|무슨|어떤|어느|직구|반입|수입|구매|통관|차단|사도|살))"
 )
-_ASKS_OTHERS = re.compile(_ANYTHING_BUT)
+# "말고·빼고·제외"는 _NOT_CONTAINED가 봅니다. "살 빼면"·"길게 말구"는 이름을 빼는 말이 아닙니다.
+_LEFT_OUT = (
+    rf"{_WORD_START}(?:(?<!게\s)(?<![하는]지\s)말[곤구]|(?<!살\s)(?<!살을\s)(?<!(?:체중|무게|붓기|지방)\s)(?<!(?:체중을|무게를|붓기를|지방을)\s)빼(?:곤|면|놓)|"
+    r"제하고|제한\s+(?:다른|나머지))"
+)
+# "그 외·그 밖의 성분"은 그 이름에 더하는 말일 수 있어, 제품명과 해제 성분에서만 봅니다(_REST_OF_THAT).
+_ASKS_OTHERS = re.compile(rf"{_LEFT_OUT}|(?<!그\s)(?!그){_ANYTHING_BUT}")
+# "미국 외 국가"·"관세 외에 드는 비용"처럼 성분·제품이 아닌 것의 나머지입니다.
+_OTHER_THINGS = r"(?:나라|국가|지역|곳|데서|사이트|쇼핑몰|매장|시간|목적|용도|방법|경로|비용|요금|배송비|서류|점(?=[은을도이]))"
+_OTHER_NOUN = rf"(?:의|에|에는|엔)?\s*(?:(?:다른|딴|필요한|드는|주의할|조심할)\s+)?{_OTHER_THINGS}"
+# 앞에 적은 이름을 다시 가리키는 말도 같습니다: "A는 샀는데 이외의 제품은", "A는 됐고요 이거 외에 다른 건", "그 외엔 뭐가", "그거 말곤".
+_THAT = rf"(?<![가-힣])(?:그|이|저|요)(?:\s*(?:거|것|건|{_GOODS})|\s+(?!{_OTHER_THINGS})[가-힣]+)\s*"
+_CLAUSE_END = r"(?:[.?!,]|(?:[고데면서며요죠까네음함어해]|(?<![직대친])구|(?<![시리비])아|지만|으니|니다|거든)(?:(?![가-힣])|(?=이외)))"
+_REST_OF_THAT = re.compile(
+    rf"(?:(?<![가-힣])그\s*(?:이\s*)?(?:외|밖)|{_CLAUSE_END}[^0-9a-z가-힣]{{0,9}}(?:이\s*)?외(?=의|에|엔|는|\s|{_OTHERS})|{_THAT}(?:이?(?<![해제예의야])외|밖))(?!{_OTHER_NOUN})|"
+    rf"{_THAT}(?:말[곤구]|빼(?:곤|면|놓)|제하고)"
+)
+# 이름과 "외" 사이에서 말이 끊기면 "외"는 다른 말에 붙은 것입니다: "A를 | 미국 이외의 나라에서", "A 살 때 | 관세 외에", "A는 되나요? | …".
+# "A를 넣은 제품 외에"·"A 같은 성분 외에"·"A하고 B 외에"·"A 들어가는 제품 외에"는 끊기지 않은 말입니다.
+_PHRASE_END = re.compile(
+    r"(?:[을를](?!\s*(?:넣|포함|함유|담|사용|쓴|쓰|원료|주성분|먹|파는))|(?:^|(?<=[제거루료]))는|(?:^|(?<=[품분슐말일약]))은|(?<!정)도|때|"
+    r"(?<!하)고|(?<![가돼금])지|[해어아]서|[면며데요게]|(?<!\d)[.?!])[^0-9a-z가-힣]*(?<![0-9a-z가-힣])(?=[0-9a-z가-힣])"
+)
+# "외"가 붙은 말이 이름이 든 제품이 아니라 "차단 대상"·"되는지"이거나, 나라·비용처럼 성분·제품이 아닌 것의 나머지를 가리키는 자리입니다.
+_LISTED_THING = re.compile(r"(?!.*(?:같은|처럼|\s등|해제)).*(?:(?:차단|금지)\s*(?:대상|성분|목록|품목|물질)?|[인는은할될]지)[^0-9a-z가-힣]*$", re.DOTALL)
+_OTHER_NOUN_NEXT = re.compile(_OTHER_NOUN)
+# 직구할 수 있는지 묻고 끝난 문장입니다. "들어보셨나요?"나 "해제됐죠?"는 아닙니다.
+_ASKS_STATUS = re.compile(r"(?:되|될|가능|차단|금지|막히|막혔|해제|통관|반입|직구|허용|괜찮|문제가?\s*없|안전|위험).*(?:나요|까요|가요|니까)\s*$", re.DOTALL)
+_NAMED_THING = re.compile(rf"(?:^|.*{_GOODS})[^0-9a-z가-힣]*$", re.DOTALL)
+_PHRASE_REACH = 60  # 이름 뒤로 이만큼만 봅니다. 아주 긴 질문에서 느려지지 않게 합니다
+
+
 # "문제없다", "목록에 없다"처럼 들어 있는지가 아닌 "없다"는 부정으로 보지 않습니다.
 # "해제로·실제로·문제로·규제로"의 "제로"와, 답하는 방식을 말하는 "길게·어렵게·복잡하게 말고"도 같습니다.
 _NOT_CONTAINED = re.compile(
@@ -148,11 +183,7 @@ _NOT_CONTAINED = re.compile(
     r"무첨가|미함유|불포함|미포함|(?<![가-힣])프리(?![가-힣])|(?<![a-z])free(?![a-z])|(?<![해실문규])제로|"
     r"(?<!지)(?<!지\s)(?<![길렵하]게)(?<![길렵하]게\s)말고|대신|빼고|뺀|뺐|뺄|"
     r"(?<!목록에서\s)(?<!대상에서\s)(?<!명단에서\s)(?<!지정에서\s)"
-    r"(?<!금지\s성분에서\s)(?<!차단\s성분에서\s)(?<!지정\s성분에서\s)(?:제외|빠진|빠졌)|"
-    # "살을 빼면"이 아니라 이름이나 "제품·성분"을 빼는 말만 봅니다.
-    r"(?:^|제품|상품|성분|것|거|건)(?:을|은|만)?\s*빼면|"
-    # "그 외·그 밖의 성분"은 그 이름에 더하는 말일 수 있어, 제품명과 해제 성분에서만 봅니다(_ASKS_OTHERS).
-    rf"(?<!그\s)(?!그){_ANYTHING_BUT}"
+    r"(?<!금지\s성분에서\s)(?<!차단\s성분에서\s)(?<!지정\s성분에서\s)(?:제외|빠진|빠졌)"
 )
 _ABSENT = re.compile(
     rf"(?P<subject>{_NOT_CONTENT}(?:이|가|은|는|에|에는|에서|엔|도)?\s*(?:(?:이제|이젠|더는|더\s*이상)\s*)?)?없"
@@ -229,6 +260,19 @@ def _spelling(key: str) -> str:
     return rf"(?:{once})+" if len(key) > 1 else once
 
 
+def _said_of_name(pattern: re.Pattern[str], after: str) -> re.Match[str] | None:
+    """이름 뒤의 글에서 그 이름에 붙은 pattern을 찾습니다. "석류씨를 미국 이외의 나라에서"처럼 다른 말에 붙은 것은 아닙니다."""
+    found, stop = pattern.search(after, 0, _PHRASE_REACH), _PHRASE_END.search(after, 0, _PHRASE_REACH)
+    if not found or (stop and stop.end() < found.start()):
+        return None
+    between, besides = after[: found.start()], _BESIDES_WORD.match(after, found.start())
+    if _LISTED_THING.match(between) or _ASKS_STATUS.search(between.rstrip(" .?!")):
+        return None
+    if besides and not _NAMED_THING.match(between) and _OTHER_NOUN_NEXT.match(after, besides.end()):
+        return None
+    return found
+
+
 def _clearly_named(query: str, start: int, end: int, *, allowed_next: re.Pattern[str] | None = None) -> bool:
     """질문의 그 자리에 적힌 이름이 다른 물질의 일부가 아니고, 없다·뺐다고 한 말도 아닌지 봅니다.
 
@@ -246,7 +290,7 @@ def _clearly_named(query: str, start: int, end: int, *, allowed_next: re.Pattern
         return False
     if _OTHER_SUBSTANCE_NEXT.match(rest) and not (allowed_next and allowed_next.match(rest)):
         return False
-    if _RELATED_ONLY.search(rest) or _NOT_CONTAINED.search(rest):
+    if _RELATED_ONLY.search(rest) or _NOT_CONTAINED.search(rest) or _said_of_name(_ASKS_OTHERS, after):
         return False
     return all(absent["subject"] for absent in _ABSENT.finditer(rest))
 
@@ -266,6 +310,15 @@ def _ends_as_question(after: str) -> bool:
         return True
     rest = after[_PRODUCT_WORD.match(after).end():]
     return bool(_PLAIN_QUESTION_TAIL.match(rest) or _QUESTION_END.match(rest))
+
+
+def _points_back(after: str) -> bool:
+    """"○○은 샀는데 그 외 제품은"처럼 이름을 다시 가리켜 그 나머지를 묻는지 봅니다. ○○을 제 문장에서 물었으면("○○ 되나요? 그 외에…") 아닙니다."""
+    asked = _NAME_PARTICLE.match(after)
+    own_sentence = re.split(r"[.?!]", after[asked.end() if asked else 0:])[0]
+    if _ends_as_question(own_sentence) or (_ASKS_STATUS.search(own_sentence) and not _REST_OF_THAT.search(own_sentence)):
+        return False
+    return bool(_REST_OF_THAT.search(after))
 
 
 def _any_released(ids: set[str], resolver: EntityResolver) -> bool:
@@ -338,7 +391,7 @@ def _interpreted_product(question: str, interpretation: Interpretation, resolver
             return None
         if _OTHER_PRODUCT_BEFORE.search(before) or _OTHER_PRODUCT_NEXT.search(after) or _OTHER_PRODUCT_AFTER.search(after):
             return None
-        if _ASKS_OTHERS.search(after):
+        if _points_back(after):
             return None
     rest = spelling.sub(" , ", query)
     if any(item["kind"] == "제품" and item["tier"] <= 3 for item in resolve_entity(rest, resolver)):
@@ -391,7 +444,7 @@ def _ingredient_mentions(
                     continue  # "뉴 ○○"처럼 앞에 말이 붙으면 다른 물질일 수 있어, 해제 성분은 확정하지 않습니다.
                 elif _OTHER_SUBSTANCE_BEFORE.search(before):
                     continue  # "식물성 ○○"·"발효 ○○"는 목록의 그 성분이 아닐 수 있습니다(해석 경로와 같은 검사).
-                elif _NOT_CONTAINED.search(after) or _DENIED_AFTER.search(after):
+                elif _NOT_CONTAINED.search(after) or _DENIED_AFTER.search(after) or _said_of_name(_ASKS_OTHERS, after):
                     continue  # "○○ 제품 말고"·"○○ 제품이 아니라"는 그 성분에 관한 질문이 아닐 수 있습니다.
                 elif _any_released(ids, resolver) and not _ends_as_question(after):
                     continue  # "… 제품 슬림번맥스"처럼 뒤에 다른 말이 있으면 다른 것을 묻는 것일 수 있습니다.

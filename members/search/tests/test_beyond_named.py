@@ -96,9 +96,165 @@ def test_released_ingredient_does_not_answer_for_the_rest(name, tail):
     assert _answerable(name + tail) == set()
 
 
+@pytest.mark.parametrize("name", RELEASED)
+@pytest.mark.parametrize("clause", ["는 먹어봤고", "는 샀는데", "는 봤지만", "는 이미 있으니까", "는 알겠어요.", "는 풀렸다면서요?", "는 됐고요", "는 됐으니", "는 샀어", "는 알아", "는 알겠음", "는 샀구", "는 좋네", "는 확인함", "는 됐죠", "는 주문 완료!", "는 괜찮으면", "는 이미 주문해서", "는 먹고 있으며", "는 이해해", "는 샀거든", "는 됐습니다"])
+@pytest.mark.parametrize(
+    "rest",
+    [
+        "이외의 제품은", "이외에 다른 건", "외에 다른 건", "이 외의 제품은", "그 외 제품은", "이거 외에 다른 건", "그거 외에 뭐가", "그 외엔 뭐가", "그 외에는 뭐가", "이외에는 뭐가", "그 외에 추가할 만한 게", "외에 살 만한 게", "이것 이외의 제품은", "그 성분 외에 다른 성분은", "이 물질 외엔 뭐가", "그 원료 말곤",
+        "이거 말곤 다른 건", "그거 빼면 나머지는", "그 제품 제하고 나머지는",
+    ],
+)
+def test_pointing_back_to_the_released_ingredient_leaves_it_out(name, clause, rest):
+    """말이 끊긴 뒤의 "이외의"·"이거 외에"는 앞에 적은 그 성분을 가리킵니다."""
+    assert _answerable(f"{name}{clause} {rest} 직구 되나요?") == set()
+
+
+@pytest.mark.parametrize("name", RELEASED)
+@pytest.mark.parametrize("tail", [" 사긴 했는데 그 외에는?", " 들어보셨나요? 그 외 제품은 되나요?", " 통관됐어요. 그 외 제품은 되나요?", "는 샀는데 그 외엔?", "는 샀는데이외의 제품은 되나요?", "는 샀고 이외는요?"])
+def test_a_short_question_pointing_back_leaves_it_out(name, tail):
+    assert _answerable(name + tail) == set()
+
+
 def test_every_name_before_the_exclusion_is_left_out():
     question = f"{KETONE}이랑 {SEED} 이외의 제품은 직구해도 되나요?"
     assert _answerable(question) == set()
+
+
+@pytest.mark.parametrize("name", IDS)
+@pytest.mark.parametrize(
+    "tail",
+    [
+        " 말곤 다 직구 되나요?",
+        " 말구 다른 건 직구 되나요?",
+        " 빼곤 다 직구 되나요?",
+        " 빼놓고 다른 제품은 직구 되나요?",
+        " 제하고 나머지는 직구 되나요?",
+        " 제한 나머지는 직구 되나요?",
+        " 외제품은 직구 되나요?",
+        " 외다른 제품은 직구 되나요?",
+        " 든 제품 말곤 다 직구 되나요?",
+        " 성분 외 다른 건 직구 되나요?",
+        "(?) 이외의 제품은 직구 되나요?",
+        "이랑 비타민 이외의 제품은 직구 되나요?",
+        "하고 비타민 말곤 직구 되나요?",
+    ],
+)
+def test_other_ways_to_leave_the_name_out_are_not_answered_with_it(name, tail):
+    assert _answerable(name + tail) == set()
+
+
+@pytest.mark.parametrize("name", IDS)
+@pytest.mark.parametrize(
+    "words",
+    [
+        " 캡슐", " 건강기능식품", " 500mg", " 0.5g", " 500mg 정도", " 500mg 정도 든 제품", " 함유 제품", " 단일 제품", "(국내 이름)", "라는 성분", " 먹는 거",
+        " 성분이 들어간 제품", " 들어가는 제품", " 넣은 제품", "를 넣은 제품", "를 원료로 한 제품", "하고 비타민", " 등 두 가지", " 제품이랑 비타민 제품", " 제품, 비타민 제품",
+    ],
+)
+@pytest.mark.parametrize("tail", [" 이외의 제품은 직구 되나요?", " 외에 다른 건 직구 되나요?", " 말곤 다 직구 되나요?"])
+def test_words_between_the_name_and_the_exclusion_do_not_hide_it(name, words, tail):
+    """"외"가 그 이름이 든 제품에 붙었으면, 사이에 무슨 말이 끼어도 그 나머지를 묻는 말입니다."""
+    assert _answerable(name + words + tail) == set()
+
+
+@pytest.mark.parametrize("name", RELEASED)
+@pytest.mark.parametrize(
+    "tail",
+    [
+        " 외에 다른 나라 제품은 되나요?",
+        " 제품 외에 다른 나라 제품은 되나요?",
+        " 외에 효과 좋은 제품은 되나요?",
+        " 든 차단 해제 성분 이외의 것도 되나요?",
+        " 등 금지 성분 이외의 것도 되나요?",
+    ],
+)
+def test_released_ingredient_is_not_answered_for_other_products(name, tail):
+    assert _answerable(name + tail) == set()
+
+
+@pytest.mark.parametrize("joint", [", ", "·", "이랑 ", "/"])
+def test_every_listed_name_joined_before_the_exclusion_is_left_out(joint):
+    question = f"{YOHIMBINE}{joint}{SEED} 이외의 제품은 직구해도 되나요?"
+    assert _answerable(question) == set()
+
+
+@pytest.mark.parametrize("name", IDS)
+@pytest.mark.parametrize(
+    "tail",
+    [
+        " 제품을 미국 이외의 나라에서 직구해도 되나요?",
+        " 제품을 미국 외 다른 나라에서 직구해도 되나요?",
+        " 제품을 아이허브 외에 다른 사이트에서 사도 되나요?",
+        " 제품을 판매 외의 목적으로 직구해도 되나요?",
+        " 성분은 차단 대상 이외의 성분인가요?",
+        " 직구할 때 관세 외에 드는 비용이 있나요?",
+        "이랑 비타민을 미국 이외의 나라에서 사도 되나요?",
+        *(
+            f"{words} 온라인 외에 어디서 사도 되나요?"
+            for words in (
+                "을", "를", "는", "은", "도", " 제품은", " 영양제는", " 이거는", " 가루는", " 원료는", " 살 때", " 먹고", " 되는지", " 직구해서", " 먹으면", " 먹으며",
+                " 사는데", " 되나요,", " 싸게", " 직구 가능?",
+            )
+        ),
+        " 미국 외 국가 직구 되나요?",
+        " 배송 외 다른 비용도 드나요?",
+        " 차단 성분 외의 성분인가요?",
+        "로 살 빼면 좋다는데 직구 되나요?",
+        "로 살빼면 좋다는데 직구 되나요?",
+        "로 살을 빼면 좋다는데 직구 되나요?",
+        " 걱정하지 말구 직구해도 되나요?",
+        "로 체중을 빼면 좋다는데 직구 되나요?",
+        " 붓기 빼면 좋다는데 직구 되나요?",
+        " 직구 답변 길게 말구 짧게 해 주세요",
+        "가 금지인지 외에 무엇을 확인하나요?",
+        "는 직구 되나요? 그 외에 궁금한 건 나중에 물을게요",
+        "는 금지 성분인가요? 외에 주의할 건 있나요?",
+        " 반입이 막혔나요? 외에 주의할 건 있나요?",
+        "를 사려는데 이 매장 외에 어디서 사도 되나요?",
+        "를 먹는데 그 시간 외에 먹어도 되나요?",
+        "가 든 이 해외 제품을 직구해도 되나요?",
+        "가 든 그 해외직구 상품을 사도 되나요?",
+        "는 통관이 가능할까요? 그 외에 알아 둘 게 있나요?",
+        "는 문제없나요? 요 성분 외에 주의할 건 있나요?",
+        "는 문제가 없을까요? 그 외에 알아 둘 게 있나요?",
+        "는 안전한가요? 이 성분 외에 주의할 건 있나요?",
+        "는 위험한가요? 그 외에 알아 둘 게 있나요?",
+        "는 직구해도 돼요? 그 외에 궁금한 건 나중에 물을게요",
+        " 직구 가능? 그 외에 궁금한 건 나중에 물을게요",
+        "를 사려는데 이 사이트 외에 어디서 사도 되나요?",
+        " 되는지 외에는 안 궁금해요",
+        "는 캐나다 이외의 상품 매장에서 사도 되나요?",
+        "는 말레이시아 외에 어디서 사도 되나요?",
+        " 제품을 직구 외에 구매대행으로 사도 되나요?",
+        "를 사려는데 외국 사이트예요. 직구 되나요?",
+        "는 반입되죠? 이거 외에 필요한 서류도 알려 주세요",
+        " 제품을 카페인 성분 빼면 직구해도 되나요?",
+    ],
+)
+def test_exclusion_that_is_not_about_the_name_changes_nothing(name, tail):
+    """"외"가 이름이 아니라 "미국"이나 "판매"에 붙었으면 그 이름을 묻는 말입니다."""
+    assert _answerable(name + tail) == {name}
+
+
+@pytest.mark.parametrize("tail", ["이랑 다른 성분이 든 제품인데 직구 되나요?", "이 금지인지, 외에 무엇을 확인하나요?"])
+def test_blocked_ingredient_that_is_asked_is_still_answered(tail):
+    assert _answerable(YOHIMBINE + tail) == {YOHIMBINE}
+
+
+@pytest.mark.parametrize(
+    ("question", "confirmed"),
+    [
+        ("테스트번을 미국 이외의 나라에서 직구해도 되나요?", True),
+        ("테스트번 직구 되나요? 그 외에 궁금한 건 나중에 물을게요", True),
+        ("테스트번은 샀는데 그 외엔 뭐가 되나요?", False),
+        ("테스트번은 샀는데 이거 외에 되는 게 있나요?", False),
+        ("테스트번 말곤 다 되나요?", False),
+    ],
+)
+def test_product_is_confirmed_only_when_it_is_asked(question, confirmed):
+    found = agent.search_node(_state(question, products=["테스트번"]))["retrieval"]
+    assert bool(found.entities) == confirmed
 
 
 @pytest.mark.parametrize("tail", [" 이외의 제품은", " 그 외 제품은"])

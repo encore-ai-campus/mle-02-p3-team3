@@ -1,12 +1,13 @@
 """이름 확정 후보와 확정 뒤 검색을 합성 대조표로 확인합니다(DB·LLM 없음)."""
 
+import time
 from datetime import date
 
 import pytest
 
 from members.search import agent
 from members.search.confirm import confirmation_candidates, confirmed_search
-from members.search.tools.resolve_entity import EntityResolver
+from members.search.tools.resolve_entity import EntityResolver, normalize_name
 from shared.contracts.schemas import EvidencePath, Interpretation, PathEdge
 
 AS_OF = date(2026, 12, 24)
@@ -185,6 +186,94 @@ def test_name_with_a_risk_signal_is_barred(text):
 def test_everyday_wording_is_still_confirmable(text):
     found = _candidates(text, included=["멜라토닌"])["ING-000001"]
     assert found.spellings and not found.barred
+
+
+# --- "○○ 이외의 제품은"은 ○○을 뺀 나머지를 묻는 말입니다. 해제 성분을 확정하면 묻지 않은 것을 "차단 대상 아님"으로 답합니다 ---
+
+
+@pytest.fixture
+def released(monkeypatch):
+    """멜라토닌만 해제된 대조표입니다."""
+    names = {"멜라토닌": "Melatonin", "요힘빈": "Yohimbine", "요힘빈 염산염": "Yohimbine HCl", "엘-도파": "L-Dopa", "은": "Silver"}
+    rows = [_row(*name) for name in names.items()]
+    rows[0]["APPN_RELS_DVS"] = "N"
+    id_map = {normalize_name(name): {"canonical_id": f"ING-{i:06d}", "review_status": "APPROVED"} for i, name in enumerate(names, 1)}
+    monkeypatch.setattr(agent, "_RESOLVER", EntityResolver(rows, [], id_map))
+
+
+@pytest.mark.parametrize(
+    "words",
+    [
+        "이외의 제품은", "이외 제품은", "이외에 다른 건", "이외에는 다", "이외는 다", "외의 성분은", "외에 다른 제품은", "외에 다른 제품도", "외에도 되는 게 있나요,",
+        "외에 살 수 있는 것도", "외엔 뭐가", "외 제품은", "외제품은", "외다른 건", "외 다른 건", "이 외의 제품은", "그 밖의 제품은", "제품 이외의 제품은",
+        "든 제품 외에 다른 건", "외에 다른 성분도 들었는데", "외 3종이 든 제품인데",
+        "말곤 다", "말구 다른 건", "빼곤 다", "빼면 다", "빼놓고 다른 건", "를 제하고 나머지는", "를 제한 나머지는", "만 피하면 다",
+        "성분이 아닌 제품은", "든 제품만 아니면", "그 밖에 뭐가", "밖의 제품은", "외로는 뭐가", "그 외엔 뭐가", "성분이 아닌 요힘빈은",  # 준말과 다른 말
+        "(?) 이외의 제품은", "? 이외의 제품은", "는 해제됐죠? 그 외 제품은", "는 샀어요. 이외의 제품은",  # 문장 부호
+        "이랑 비타민 이외의 제품은", "이랑 요힘빈 이외의 제품은", "이랑 요힘빈이 아닌 제품은", ", 요힘빈 외 제품은", "과 다른 성분은",  # 함께 적은 이름
+        "외에 요힘빈배터리 든 제품은", "외에 은색 통에 든 다른 건",  # 목록 이름으로 시작만 하는 낱말
+        "외에 요힘빈 없는 제품은", "외에 요힘빈 아닌 제품은", "외에 요힘빈 이외의 제품은", "외에 요힘빈과 다른 제품은",
+    ],
+)
+def test_released_name_is_barred_when_the_rest_is_asked(released, words):
+    glue = "" if words.startswith(("이랑", ",", "과", "는", "를", "만", "(", "?")) else " "
+    assert _candidates(f"멜라토닌{glue}{words} 되나요?", included=["멜라토닌"])["ING-000001"].barred
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "멜라토닌 외에 요힘빈도 차단 성분인가요?",
+        "멜라토닌 이외에도 요힘빈 염산염이 차단 성분인가요?",
+        "멜라토닌 외에 엘-도파도 되나요?",
+        "멜라토닌 외에 엘도파도 되나요?",
+        "멜라토닌 외 L-Dopa도 되나요?",
+        *(f"멜라토닌 {words} 되나요?" for words in ("외에 '요힘빈'도", "외에, 요힘빈도", "외에 또 요힘빈도", "외에 추가로 요힘빈도", "외에 혹시 요힘빈은", "이외 요힘빈도", "외에 은도")),
+        "멜라토닌 해외에서 샀는데 되나요?",
+        "멜라토닌 해외 직구 되나요?",
+        "멜라토닌 국내외의 사이트에서 파는데 되나요?",
+        "멜라토닌 의외의 성분인데 되나요?",
+        "멜라토닌 외국에서 샀는데 되나요?",
+        "멜라토닌으로 살 빼면 좋다는데 되나요?",
+        "멜라토닌으로 체중 빼면 좋다는데 되나요?",
+        "멜라토닌을 미국 이외의 나라에서 직구해도 되나요?",
+        "멜라토닌을 아이허브 외에 다른 사이트에서 직구해도 되나요?",
+        "멜라토닌을 판매 외의 목적으로 직구해도 되나요?",
+        "멜라토닌은 차단 대상 이외의 성분인가요?",
+        "멜라토닌을 참외 먹을 때 같이 먹으려는데 되나요?",
+        "멜라토닌 되는지 길게 말고 짧게 알려 주세요",
+        "멜라토닌은 요힘빈 빼면 되나요?",
+        "멜라토닌 제품 아니면 요힘빈 제품은 되나요?",
+        "이거 멜라토닌 성분 아닌가요?",
+        "멜라토닌 차단 성분 아닌 거 맞나요?",
+        "멜라토닌은 되나요? 그 외에 다른 것도 알려 주세요",
+        "멜라토닌은 직구 되나요. 그 외에 주의할 점도 알려 주세요",
+        "요힘빈 외에 멜라토닌도 되나요?",
+        "요힘빈은 빼고 멜라토닌은 되나요?",
+    ],
+)
+def test_released_name_that_is_itself_asked_is_still_confirmable(released, text):
+    found = _candidates(text, included=["멜라토닌"])["ING-000001"]
+    assert found.spellings and not found.barred
+
+
+@pytest.mark.parametrize("text", ["멜라-토닌 이외의 제품은 되나요?", "멜라·토닌 이외의 제품은 되나요?", "anything except for melatonin?", "is anything apart from melatonin allowed?"])
+def test_released_name_is_barred_however_it_is_spelled(released, text):
+    found = _candidates(text, included=["멜라토닌", "melatonin"])["ING-000001"]
+    assert found.barred or not found.spellings
+
+
+@pytest.mark.parametrize("run", [" , " * 5000, " 외 은" * 1000, " 외에 멜라토닌" * 500])
+def test_a_long_run_does_not_slow_or_break_the_check(released, run):
+    started = time.monotonic()
+    _candidates("멜라토닌" + run + "되나요?", included=["멜라토닌"])
+    assert time.monotonic() - started < 5
+
+
+@pytest.mark.parametrize("words", ["외에 카페인도 들었는데", "외 3종이 든 제품인데", "이외의 성분도 들어 있는데"])
+def test_blocked_name_beside_other_ingredients_is_still_confirmable(words):
+    """막힌 성분이 들었으면 다른 성분이 무엇이든 차단이므로, 해제 성분에만 거는 조건입니다."""
+    assert not _candidates(f"멜라토닌 {words} 되나요?", included=["멜라토닌"])["ING-000001"].barred
 
 
 def test_short_name_asked_beside_its_longer_name_is_still_confirmable():
