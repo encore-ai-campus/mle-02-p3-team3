@@ -3,7 +3,7 @@
 > 한 줄 소개: 식약처 해외직구 반입차단 성분·제품 데이터와 관련 법령 조문을 그래프로 엮어, "이 제품이 왜, 어느 법 때문에,
 > 언제부터 막히는가"를 **근거 경로와 기준일을 붙여 답하고**, 근거가 부족하면 단정하지 않고 보류하는 GraphRAG 시스템입니다.
 
-🔗 데모: 로컬 실행 (`integration/app.py`, [실행 방법](#7-실행-방법)) · 📊 [발표자료](https://www.canva.com/design/DAHemrZir7Q/Kt-jFfEVo0DvLpO_YwauEQ/edit)
+🔗 데모: 로컬 실행 (`integration/app.py`, [실행 방법](#7-실행-방법)) · 📊 [발표자료](https://www.canva.com/design/DAHemrZir7Q/Kt-jFfEVo0DvLpO_YwauEQ/view)
 
 > **상태 (2026-12-27, 버전 `1.2.0`)**: 성분·제품 질문과 법·제도 질문이 화면까지 동작합니다. 실제 서비스가 아니라 시연용으로 만든 프로젝트입니다. 제품 이름만 물어도 성분, 시행규칙의 호, 상위 법 조문까지 관계를 따라가 답합니다(Multi-hop). 평가셋 확장은 이번 범위에 넣지 않았습니다.
 
