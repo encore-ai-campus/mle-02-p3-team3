@@ -128,10 +128,14 @@ def _first_search_choices(state: Mapping[str, Any]) -> list[Choice]:
     choices: list[Choice] = [("search", "graph"), ("search", "vector"), ("search", "hybrid")]
     interpretation = state.get("interpretation")
     # 질문 유형이 unclear이고 이름도 하나도 뽑히지 않았을 때만 찾지 않고 끝낼 수 있습니다.
+    # 그때도 목록의 이름이 적혀 있으면("요 힘 빈") 해석이 놓친 것이므로 찾아봅니다.
     # 검색 노드는 질문 원문을 직접 훑어 이름을 찾으므로, 판정·근거 질문은 해석이 놓쳤어도 검색을 시도합니다.
     # 해석을 거치지 않은 State(interpretation 없음)는 보류를 허용하지 않습니다.
     if interpretation is not None and _get(interpretation, "question_type", "unclear") == "unclear" and not _names(interpretation):
-        choices.append(("hold", None))
+        from members.search.tools.suggest_names import writes_a_listed_name
+
+        if not writes_a_listed_name(state.get("question") or ""):
+            choices.append(("hold", None))
     return choices
 
 

@@ -14,6 +14,7 @@ from neo4j.exceptions import DriverError, Neo4jError
 from members.reasoning.tools.interpret_question import name_candidates
 from members.verify import is_law_path
 from members.verify.tools.check_claims import APPROVED_LINKS_LABEL
+from members.verify.tools.timeline import is_active
 from shared.contracts.schemas import (
     Evidence,
     Interpretation,
@@ -52,9 +53,11 @@ _MENTION_BOUNDARY = r"""[\s,.;:!?()\[\]{}<>"'“”‘’|/\\]"""
 _NAME_SEPARATORS = r"[\s\-‐‑‒–—―−·ㆍ]*"
 _OPENING_MARKS = " \t\r\n\"'“‘(["
 _MENTION_ENDING = r"(?:만으로도|으로|에서|은|는|이|가|을|를|의|도|만|과|와|로|에|인)?"
+# "없는"을 소리 나는 대로 적은 말입니다("업는", "업슨"). "업체·사업"과 섞이지 않게 낱말의 첫머리만 봅니다.
+_MISSPELLED_NONE = r"(?<![가-힣])업(?:는|슨|슴|고|다|써)"
 _NEGATED_MENTION = re.compile(
     r"""^[\s"'“”‘’()]*"""
-    r"(?:전혀\s*)?(?:없|아니|아닌|제외|무첨가|미함유|불포함|"
+    rf"(?:전혀\s*)?(?:없|{_MISSPELLED_NONE}|아니|아닌|제외|무첨가|미함유|불포함|"
     r"안\s*(?:들어|(?:포함|함유)[하되])|"
     r"(?:들어가|들어\s*있|(?:포함|함유)[하되]|들)지\s*않)"
 )
@@ -185,17 +188,17 @@ _PHRASE_REACH = 60  # 이름 뒤로 이만큼만 봅니다. 아주 긴 질문에
 
 
 # "문제없다", "목록에 없다"처럼 들어 있는지가 아닌 "없다"는 부정으로 보지 않습니다.
-# "해제로·실제로·문제로·규제로"의 "제로"와, 답하는 방식을 말하는 "길게·어렵게·복잡하게 말고"도 같습니다.
+# "해제로·실제로·문제로·규제로"의 "제로"와, 답하는 방식을 말하는 "길게·어렵게·복잡하게 말고", "살 빼고 싶다"도 같습니다.
 _NOT_CONTAINED = re.compile(
-    r"안\s*(?:들|든|넣|쓴|썼|포함|함유)|(?:들|들어가|들어\s*있|들어가\s*있|포함되|포함하|함유되|함유하|넣|쓰)(?:지|진|지는|지도)\s*(?:는\s*)?않|"
+    r"안\s*(?:들|든|드러|넣|쓴|썼|포함|함유)|(?:들|들어가|들어\s*있|들어가\s*있|포함되|포함하|함유되|함유하|넣|쓰)(?:지|진|지는|지도)\s*(?:는\s*)?않|"
     r"제거|불검출|미검출|검출\s*(?:안|되지)|(?<![\d.])0(?:\.0+)?\s*(?:mg|mcg|g|%|밀리|퍼센트)|"
     r"무첨가|미함유|불포함|미포함|(?<![가-힣])프리(?![가-힣])|(?<![a-z])free(?![a-z])|(?<![해실문규])제로|"
-    r"(?<!지)(?<!지\s)(?<![길렵하]게)(?<![길렵하]게\s)말고|대신|빼고|뺀|뺐|뺄|"
+    r"(?<!지)(?<!지\s)(?<![길렵하]게)(?<![길렵하]게\s)말[고구]|대신|(?<!살)(?<!살\s)(?<!살을\s)빼[고구]|뺀|뺐|뺄|"
     r"(?<!목록에서\s)(?<!대상에서\s)(?<!명단에서\s)(?<!지정에서\s)"
     r"(?<!금지\s성분에서\s)(?<!차단\s성분에서\s)(?<!지정\s성분에서\s)(?:제외|빠진|빠졌)"
 )
 _ABSENT = re.compile(
-    rf"(?P<subject>{_NOT_CONTENT}(?:이|가|은|는|에|에는|에서|엔|도)?\s*(?:(?:이제|이젠|더는|더\s*이상)\s*)?)?없"
+    rf"(?P<subject>{_NOT_CONTENT}(?:이|가|은|는|에|에는|에서|엔|도)?\s*(?:(?:이제|이젠|더는|더\s*이상)\s*)?)?(?:없|{_MISSPELLED_NONE})"
 )
 _ALTERED_BEFORE = re.compile(r"(?:합성|유사|변형|개량|가짜)\s*$")
 _OTHER_SUBSTANCE_BEFORE = re.compile(
@@ -1034,6 +1037,30 @@ def _with_graph_paths(
     return retrieval.model_copy(update={"search_mode": used, "fallback_used": fallback})
 
 
+def _without_unlisted_reason(
+    retrieval: RetrievalResult, state, linked_products: list[dict[str, Any]], resolver: EntityResolver
+) -> RetrievalResult:
+    """막힌 이유를 묻는 제품에 지정 중인 성분이 있으면, 이유로 짐작해 적은 목록 밖 이름은 보류 근거에서 뺍니다.
+
+    "A 제품이 카페인 때문에 막혔다던데"에서 진짜 이유가 다른 성분이어도 그 제품이 차단 대상인 것은 같습니다.
+    물은 제품마다 연결된 성분이 지정 중이 아니면 그대로 두어, 모르는 이름을 두고 "차단 대상 아님"이라고 답하지 않습니다.
+    """
+    raw = state.get("interpretation")
+    if raw is None or not linked_products or not retrieval.unmatched_mentions:
+        return retrieval
+    read = Interpretation.model_validate(raw)
+    unlisted = {
+        name for name in read.included
+        if (key := normalize_name(name)) not in resolver.ingredient_names and key not in resolver.ingredient_aliases
+    }
+    if read.question_type != "basis" or not set(retrieval.unmatched_mentions) <= unlisted:
+        return retrieval
+    active = {path.edge.ingredient_id for path in retrieval.paths if is_active(path.edge, _as_of(state))}
+    if not all(active & set(item["approved"]) for item in linked_products):
+        return retrieval
+    return retrieval.model_copy(update={"unmatched_mentions": []})
+
+
 def search_node(state) -> dict[str, RetrievalResult]:
     """Resolve local source candidates into a contract-shaped retrieval result.
 
@@ -1068,4 +1095,5 @@ def search_node(state) -> dict[str, RetrievalResult]:
         chunks, used = _law_search(question, requested)
         update = {"chunks": chunks, "search_mode": used, "fallback_used": fallback}
         return {"retrieval": retrieval.model_copy(update=update)}
-    return {"retrieval": _with_graph_paths(retrieval, state, linked_products, resolver, question)}
+    retrieval = _with_graph_paths(retrieval, state, linked_products, resolver, question)
+    return {"retrieval": _without_unlisted_reason(retrieval, state, linked_products, resolver)}

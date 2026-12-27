@@ -10,6 +10,7 @@ from __future__ import annotations
 import difflib
 import re
 import unicodedata
+from datetime import date
 from typing import Any, NamedTuple
 
 from members.search.tools.resolve_entity import (
@@ -245,6 +246,51 @@ def names_listed_ingredient(question: str, resolver: EntityResolver) -> bool:
     """질문에 대조표의 이름(검수 대기 포함)이 하나라도 적혀 있는지 봅니다."""
     text = normalize_name(question)
     return any(len(key) >= (4 if key.isascii() else 2) and key in text for key in _known_names(resolver))
+
+
+def writes_a_listed_name(question: str) -> bool:
+    """질문에 목록의 성분 이름이 적혀 있는지 봅니다. 원천 파일을 읽지 못하면 알 수 없으므로 False입니다."""
+    from members.search import agent
+
+    try:
+        return names_listed_ingredient(question, agent._resolver())
+    except (OSError, ValueError):
+        return False
+
+
+# 성분 하나의 이름이 아니라 묶음을 가리키는 말입니다. "목록에 없다"고 하면 틀린 안내가 됩니다.
+_CLASS_WORD = re.compile(r"성분|원료|첨가물|의약품|마약|제품|식품")
+_READABLE = re.compile(r"[가-힣A-Za-z]")  # 초성만 적은 이름("ㅁㄹㅌㄴ")은 무엇인지 모릅니다
+
+
+def unlisted_names(question: str, interpretation: Interpretation | None) -> list[str]:
+    """해석이 뽑은 성분 이름 중 목록에서 찾지 못했다고 알려도 되는 이름입니다. 안내에만 쓰고 판정에는 쓰지 않습니다.
+
+    질문에 목록의 이름이 하나라도 적혀 있거나("에보디아민산") 원천 파일을 읽지 못하면 비웁니다.
+    """
+    from members.search import agent
+
+    if interpretation is None or interpretation.failed:
+        return []
+    try:
+        resolver = agent._resolver()
+    except (OSError, ValueError):
+        return []
+    if names_listed_ingredient(question, resolver):
+        return []
+    products = {normalize_name(name) for name in interpretation.products}
+    return [
+        name for name in dict.fromkeys(interpretation.included)
+        if _READABLE.search(name) and not _CLASS_WORD.search(name)
+        and (key := normalize_name(name)) not in products and key not in resolver.product_names
+    ]
+
+
+def list_date() -> date:
+    """성분 목록 원천을 받은 날입니다."""
+    from members.search import agent
+
+    return agent._SNAPSHOT_DATE
 
 
 def is_released(name: str, resolver: EntityResolver) -> bool:

@@ -66,6 +66,42 @@ def test_first_search_unclear_without_names_holds():
     assert rule_choice("first_search", s) == ("hold", None)
 
 
+@pytest.fixture
+def listed_yohimbine(monkeypatch):
+    """목록에 요힘빈 하나만 있는 대조표입니다."""
+    from members.search import agent
+    from members.search.tools.resolve_entity import EntityResolver
+
+    row = {"RAW_IRDNT_NM": "요힘빈", "RAW_IRDNT_ENG_NM": "Yohimbine", "APPN_RELS_DVS": "Y", "APPN_DT": "2023-07-03"}
+    resolver = EntityResolver([row], [], {"요힘빈": {"canonical_id": "ING-000001", "review_status": "APPROVED"}})
+    monkeypatch.setattr(agent, "_RESOLVER", resolver)
+
+
+@pytest.mark.parametrize("question", ["요 힘 빈 들은거 사도 대나요..??", "Yohim-bine 이거 뭐임"])
+def test_first_search_does_not_hold_when_the_question_spells_a_listed_name(listed_yohimbine, question):
+    """질문 해석이 이름을 놓쳐도 목록의 이름이 적혀 있으면 찾아봅니다. LLM이 hold를 골라도 같습니다."""
+    s = state(question=question, interpretation=interp("unclear", included=()))
+    assert ("hold", None) not in allowed_choices("first_search", s)
+    assert decide("first_search", s, ask=llm("hold")).action == "search"
+
+
+def test_first_search_still_holds_when_no_listed_name_is_written(listed_yohimbine):
+    s = state(question="안녕하세요 오늘 날씨 어때요?", interpretation=interp("unclear", included=()))
+    assert decide("first_search", s, ask=llm("hold")).action == "hold"
+
+
+def test_first_search_keeps_the_hold_when_the_list_cannot_be_read(monkeypatch):
+    """원천 파일이 없으면 이름을 확인할 수 없으므로 지금처럼 끝낼 수 있습니다."""
+    from members.search import agent
+
+    def missing():
+        raise FileNotFoundError("block_ingredient")
+
+    monkeypatch.setattr(agent, "_resolver", missing)
+    s = state(question="요힘빈", interpretation=interp("unclear", included=()))
+    assert ("hold", None) in allowed_choices("first_search", s)
+
+
 def test_first_search_status_without_names_still_searches():
     """검색 노드가 원문을 직접 훑으므로, 해석이 놓쳤다고 검색을 건너뛰지 않는다."""
     s = state(interpretation=interp("status", included=()))

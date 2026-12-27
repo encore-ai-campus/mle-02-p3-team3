@@ -359,6 +359,68 @@ def _show_script():
     )
 
 
+def _unlisted_script(question, read, status):
+    """목록 밖 이름을 물은 결과를 그립니다. 목록에는 요힘빈 하나만 있습니다."""
+    from datetime import date as _date
+
+    from integration.app import show
+    from members.search import agent
+    from members.search.tools.resolve_entity import EntityResolver
+    from shared.contracts.schemas import Draft, Interpretation, ReasonCode, Verdict
+
+    row = {"RAW_IRDNT_NM": "요힘빈", "RAW_IRDNT_ENG_NM": "Yohimbine", "APPN_RELS_DVS": "Y", "APPN_DT": "2023-07-03"}
+    agent._RESOLVER = EntityResolver([row], [], {"요힘빈": {"canonical_id": "ING-000001", "review_status": "APPROVED"}})
+    day = _date(2026, 12, 27)
+    held = Verdict(status="HOLD", hold_reasons=[ReasonCode.R1], message="입력하신 성분명을 확인하지 못했습니다.")
+    show({
+        "question": question, "as_of": day, "interpretation": Interpretation(**read),
+        "verdict": held if status == "HOLD" else Verdict(status=status),
+        "draft": None if status == "HOLD" else Draft(answer="차단된 제품입니다.", claims=[], evidence_path=[], as_of_used=day),
+    })
+
+
+def _unlisted_app(monkeypatch, question, status="HOLD", **read):
+    from members.search import agent
+
+    monkeypatch.setattr(agent, "_RESOLVER", None)  # 스크립트가 바꾼 대조표를 시험 뒤에 되돌립니다
+    read = {"question_type": "status", **read}
+    app = AppTest.from_function(_unlisted_script, args=(question, read, status), default_timeout=30).run()
+    assert not app.exception
+    return app
+
+
+def test_unlisted_name_is_said_to_be_missing_from_the_list(monkeypatch):
+    app = _unlisted_app(monkeypatch, "루테인이랑 비타민C 든 젤리 되나요?", included=["루테인", "비타민C"])
+
+    assert [w.value for w in app.warning] == ["보류 (확정하지 않음)"] and not app.success
+    [text] = [t.value for t in app.text if "찾지 못했습니다" in t.value]
+    assert "2026-12-13 기준" in text and "루테인, 비타민C" in text and "반입할 수 있다는 뜻은 아닙니다" in text
+    assert any("다른 원료" in i.value for i in app.info)
+
+
+@pytest.mark.parametrize(
+    ("question", "read"),
+    [
+        ("요힘빈산 되나요?", {"included": ["요힘빈산"]}),  # 목록의 이름이 적혀 있으면 "없다"고 하지 않습니다
+        ("차단 성분이 식품첨가물 기준을 인정받으면요?", {"included": ["차단 성분", "식품첨가물"]}),
+        ("ㅇㅎㅂ 되나요?", {"included": ["ㅇㅎㅂ"]}),
+        ("이거 되나요?", {}),
+    ],
+)
+def test_other_holds_keep_the_usual_message(monkeypatch, question, read):
+    app = _unlisted_app(monkeypatch, question, **read)
+
+    assert any(t.value == "입력하신 성분명을 확인하지 못했습니다." for t in app.text)
+
+
+def test_unlisted_reason_is_noted_under_a_blocked_product(monkeypatch):
+    """카페인 때문이라던 제품이 다른 성분으로 막혔으면, 카페인은 찾지 못했다고 함께 적습니다."""
+    question = "Sample Focus가 카페인 때문에 막혔다던데요?"
+    app = _unlisted_app(monkeypatch, question, "BLOCKED", included=["카페인"], products=["Sample Focus"], question_type="basis")
+
+    assert any("카페인" in c.value and "찾지 못했습니다" in c.value for c in app.caption)
+
+
 def test_screen_shows_search_method_decisions_and_cited_source_links():
     app = AppTest.from_function(_show_script, default_timeout=30).run()
 
