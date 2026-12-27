@@ -669,7 +669,7 @@ def test_product_choices_do_not_hide_the_ingredient_typo_hint(monkeypatch):
     assert [b.label for b in app.button if b.label.endswith("제품으로 확인하기")] == ["Sample Product 제품으로 확인하기"]
 
 
-def _similar_name_app(monkeypatch, question, search=None):
+def _similar_name_app(monkeypatch, question, search=None, use_llm=False):
     """실제 이름 제안 코드를 합성 대조표로 돌립니다. (화면, 검색이 받은 (질문, 해석한 성분, 시작일, 기준일) 목록)을 돌려줍니다."""
     from members.search import agent
     from members.search.tools.resolve_entity import EntityResolver
@@ -699,6 +699,8 @@ def _similar_name_app(monkeypatch, question, search=None):
     real = supervisor.default_nodes()
     monkeypatch.setattr(supervisor, "default_nodes", lambda: {**real, "search": search or hold})
     app = AppTest.from_file(APP, default_timeout=30).run()
+    if use_llm:
+        app.toggle[0].set_value(True).run()
     app.text_input[0].set_value(question)
     next(b for b in app.button if b.label == "확인").click().run()
     assert not app.exception
@@ -831,6 +833,80 @@ def test_split_question_does_not_ask_a_follow_up(monkeypatch):
     assert not asked
     screen.show(state)
     assert len(asked) == 1
+
+
+def _split_app(monkeypatch, parts, search=None):
+    """LLM을 켠 화면에서 질문이 `parts`로 나뉜 결과입니다. 분해기·해석·Supervisor는 가짜입니다."""
+    from integration import supervisor_policy
+    from members.reasoning import agent as reasoning_agent
+    from members.reasoning.tools import decompose_question as decompose_module
+
+    names = ("석류피", "석류씨", "골든실 루트(뿌리)")
+    monkeypatch.setattr(decompose_module, "decompose_question", lambda q: parts)
+    monkeypatch.setattr(
+        reasoning_agent,
+        "interpret_node",
+        lambda state: {
+            "interpretation": Interpretation(question_type="status", included=[n for n in names if n in state["question"]]),
+            "as_of": date(2026, 12, 25),
+            "verdict": None,
+        },
+    )
+    monkeypatch.setattr(
+        supervisor_policy,
+        "llm_ask",
+        lambda system, summary: {
+            "action": "split" if summary["point"] == "split" else "search",
+            "search_mode": "none" if summary["point"] == "split" else "graph",
+            "reason": "시험",
+        },
+    )
+    app, asked = _similar_name_app(monkeypatch, " ".join(parts), search, use_llm=True)
+    assert [h.value for h in app.header] == [f"{n}. {part}" for n, part in enumerate(parts, 1)]
+    return app, asked
+
+
+def test_confirm_button_in_a_split_question_replaces_only_that_part(monkeypatch):
+    """나눈 질문에서 확인 버튼을 눌러도 다른 하위 결과가 남고, 남은 결과의 버튼도 이어서 누를 수 있습니다."""
+    beside, other = "석류피추출물이랑 석류씨 든 차예요. 석류씨 통관되나요?", "골든실 루트(뿌리) 직구해도 되나요?"
+    app, asked = _split_app(monkeypatch, [beside, other])
+    searched = len(asked)
+
+    _reply(app, "석류피 성분으로 확인하기")
+    assert [h.value for h in app.header] == ["1. 석류피 반입되나요?", f"2. {other}"]
+    assert [a[:2] for a in asked[searched:]] == [("석류피 반입되나요?", ["석류피"])]  # 다른 하위 질문은 다시 검사하지 않습니다
+    assert any(beside in c.value and "'석류피' 성분" in c.value for c in app.caption)  # 무엇을 바꿨는지 보입니다
+    assert app.text_input[0].value == f"{beside} {other}"
+
+    _reply(app, "골든실 루트(뿌리) 성분으로 확인하기")
+    assert [h.value for h in app.header] == ["1. 석류피 반입되나요?", "2. 골든실 루트(뿌리) 반입되나요?"]
+
+
+def test_split_results_stay_when_the_confirmed_search_fails(monkeypatch):
+    fail = []
+
+    def search(state):
+        if fail:
+            raise ConnectionError
+        return {"retrieval": {"entities": [], "match_tier": None, "chunks": [], "paths": []}}
+
+    parts = ["석류씨 든 차 사도 되나요?", "골든실 루트(뿌리) 직구해도 되나요?"]
+    app, _ = _split_app(monkeypatch, parts, search)
+    fail.append(True)
+    _reply(app, "석류씨 성분만 확인하기")
+    assert any("ConnectionError" in e.value for e in app.error)
+    assert [h.value for h in app.header] == [f"1. {parts[0]}", f"2. {parts[1]}"]
+
+    fail.clear()
+    _reply(app, "석류씨 성분만 확인하기")  # 그 자리에서 다시 누를 수 있습니다
+    assert [h.value for h in app.header] == ["1. 석류씨 반입되나요?", f"2. {parts[1]}"]
+
+
+def test_confirmed_part_may_become_the_same_question_as_another_part(monkeypatch):
+    app, _ = _split_app(monkeypatch, ["석류씨 든 차 사도 되나요?", "석류씨 반입되나요?"])
+
+    _reply(app, "석류씨 성분만 확인하기")
+    assert [h.value for h in app.header] == ["1. 석류씨 반입되나요?", "2. 석류씨 반입되나요?"]
 
 
 def test_confirm_button_keeps_the_asked_period(monkeypatch):
