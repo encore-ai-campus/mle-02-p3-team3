@@ -9,7 +9,7 @@ import sys
 from datetime import date
 from pathlib import Path
 from threading import Thread
-from typing import Any
+from typing import Any, NamedTuple
 
 # `streamlit run`은 이 파일의 폴더만 import 경로에 넣으므로 저장소 루트를 더합니다.
 ROOT = str(Path(__file__).resolve().parents[1])
@@ -35,11 +35,13 @@ from members.reasoning.agent import INTERPRET_FAILED_MESSAGE
 from members.search.tools.suggest_names import (
     FollowUp,
     follow_up_for_question,
+    list_date,
     name_in_question,
     names_beside_released,
     products_for_question,
     released_dates,
     suggest_for_question,
+    unlisted_names,
 )
 from members.verify.tools.check_claims import APPROVED_LINKS_LABEL
 from shared.answer import is_basis_article
@@ -255,22 +257,52 @@ def show_why(state: dict) -> None:
                 st.markdown(f"[원문 보기]({rule['url']}) · 시행일 {rule['effective_from']}")
 
 
-def confirm_name(name: str, as_of: Any, product: bool = False, as_of_start: Any = None) -> None:
+class Confirmed(NamedTuple):
+    """확인받은 이름으로 다시 검사할 질문입니다."""
+
+    question: str
+    read: Interpretation
+    as_of: Any
+    as_of_start: Any
+    split_of: tuple[dict, int] | None = None  # 나눈 질문에서 눌렀으면 (나눈 결과 전체, 누른 하위 질문의 번호)
+
+
+def confirm_name(name: str, state: dict, product: bool = False) -> None:
     """확인 버튼의 콜백: 확인받은 성분·제품을 같은 기준일(기간)의 새 질문으로 처음부터 다시 검사합니다."""
     question = f"{name} 반입되나요?"
-    st.session_state["question"] = question
+    split_of = state.get("split_of")
+    if not split_of:  # 나눈 질문은 하위 결과 하나만 바뀌므로 질문 칸을 원래 질문으로 둡니다.
+        st.session_state["question"] = question
     read = Interpretation(**({"products": [name]} if product else {"included": [name]}), question_type="status")
-    st.session_state["confirmed"] = (question, read, as_of, as_of_start)
+    st.session_state["confirmed"] = Confirmed(question, read, state.get("as_of"), state.get("as_of_start"), split_of)
 
 
-def show_product_choices(names: list[str], question: str, as_of: Any, as_of_start: Any) -> None:
+def show_confirm_button(text: str, name: str, state: dict, product: bool = False) -> None:
+    """확인 버튼을 그립니다. 하위 질문끼리 문장이 같아질 수 있어 key에 하위 질문의 번호를 넣습니다."""
+    number = state["split_of"][1] if state.get("split_of") else 0
+    st.button(
+        text, key=f"confirm-{number}-{state.get('question')}-{name}", on_click=confirm_name, args=(name, state, product)
+    )
+
+
+def replace_part(confirmed: Confirmed, result: dict) -> dict:
+    """나눈 질문에서 확인 버튼을 누른 하위 결과만 새 결과로 바꿉니다. 다른 하위 결과는 그대로 둡니다."""
+    split, number = confirmed.split_of
+    kind, names = ("제품", confirmed.read.products) if confirmed.read.products else ("성분", confirmed.read.included)
+    parts = list(split["parts"])
+    asked = _get(parts[number - 1], "question")
+    parts[number - 1] = {**result, "note": f"'{asked}'에서 확인하신 '{names[0]}' {kind}으로 다시 검사한 결과입니다."}
+    return {**split, "parts": parts}
+
+
+def show_product_choices(names: list[str], state: dict) -> None:
     """상품명 일부만 적었을 때 전체 상품명을 고르게 합니다. 누르면 그 이름으로 처음부터 다시 검사합니다."""
     if len(names) > MAX_PRODUCT_BUTTONS:
         st.info(f"적으신 말이 든 상품이 {len(names)}개라 고를 수 없습니다. 상품명을 끝까지 적어 다시 질문해 주세요.")
         return
     st.info("이 제품을 물으신 건가요? 맞으면 아래 버튼을 눌러 주세요. 아니면 상품명을 끝까지 적어 다시 질문해 주세요.")
     for name in names:
-        st.button(f"{name} 제품으로 확인하기", key=f"product-{question}-{name}", on_click=confirm_name, args=(name, as_of, True, as_of_start))
+        show_confirm_button(f"{name} 제품으로 확인하기", name, state, product=True)
 
 
 def read_reply(text: str) -> str | None:
@@ -285,7 +317,7 @@ def answer_follow_up(asked: FollowUp, as_of: Any, as_of_start: Any, reply: str |
     reply = read_reply(text)
     if reply == "예":
         # 질문 칸은 원래 질문으로 둡니다. 접속이 실패해도 그대로 다시 누를 수 있습니다.
-        st.session_state["confirmed"] = (asked.question, asked.interpretation, as_of, as_of_start)
+        st.session_state["confirmed"] = Confirmed(asked.question, asked.interpretation, as_of, as_of_start)
     elif reply:
         st.session_state["declined"] = (asked.written, reply)
     else:
@@ -318,7 +350,7 @@ def show_declined(written: str, reply: str) -> None:
     )
 
 
-def show_released_guidance(name: str, question: str, state: dict) -> None:
+def show_released_guidance(name: str, state: dict) -> None:
     """질문에 적힌 해제 성분의 이력을 보여 줍니다. 판정은 보류 그대로입니다.
 
     다른 부위나 그 성분이 든 제품을 물은 질문에도 나오므로, 안내가 이 성분에만 해당한다고 함께 적습니다.
@@ -338,12 +370,7 @@ def show_released_guidance(name: str, question: str, state: dict) -> None:
     if dates and since and since <= dates[1]:  # 해제일 당일까지는 지정 중입니다.
         text += "\n\n해제되기 전 날짜를 물으셨습니다. 그때의 상태는 아래 버튼으로 확인해 주세요."
     st.info(text)
-    st.button(
-        f"{name} 성분만 확인하기",
-        key=f"released-{question}",
-        on_click=confirm_name,
-        args=(name, state.get("as_of"), False, state.get("as_of_start")),
-    )
+    show_confirm_button(f"{name} 성분만 확인하기", name, state)
 
 
 def show_released_scope(retrieval: Any, names: dict[str, str]) -> None:
@@ -357,7 +384,7 @@ def show_released_scope(retrieval: Any, names: dict[str, str]) -> None:
         )
 
 
-def show_names_beside(names: list[tuple[str, str]], question: str, state: dict) -> None:
+def show_names_beside(names: list[tuple[str, str]], state: dict) -> None:
     """해제 성분과 함께 적힌 목록 이름이 제품에 든 성분인지 되묻습니다. 누르기 전에는 보류 그대로입니다."""
     st.info(
         f"질문에 목록의 다른 성분으로 읽히는 말이 있습니다: **{', '.join(shown for shown, _ in names)}**. "
@@ -365,12 +392,7 @@ def show_names_beside(names: list[tuple[str, str]], question: str, state: dict) 
         "들어 있으면 아래 버튼으로 그 성분부터 확인해 주세요. 다른 뜻으로 적으신 말이면 누르지 않아도 됩니다."
     )
     for shown, name in names:
-        st.button(
-            f"{shown} 성분으로 확인하기",
-            key=f"beside-{question}-{name}",
-            on_click=confirm_name,
-            args=(name, state.get("as_of"), False, state.get("as_of_start")),
-        )
+        show_confirm_button(f"{shown} 성분으로 확인하기", name, state)
 
 
 def show_name_guidance(state: dict, typo_hint: list[str], asked: FollowUp | None = None) -> None:
@@ -378,24 +400,19 @@ def show_name_guidance(state: dict, typo_hint: list[str], asked: FollowUp | None
     question = state.get("question") or ""
     released_name, beside = names_beside_released(question)
     if beside:
-        show_names_beside(beside, question, state)
+        show_names_beside(beside, state)
         if released_name:
-            show_released_guidance(released_name, question, state)
+            show_released_guidance(released_name, state)
         return
     name, listed, released = name_in_question(question)
     if name and released:
-        show_released_guidance(name, question, state)
+        show_released_guidance(name, state)
     elif name:
         st.info(
             f"'{name}' 성분 자체를 물으신 건가요? 맞으면 아래 버튼을 눌러 주세요. "
             "이름이 비슷한 다른 성분이나 제품을 물으신 것이라면 성분표에 적힌 이름 그대로 다시 질문해 주세요."
         )
-        st.button(
-            f"{name} 성분으로 확인하기",
-            key=f"confirm-{question}",
-            on_click=confirm_name,
-            args=(name, state.get("as_of"), False, state.get("as_of_start")),
-        )
+        show_confirm_button(f"{name} 성분으로 확인하기", name, state)
     else:
         # 성분 오타 후보와 상품 후보는 함께 보입니다. 상품 버튼이 오타 안내를 가리면 안 됩니다.
         products = [] if listed else products_for_question(question)
@@ -408,10 +425,11 @@ def show_name_guidance(state: dict, typo_hint: list[str], asked: FollowUp | None
                 + "\n\n입력하신 이름이 맞다면 이 목록에서 확인되지 않은 성분입니다(반입할 수 있다는 뜻은 아닙니다)."
             )
         if products:
-            show_product_choices(products, question, state.get("as_of"), state.get("as_of_start"))
+            show_product_choices(products, state)
         elif not asked and not typo_hint and not listed:
             st.info(
                 "질문에서 목록의 성분 이름을 찾지 못했습니다(반입할 수 있다는 뜻은 아닙니다). "
+                "제품에 든 다른 원료 때문에 막힐 수도 있으니, "
                 "성분표에 적힌 성분명을 한 번에 하나씩 넣어 다시 질문해 주세요."
             )
 
@@ -424,7 +442,10 @@ def show_parts(state: dict) -> None:
         st.table(decision_rows(state.get("decisions")))
     for number, part in enumerate(parts, start=1):
         st.header(f"{number}. {_get(part, 'question')}")
-        show({name: _get(part, name) for name in ("question", "as_of", "interpretation", "decisions", "retrieval", "draft", "verdict")}, number)
+        if note := _get(part, "note"):
+            st.caption(note)
+        shown = {name: _get(part, name) for name in ("question", "as_of", "interpretation", "decisions", "retrieval", "draft", "verdict")}
+        show({**shown, "split_of": (state, number)}, number)
 
 
 def show(state: dict, number: int = 0) -> None:
@@ -448,6 +469,8 @@ def show(state: dict, number: int = 0) -> None:
         multiple_ingredients = not asks_back and has_multiple_ingredient_mentions(state.get("question") or "", included)
         if not asks_back and not multiple_ingredients:
             same_name = same_name_product_hint(state.get("question") or "")
+    read = state.get("interpretation")
+    unlisted = unlisted_names(state.get("question") or "", Interpretation.model_validate(read) if read else None)
     # 확정하지 않은 판정에서는 초안 문장을 보여 주지 않습니다.
     text = _get(state.get("draft"), "answer") if answered else _get(verdict, "message")
     if multiple_ingredients:
@@ -472,6 +495,11 @@ def show(state: dict, number: int = 0) -> None:
     ):
         # 바로 아래에 그 성분의 해제 이력을 보여 주므로 "성분명을 확인하지 못했습니다"와 어긋나지 않게 합니다.
         text = "해제된 성분의 이름은 찾았지만, 그 성분만 물으신 것인지 확실하지 않아 판정을 보류했습니다."
+    elif status == "HOLD" and "R1" in reasons and text != INTERPRET_FAILED_MESSAGE and unlisted:
+        text = (
+            f"반입차단 성분 목록({list_date()} 기준)에서 다음 이름을 찾지 못했습니다: {', '.join(unlisted)}. "
+            "반입할 수 있다는 뜻은 아닙니다."
+        )
 
     box = {"BLOCKED": st.error, "NOT_LISTED": st.success, "ANSWERED": st.info}.get(status, st.warning)
     retrieval = state.get("retrieval")
@@ -503,6 +531,8 @@ def show(state: dict, number: int = 0) -> None:
                 st.text(readable(text, names))
             if status == "BLOCKED":
                 show_why(state)
+                if unlisted:
+                    st.caption(f"함께 적으신 이름은 성분 목록에서 찾지 못했습니다: {', '.join(unlisted)}. 위 판정은 제품에 든 다른 성분 때문입니다.")
             if reasons:
                 st.caption(f"보류 사유: {', '.join(reasons)}")
             if (
@@ -616,18 +646,23 @@ def page() -> str:
     try:
         with st.spinner("국경을 넘기 전에 확인하고 있습니다."):
             if confirmed:
-                question_, read, confirmed_as_of, since = confirmed
-                state = ask_confirmed(question_, read, confirmed_as_of, use_llm, since)
+                state = ask_confirmed(
+                    confirmed.question, confirmed.read, confirmed.as_of, use_llm, confirmed.as_of_start
+                )
+                if confirmed.split_of:
+                    state = replace_part(confirmed, state)
             else:
                 state = ask(question.strip(), as_of, use_llm)
     except Exception as exc:  # noqa: BLE001 - 접속 주소·키가 화면에 나오지 않게 종류만 보입니다.
         st.error(f"실행하지 못했습니다 ({type(exc).__name__}). 원천 데이터(shared/data/raw)와 환경 변수를 확인해 주세요.")
-        return "idle"
+        if not (confirmed and confirmed.split_of):
+            return "idle"
+        state = confirmed.split_of[0]  # 다시 검사하지 못해도 앞서 보인 하위 결과는 그대로 둡니다.
     if state.get("parts"):
         show_parts(state)
         return "PARTS"  # 하위 질문마다 판정이 달라 배경은 한 색으로 정하지 않습니다.
-    if confirmed and question_ != question:
-        st.caption(f"확인하신 '{read.included[0]}' 성분으로 다시 검사한 결과입니다.")
+    if confirmed and confirmed.question != question:
+        st.caption(f"확인하신 '{confirmed.read.included[0]}' 성분으로 다시 검사한 결과입니다.")
     show(state)
     return str(_get(state.get("verdict"), "status") or "idle")
 

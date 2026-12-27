@@ -359,6 +359,68 @@ def _show_script():
     )
 
 
+def _unlisted_script(question, read, status):
+    """목록 밖 이름을 물은 결과를 그립니다. 목록에는 요힘빈 하나만 있습니다."""
+    from datetime import date as _date
+
+    from integration.app import show
+    from members.search import agent
+    from members.search.tools.resolve_entity import EntityResolver
+    from shared.contracts.schemas import Draft, Interpretation, ReasonCode, Verdict
+
+    row = {"RAW_IRDNT_NM": "요힘빈", "RAW_IRDNT_ENG_NM": "Yohimbine", "APPN_RELS_DVS": "Y", "APPN_DT": "2023-07-03"}
+    agent._RESOLVER = EntityResolver([row], [], {"요힘빈": {"canonical_id": "ING-000001", "review_status": "APPROVED"}})
+    day = _date(2026, 12, 27)
+    held = Verdict(status="HOLD", hold_reasons=[ReasonCode.R1], message="입력하신 성분명을 확인하지 못했습니다.")
+    show({
+        "question": question, "as_of": day, "interpretation": Interpretation(**read),
+        "verdict": held if status == "HOLD" else Verdict(status=status),
+        "draft": None if status == "HOLD" else Draft(answer="차단된 제품입니다.", claims=[], evidence_path=[], as_of_used=day),
+    })
+
+
+def _unlisted_app(monkeypatch, question, status="HOLD", **read):
+    from members.search import agent
+
+    monkeypatch.setattr(agent, "_RESOLVER", None)  # 스크립트가 바꾼 대조표를 시험 뒤에 되돌립니다
+    read = {"question_type": "status", **read}
+    app = AppTest.from_function(_unlisted_script, args=(question, read, status), default_timeout=30).run()
+    assert not app.exception
+    return app
+
+
+def test_unlisted_name_is_said_to_be_missing_from_the_list(monkeypatch):
+    app = _unlisted_app(monkeypatch, "루테인이랑 비타민C 든 젤리 되나요?", included=["루테인", "비타민C"])
+
+    assert [w.value for w in app.warning] == ["보류 (확정하지 않음)"] and not app.success
+    [text] = [t.value for t in app.text if "찾지 못했습니다" in t.value]
+    assert "2026-12-13 기준" in text and "루테인, 비타민C" in text and "반입할 수 있다는 뜻은 아닙니다" in text
+    assert any("다른 원료" in i.value for i in app.info)
+
+
+@pytest.mark.parametrize(
+    ("question", "read"),
+    [
+        ("요힘빈산 되나요?", {"included": ["요힘빈산"]}),  # 목록의 이름이 적혀 있으면 "없다"고 하지 않습니다
+        ("차단 성분이 식품첨가물 기준을 인정받으면요?", {"included": ["차단 성분", "식품첨가물"]}),
+        ("ㅇㅎㅂ 되나요?", {"included": ["ㅇㅎㅂ"]}),
+        ("이거 되나요?", {}),
+    ],
+)
+def test_other_holds_keep_the_usual_message(monkeypatch, question, read):
+    app = _unlisted_app(monkeypatch, question, **read)
+
+    assert any(t.value == "입력하신 성분명을 확인하지 못했습니다." for t in app.text)
+
+
+def test_unlisted_reason_is_noted_under_a_blocked_product(monkeypatch):
+    """카페인 때문이라던 제품이 다른 성분으로 막혔으면, 카페인은 찾지 못했다고 함께 적습니다."""
+    question = "Sample Focus가 카페인 때문에 막혔다던데요?"
+    app = _unlisted_app(monkeypatch, question, "BLOCKED", included=["카페인"], products=["Sample Focus"], question_type="basis")
+
+    assert any("카페인" in c.value and "찾지 못했습니다" in c.value for c in app.caption)
+
+
 def test_screen_shows_search_method_decisions_and_cited_source_links():
     app = AppTest.from_function(_show_script, default_timeout=30).run()
 
@@ -669,7 +731,7 @@ def test_product_choices_do_not_hide_the_ingredient_typo_hint(monkeypatch):
     assert [b.label for b in app.button if b.label.endswith("제품으로 확인하기")] == ["Sample Product 제품으로 확인하기"]
 
 
-def _similar_name_app(monkeypatch, question, search=None):
+def _similar_name_app(monkeypatch, question, search=None, use_llm=False):
     """실제 이름 제안 코드를 합성 대조표로 돌립니다. (화면, 검색이 받은 (질문, 해석한 성분, 시작일, 기준일) 목록)을 돌려줍니다."""
     from members.search import agent
     from members.search.tools.resolve_entity import EntityResolver
@@ -699,6 +761,8 @@ def _similar_name_app(monkeypatch, question, search=None):
     real = supervisor.default_nodes()
     monkeypatch.setattr(supervisor, "default_nodes", lambda: {**real, "search": search or hold})
     app = AppTest.from_file(APP, default_timeout=30).run()
+    if use_llm:
+        app.toggle[0].set_value(True).run()
     app.text_input[0].set_value(question)
     next(b for b in app.button if b.label == "확인").click().run()
     assert not app.exception
@@ -831,6 +895,80 @@ def test_split_question_does_not_ask_a_follow_up(monkeypatch):
     assert not asked
     screen.show(state)
     assert len(asked) == 1
+
+
+def _split_app(monkeypatch, parts, search=None):
+    """LLM을 켠 화면에서 질문이 `parts`로 나뉜 결과입니다. 분해기·해석·Supervisor는 가짜입니다."""
+    from integration import supervisor_policy
+    from members.reasoning import agent as reasoning_agent
+    from members.reasoning.tools import decompose_question as decompose_module
+
+    names = ("석류피", "석류씨", "골든실 루트(뿌리)")
+    monkeypatch.setattr(decompose_module, "decompose_question", lambda q: parts)
+    monkeypatch.setattr(
+        reasoning_agent,
+        "interpret_node",
+        lambda state: {
+            "interpretation": Interpretation(question_type="status", included=[n for n in names if n in state["question"]]),
+            "as_of": date(2026, 12, 25),
+            "verdict": None,
+        },
+    )
+    monkeypatch.setattr(
+        supervisor_policy,
+        "llm_ask",
+        lambda system, summary: {
+            "action": "split" if summary["point"] == "split" else "search",
+            "search_mode": "none" if summary["point"] == "split" else "graph",
+            "reason": "시험",
+        },
+    )
+    app, asked = _similar_name_app(monkeypatch, " ".join(parts), search, use_llm=True)
+    assert [h.value for h in app.header] == [f"{n}. {part}" for n, part in enumerate(parts, 1)]
+    return app, asked
+
+
+def test_confirm_button_in_a_split_question_replaces_only_that_part(monkeypatch):
+    """나눈 질문에서 확인 버튼을 눌러도 다른 하위 결과가 남고, 남은 결과의 버튼도 이어서 누를 수 있습니다."""
+    beside, other = "석류피추출물이랑 석류씨 든 차예요. 석류씨 통관되나요?", "골든실 루트(뿌리) 직구해도 되나요?"
+    app, asked = _split_app(monkeypatch, [beside, other])
+    searched = len(asked)
+
+    _reply(app, "석류피 성분으로 확인하기")
+    assert [h.value for h in app.header] == ["1. 석류피 반입되나요?", f"2. {other}"]
+    assert [a[:2] for a in asked[searched:]] == [("석류피 반입되나요?", ["석류피"])]  # 다른 하위 질문은 다시 검사하지 않습니다
+    assert any(beside in c.value and "'석류피' 성분" in c.value for c in app.caption)  # 무엇을 바꿨는지 보입니다
+    assert app.text_input[0].value == f"{beside} {other}"
+
+    _reply(app, "골든실 루트(뿌리) 성분으로 확인하기")
+    assert [h.value for h in app.header] == ["1. 석류피 반입되나요?", "2. 골든실 루트(뿌리) 반입되나요?"]
+
+
+def test_split_results_stay_when_the_confirmed_search_fails(monkeypatch):
+    fail = []
+
+    def search(state):
+        if fail:
+            raise ConnectionError
+        return {"retrieval": {"entities": [], "match_tier": None, "chunks": [], "paths": []}}
+
+    parts = ["석류씨 든 차 사도 되나요?", "골든실 루트(뿌리) 직구해도 되나요?"]
+    app, _ = _split_app(monkeypatch, parts, search)
+    fail.append(True)
+    _reply(app, "석류씨 성분만 확인하기")
+    assert any("ConnectionError" in e.value for e in app.error)
+    assert [h.value for h in app.header] == [f"1. {parts[0]}", f"2. {parts[1]}"]
+
+    fail.clear()
+    _reply(app, "석류씨 성분만 확인하기")  # 그 자리에서 다시 누를 수 있습니다
+    assert [h.value for h in app.header] == ["1. 석류씨 반입되나요?", f"2. {parts[1]}"]
+
+
+def test_confirmed_part_may_become_the_same_question_as_another_part(monkeypatch):
+    app, _ = _split_app(monkeypatch, ["석류씨 든 차 사도 되나요?", "석류씨 반입되나요?"])
+
+    _reply(app, "석류씨 성분만 확인하기")
+    assert [h.value for h in app.header] == ["1. 석류씨 반입되나요?", "2. 석류씨 반입되나요?"]
 
 
 def test_confirm_button_keeps_the_asked_period(monkeypatch):

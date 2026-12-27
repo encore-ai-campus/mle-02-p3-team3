@@ -7,6 +7,7 @@ from members.search.tools import resolve_entity as module
 from members.search.tools.resolve_entity import EntityResolver, _read_approved_links
 from members.verify.agent import verify_node
 from members.verify.tools.check_claims import approved_ingredients
+from shared.contracts.schemas import EvidencePath, PathEdge, RetrievalResult
 from shared.graph.load_contains import LINKS
 
 AS_OF = date(2026, 12, 15)
@@ -186,6 +187,82 @@ def test_unknown_registration_date_is_passed_as_none(resolver, monkeypatch, regi
     retrieval = _search("Single Extract")["retrieval"]
 
     assert [p.product_registered_at for p in retrieval.paths] == [None]
+
+
+def _why_blocked(monkeypatch, question, valid_to=None, product="Single Extract", **read):
+    """그래프가 석류피의 지정 이력을 돌려줄 때, 제품이 왜 막혔는지 묻는 질문의 검색 결과입니다."""
+    edge = {
+        "ingredient_id": "ING-000005", "rule_id": "44조의3①-2", "relation": "BLOCKED_BY",
+        "valid_from": "2023-07-03", "valid_to": valid_to,
+    }
+    row = {"ingredient_id": "ING-000005", "paths": [{"node_ids": ["ING-000005", "44조의3①-2", "V"], "edge": edge}], "nodes": [], "chunks": []}
+    monkeypatch.setattr(agent, "_graph_driver", lambda: object())
+    monkeypatch.setattr(agent, "fetch_path_rows", lambda driver, ids, as_of: [row])
+    read = {"question_type": "basis", **read}
+    state = {"question": question, "as_of": AS_OF, "interpretation": {"products": [product], **read}}
+    return agent.search_node(state)["retrieval"]
+
+
+def test_guessed_reason_not_on_the_list_does_not_hold_a_blocked_product(monkeypatch):
+    """진짜 이유가 다른 성분이어도 그 제품이 차단 대상인 것은 같습니다."""
+    retrieval = _why_blocked(monkeypatch, "Single Extract가 카페인 때문에 막혔다던데 기준이 몇 mg인가요?", included=["카페인"])
+
+    assert retrieval.entities == ["MFDS-PRD-1", "ING-000005"]
+    assert retrieval.unmatched_mentions == []
+
+
+@pytest.mark.parametrize(
+    ("changes", "left"),
+    [
+        ({"question_type": "status"}, ["카페인"]),  # 반입 여부를 묻는 질문은 카페인도 함께 물은 것일 수 있습니다
+        ({"valid_to": "2024-04-15"}, ["카페인"]),  # 지정 중인 성분이 없으면 "차단 대상 아님"이 될 수 있습니다
+        ({"included": [], "unclear": ["카페인"]}, ["카페인"]),
+        ({"included": [], "excluded": ["카페인"]}, ["카페인"]),
+        ({"included": ["카페인"], "excluded": ["타우린"]}, ["카페인", "타우린"]),
+    ],
+)
+def test_unlisted_name_still_holds_outside_that_case(monkeypatch, changes, left):
+    question = "Single Extract가 카페인, 타우린 때문에 막혔다던데 맞나요?"
+
+    assert _why_blocked(monkeypatch, question, **{"included": ["카페인"], **changes}).unmatched_mentions == left
+
+
+@pytest.mark.parametrize(("ingredient_id", "left"), [("ING-000005", []), ("ING-000009", ["카페인"])])
+def test_only_the_products_own_designation_counts(resolver, ingredient_id, left):
+    """질문에 따로 적힌 다른 성분이 지정 중이어도, 그 제품이 막힌 이유가 되지는 않습니다."""
+    path = EvidencePath(
+        node_ids=[ingredient_id, "44조의3①-2"],
+        edge=PathEdge(relation="BLOCKED_BY", ingredient_id=ingredient_id, rule_id="44조의3①-2", valid_from=date(2023, 7, 3)),
+    )
+    found = RetrievalResult(
+        entities=["MFDS-PRD-1", ingredient_id], match_tier=3, chunks=[], paths=[path], unmatched_mentions=["카페인"]
+    )
+    state = {"as_of": AS_OF, "interpretation": {"included": ["카페인"], "question_type": "basis"}}
+
+    kept = agent._without_unlisted_reason(found, state, [{"id": "MFDS-PRD-1", "approved": ["ING-000005"]}], resolver)
+
+    assert kept.unmatched_mentions == left
+
+
+def test_every_asked_product_needs_its_own_designation(resolver):
+    """한 제품이 막혔다고 해서 함께 적힌 다른 제품의 확인하지 못한 이유까지 지우지 않습니다."""
+    path = EvidencePath(
+        node_ids=["ING-000005", "44조의3①-2"],
+        edge=PathEdge(relation="BLOCKED_BY", ingredient_id="ING-000005", rule_id="44조의3①-2", valid_from=date(2023, 7, 3)),
+    )
+    found = RetrievalResult(
+        entities=["MFDS-PRD-1", "MFDS-PRD-2"], match_tier=3, chunks=[], paths=[path], unmatched_mentions=["카페인"]
+    )
+    state = {"as_of": AS_OF, "interpretation": {"included": ["카페인"], "question_type": "basis"}}
+    products = [{"id": "MFDS-PRD-1", "approved": ["ING-000005"]}, {"id": "MFDS-PRD-2", "approved": ["ING-000009"]}]
+
+    assert agent._without_unlisted_reason(found, state, products, resolver).unmatched_mentions == ["카페인"]
+
+
+def test_unreviewed_source_ingredient_still_holds_a_why_question(monkeypatch):
+    retrieval = _why_blocked(monkeypatch, "Mixed Tablet가 카페인 때문에 막혔나요?", product="Mixed Tablet", included=["카페인"])
+
+    assert "Echinacea spp." in retrieval.unmatched_mentions
 
 
 def test_reviewed_ingredient_status_is_not_treated_as_approved(resolver):

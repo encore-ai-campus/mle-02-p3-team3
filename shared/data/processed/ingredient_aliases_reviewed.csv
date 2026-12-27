@@ -1,3 +1,14 @@
 alias,canonical_id,basis,review_status
 에키네시아,ING-000201,원천 이름 '에키네시아속'(Echinacea spp.)에서 분류 단위 '속'을 뺀 통용 이름. 차단 제품 MFDS-PRD-20230139(Echinacea 1500mg)의 성분도 Echinacea로 적힘,APPROVED
 센나차,ING-000167,원천 기타명칭 '센나'로 만든 차. 차단 제품 MFDS-PRD-20229045(Terravita Senna Pod Tea)의 성분이 sennoside로 적힘,APPROVED
+우피 유래 원료,ING-000215,차단 제품 MFDS-PRD-20254095 등 453개의 성분 칸이 '우피 유래 원료 사용'으로 적힘. 원천 이름 '우피유래 성분'과 같은 뜻,APPROVED
+우피 유래 원료 사용,ING-000215,위와 같은 제품들의 성분 칸 표기 그대로,APPROVED
+Gelatin(Bovine),ING-000215,원천 기타명칭 '젤라틴'의 소 유래 표기. 차단 제품 MFDS-PRD-20260271의 성분이 Gelatin(Bovine)으로 적힘,APPROVED
+Gelatine(Bovine),ING-000215,위와 같음. 차단 제품 MFDS-PRD-20260467의 성분이 Gelatine(Bovine)으로 적힘,APPROVED
+Bovine Gelatin,ING-000215,위와 같음. 차단 제품 MFDS-PRD-20254095의 성분이 우피 유래 원료 사용(Bovine Gelatin)으로 적힘,APPROVED
+Bovine Gelatine,ING-000215,위와 같음. 차단 제품 MFDS-PRD-20253325의 성분이 우피유래 성분(Bovine Gelatine)으로 적힘,APPROVED
+Gelatin(Beef),ING-000215,위와 같음. 차단 제품 MFDS-PRD-20260247의 성분이 Gelatin(Beef)로 적힘,APPROVED
+Beef Gelatin,ING-000215,위와 같음. 차단 제품 MFDS-PRD-20250771의 성분이 우피 유래 원료 사용(Kosher Beef Gelatin)으로 적힘,APPROVED
+Beef Gelatine,ING-000215,위와 같음. 차단 제품 MFDS-PRD-20257566의 성분이 우피 유래 원료 사용(Beef gelatine)으로 적힘,APPROVED
+Collagen(Bovine),ING-000215,원천 기타명칭 '콜라겐'의 소 유래 표기. 차단 제품 MFDS-PRD-20260274의 성분이 Collagen(Bovine)으로 적힘,APPROVED
+Bovine Collagen,ING-000215,위와 같음. 차단 제품 MFDS-PRD-20252486의 성분이 우피유래 성분(Bovine Collagen)으로 적힘,APPROVED
