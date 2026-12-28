@@ -16,7 +16,20 @@
 | GitHub에서 HTML을 누르면 코드만 보임 | GitHub는 HTML을 화면으로 열지 않습니다 | ZIP을 받아서 엽니다 |
 | 화면 사이 이동이 안 됨 | 압축을 풀지 않고 열었을 때 생길 수 있습니다 | 압축을 푼 폴더에서 `시작.html`을 엽니다 |
 | 앱에서 질문하기 | 파일에는 서버가 없습니다 | 저장소 `main`의 [실행 방법](https://github.com/encore-ai-campus/mle-02-p3-team3/blob/main/README.md#7-실행-방법)대로 각자 `.env`를 만들어 띄웁니다. 키는 주고받지 않습니다 |
-| 블록·질문을 눌러 실행 상세 보기 (Langfuse) | 기록이 Langfuse와 만든 사람의 PC에 있습니다 | 앱에 자기 Langfuse 키를 넣으면 **자기가 실행한** 기록은 Langfuse 화면에서 볼 수 있습니다. 이 화면의 기록 상세는 만든 사람에게 화면 공유를 부탁합니다 |
+| 블록을 눌러 실행 상세 보기 (Langfuse) | 뷰어가 켜져 있어야 합니다 | 아래 "Langfuse 기록 보기"대로 뷰어를 켭니다 |
 | 새 질문이 화면에 반영되기 | 파일을 만든 시점의 값입니다 | 만든 사람에게 다시 만들어 달라고 요청합니다 |
+
+## Langfuse 기록 보기
+
+같은 Langfuse 프로젝트의 키가 있으면 같은 기록이 보입니다.
+
+1. 팀 저장소(`main`)를 받고 `uv sync`를 한 뒤, 저장소 루트 `.env`에 `LANGFUSE_BASE_URL`, `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`를 채웁니다.
+2. 저장소 루트의 PowerShell에서 실행합니다. 경로는 ZIP을 푼 위치로 바꿉니다.
+
+       $env:REPO="."; uv run --locked python "<ZIP 푼 폴더>\viewer\viewer.py"
+
+3. 창을 켜 둔 채 http://127.0.0.1:8799 를 열거나 `시작.html`의 블록을 누릅니다.
+
+읽기만 하며 새 기록을 만들지 않습니다. 버전 비교처럼 만든 사람의 측정 파일이 필요한 화면은 비어 있습니다.
 
 이 브랜치는 `main`에 병합하지 않습니다.

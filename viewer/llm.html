@@ -1,0 +1,126 @@
+<style>
+button{cursor:pointer}
+h3{font-size:19px;margin:0 0 6px;line-height:1.45}
+.steps{border:1px solid var(--line);border-radius:8px;background:var(--card)}.steps table{min-width:900px}.steps th{font-size:13px;color:var(--sub);white-space:nowrap}.steps tr:last-child td{border-bottom:0}
+.choose label{display:flex;gap:8px;align-items:center;color:var(--sub)}
+select,input[type=search]{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:6px 10px;max-width:100%}
+.meta{color:var(--sub);font-size:13.5px;margin:6px 0 0}
+.note{border-left:3px solid var(--warn);background:var(--warn-bg);padding:8px 12px;margin:12px 0 0;border-radius:0 6px 6px 0}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:8px;overflow:hidden;margin-top:16px}
+.stats div{background:var(--card);padding:12px 16px}
+.stats b{display:block;font-size:24px;line-height:1.3;font-weight:650}
+.stats span{color:var(--sub);font-size:13.5px}
+th{font-size:13px;color:var(--sub);font-weight:600;white-space:nowrap}
+tr:last-child td{border-bottom:0}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td button{background:none;border:0;padding:0;color:var(--ink);text-align:left;font-weight:600;white-space:nowrap}
+tr.on td{background:var(--raise)}
+.zero{color:var(--sub)}
+.picks{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 10px}
+.picks button{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:5px 11px}
+.picks button[aria-pressed=true]{background:var(--raise);border-color:var(--ink)}
+.picks input{flex:1 1 200px}
+.split{display:grid;grid-template-columns:minmax(280px,380px) minmax(0,1fr);gap:16px;align-items:start}
+.list{border:1px solid var(--line);border-radius:8px;background:var(--card);max-height:calc(100vh - 32px);overflow:auto;position:sticky;top:16px}
+.list button{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:9px 12px}
+.list button[aria-current=true]{background:var(--raise)}
+.list small{display:block;color:var(--sub)}
+.empty{padding:20px;color:var(--sub);margin:0}
+.detail{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:18px 20px;min-width:0}
+.tag{display:inline-block;border-radius:4px;padding:0 7px;font-size:13px;font-weight:600;white-space:nowrap}
+.good{background:var(--good-bg);color:var(--good)}.warn{background:var(--warn-bg);color:var(--warn)}.bad{background:var(--bad-bg);color:var(--bad)}.plain{background:var(--bg);color:var(--sub)}
+.flag{padding:8px 12px;border-radius:6px;margin:10px 0 0}
+.step{border-top:1px solid var(--line);padding:14px 0}
+.step>header{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
+.step>header b{font-size:15.5px}
+.sides{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.sides h4{margin:0 0 2px;font-size:13px;color:var(--sub);font-weight:600}
+.sides p,.answer p{margin:0 0 3px}
+details{margin-top:6px;color:var(--sub);font-size:13.5px}
+summary{cursor:pointer;width:max-content;max-width:100%}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--bg);border-radius:6px;padding:10px;margin:6px 0 0;max-height:320px;overflow:auto;font:12.5px/1.5 Consolas,monospace;color:var(--ink)}
+.answer{border-top:2px solid var(--ink);padding-top:14px;margin-top:4px}
+.answer blockquote{margin:2px 0 12px;padding:4px 0 4px 12px;border-left:3px solid var(--line);color:var(--sub);font-size:14px}
+.answer .full{white-space:pre-wrap}
+@media (max-width:900px){.split,.sides{grid-template-columns:minmax(0,1fr)}.sides{gap:10px}.list{position:static;max-height:320px}}
+</style>
+  <p class="choose"><label>채점표 <select id="run"></select></label></p>
+  <p class="meta" id="meta"></p>
+  <div id="notes"></div>
+  <div class="stats" id="stats"></div>
+  <h4>단계별로 무엇을 LLM에 맡기고 있나</h4>
+  <div class="scroll steps"><table><thead><tr><th>단계</th><th>LLM이 정하는 것</th><th class="n">거친 실행</th><th class="n">코드가 막거나 바꿈</th><th class="n">틀린 답</th><th class="n">확인할 답</th><th>LLM이 틀리면 코드가 막나</th><th>제안 (12/25)</th></tr></thead><tbody id="steps"></tbody></table></div>
+  <p class="meta" id="loose"></p>
+  <h4 id="qhead">질문별 기록</h4>
+  <div class="picks" id="bar"></div>
+  <div class="split"><div class="list" id="list"></div><article class="detail" id="detail" aria-live="polite"></article></div>
+<script type="application/json" id="data">__DATA__</script>
+<script>
+const DATA=JSON.parse(document.getElementById('data').textContent);
+const $=id=>document.getElementById(id);
+const STATUS={BLOCKED:'차단',NOT_LISTED:'차단 대상 아님',ANSWERED:'법 설명',HOLD:'보류',REFUSED:'거절',SPLIT:'나눠 답함'};
+const GROUP={wrong:['✕ 틀린 답','bad'],check:['? 확인할 답','warn'],held:['– 답하지 않음','warn'],error:['! 오류','bad'],ok:['✓ 정상','good']};
+const STATE={ok:['통과','plain'],blocked:['코드가 막거나 바꿈','good'],failed:['호출 실패','bad']};
+const ORDER=['wrong','check','held','error','ok'];
+const STEP=Object.fromEntries(DATA.steps.map(s=>[s.key,s]));
+const view={run:0,step:null,group:null,text:'',row:null};
+function h(tag,props,...kids){const e=document.createElement(tag);for(const[k,v]of Object.entries(props||{})){if(k==='class')e.className=v;else if(k.startsWith('on'))e.addEventListener(k.slice(2),v);else e.setAttribute(k,v)}for(const k of kids.flat())if(k!=null)e.append(k);return e}
+const tag=([text,kind])=>h('span',{class:'tag '+kind},text);
+const status=s=>STATUS[s]||s||'없음';
+const count=(rows,f)=>rows.filter(f).length;
+const hit=(r,level,key)=>r.flags.some(f=>f.level===level&&f.step===key);
+const run=()=>DATA.runs[view.run];
+function shown(){const t=view.text.replace(/\s/g,'').toLowerCase();return run().rows.filter(r=>(!view.step||r.steps.includes(view.step))&&(!view.group||r.group===view.group)&&(!t||(r.id+r.question).replace(/\s/g,'').toLowerCase().includes(t))).sort((a,b)=>ORDER.indexOf(a.group)-ORDER.indexOf(b.group))}
+function drawTop(){
+  const r=run(),rows=r.rows,answered=rows.filter(x=>!x.error&&['BLOCKED','NOT_LISTED','ANSWERED','SPLIT'].includes(x.actual));
+  const can=rows.filter(x=>!x.error&&['BLOCKED','NOT_LISTED','ANSWERED'].includes(x.expected)),given=count(can,x=>answered.includes(x));
+  $('meta').textContent=[(r.at||'').replace('T',' '),r.commit&&'코드 '+r.commit,r.model,rows.length+'회 실행'].filter(Boolean).join(' · ');
+  const notes=[...r.notes];
+  if(!r.has_calls)notes.unshift('LLM 응답을 저장하기 전의 기록입니다. 어떤 단계를 거쳤는지와 결과만 보입니다.');
+  if(r.unread_law)notes.push('법 설명 답 '+r.unread_law+'개는 뜻이 맞는지 아직 사람이 읽지 않았습니다. 틀린 답 수에 들어 있지 않습니다.');
+  $('notes').replaceChildren(...notes.map(n=>h('p',{class:'note'},n)));
+  const blocked=rows.reduce((n,x)=>n+count(x.cards,c=>c.state==='blocked'),0);
+  $('stats').replaceChildren(...[[count(rows,x=>x.group==='wrong')+' / '+answered.length,'틀린 답 / 답한 실행'],[count(rows,x=>x.group==='check'),'사람이 확인할 답'],[given+' / '+can.length,'답한 실행 / 답할 수 있는 실행'],[r.has_calls?blocked:'기록 없음','코드가 LLM을 막거나 바꾼 횟수']].map(([a,b])=>h('div',{},h('b',{},String(a)),h('span',{},b))));
+  const loose=count(rows,x=>hit(x,'wrong',null));
+  $('loose').textContent=loose?'어느 LLM 단계에서 틀렸는지 정하지 못한 답 '+loose+'개는 이 표에 없습니다. 아래 목록에서 볼 수 있습니다.':'';
+  const num=(n)=>h('td',{class:'n'+(n?'':' zero')},String(n));
+  $('steps').replaceChildren(...DATA.steps.map(s=>{const went=rows.filter(x=>x.steps.includes(s.key));return h('tr',{class:view.step===s.key?'on':''},h('td',{},h('button',{'aria-pressed':String(view.step===s.key),onclick:()=>{view.step=view.step===s.key?null:s.key;view.group=null;pick();$('qhead').scrollIntoView({behavior:'smooth'})}},s.name)),h('td',{},s.decides),r.has_calls||s.key!=='output_rail'?num(went.length):h('td',{class:'n zero'},'기록 없음'),r.has_calls?num(count(went,x=>x.cards.some(c=>c.step===s.key&&c.state==='blocked'))):h('td',{class:'n zero'},'기록 없음'),num(count(rows,x=>hit(x,'wrong',s.key))),num(count(rows,x=>hit(x,'check',s.key))),h('td',{},s.guard),h('td',{},s.advice))}));
+}
+function drawBar(){
+  const base=run().rows.filter(r=>!view.step||r.steps.includes(view.step));
+  const b=(label,on,f)=>h('button',{'aria-pressed':String(on),onclick:f},label);
+  const kids=[b('전체 '+base.length,!view.group,()=>{view.group=null;pick()}),...ORDER.filter(g=>count(base,r=>r.group===g)).map(g=>b(GROUP[g][0]+' '+count(base,r=>r.group===g),view.group===g,()=>{view.group=g;pick()}))];
+  if(view.step)kids.push(b(STEP[view.step].name+' 단계만 보는 중, 해제',true,()=>{view.step=null;pick()}));
+  const input=h('input',{type:'search',placeholder:'질문 찾기','aria-label':'질문 찾기'});input.value=view.text;input.addEventListener('input',()=>{view.text=input.value;const l=shown();view.row=l[0]||null;drawList();drawDetail()});
+  $('bar').replaceChildren(...kids,input);
+}
+function drawList(){
+  const l=shown();
+  $('list').replaceChildren(...(l.length?l.map(r=>h('button',{'aria-current':String(r===view.row),onclick:()=>{view.row=r;drawList();drawDetail();if(innerWidth<=900)$('detail').scrollIntoView({behavior:'smooth'})}},tag(GROUP[r.group]),' ',r.question,h('small',{},r.id+(run().rows.some(x=>x.id===r.id&&x!==r)?' · '+r.repeat+'번째 실행':'')+' · '+status(r.actual)))):[h('p',{class:'empty'},'조건에 맞는 질문이 없습니다.')]));
+}
+function drawDetail(){
+  const r=view.row;if(!r){$('detail').replaceChildren(h('p',{class:'empty'},'왼쪽에서 질문을 고르세요.'));return}
+  const out=[h('h3',{},r.question),h('p',{class:'meta'},'정답 '+status(r.expected)+' · 실제 '+status(r.actual)+(r.reason?' ('+r.reason+')':'')+' ',tag(GROUP[r.group]))];
+  if(r.error)out.push(h('p',{class:'flag bad'},'오류: '+r.error));
+  for(const f of r.flags)out.push(h('p',{class:'flag '+(f.level==='wrong'?'bad':'warn')},(f.step?STEP[f.step].name+': ':'')+f.text));
+  out.push(h('div',{style:'height:14px'}));
+  let part=null;
+  r.cards.forEach((c,n)=>{
+    if(c.part&&c.part!==part){part=c.part;out.push(h('p',{class:'flag plain'},'나눈 질문: '+c.part))}
+    const lines=a=>a.length?a.map(x=>h('p',{},x)):[h('p',{class:'zero'},'없음')];
+    out.push(h('section',{class:'step'},h('header',{},h('b',{},(n+1)+'. '+(STEP[c.step]?STEP[c.step].name:c.step)),tag(STATE[c.state])),h('div',{class:'sides'},h('div',{},h('h4',{},'LLM이 고른 것'),lines(c.llm)),h('div',{},h('h4',{},'코드가 한 것'),lines(c.code))),h('details',{},h('summary',{},'LLM에 보낸 글과 원래 응답'),h('pre',{},c.input),h('pre',{},c.raw||'응답 없음'))));
+  });
+  if(!r.cards.length)out.push(h('section',{class:'step'},h('p',{class:'meta'},'LLM 응답이 저장되지 않은 기록입니다. 거친 노드: '+r.nodes.join(' → '))));
+  for(const a of r.answers){
+    const box=h('section',{class:'answer'},h('h4',{class:'meta',style:'margin:0 0 6px'},'사용자에게 나간 답'+(r.answers.length>1?' · '+a.question:'')+' · '+status(a.status)+(a.targets.length?' · 대상 '+a.targets.join(', '):'')));
+    if(a.claims.length){for(const c of a.claims)box.append(h('p',{},c.text),h('blockquote',{},'원문: '+c.quote));box.append(h('details',{},h('summary',{},'화면에 보인 그대로'),h('pre',{},a.text||'')))}
+    else box.append(h('p',{class:'full'},a.text||'문장 없음'));
+    out.push(box);
+  }
+  $('detail').replaceChildren(...out);
+}
+function pick(){const l=shown();if(!l.includes(view.row))view.row=l[0]||null;drawTop();drawBar();drawList();drawDetail()}
+DATA.runs.forEach((r,n)=>$('run').append(h('option',{value:n},r.label+(r.has_calls?'':' (LLM 응답 없음)'))));
+$('run').addEventListener('change',()=>{Object.assign(view,{run:+$('run').value,step:null,group:null,text:'',row:null});pick()});
+pick();
+</script>

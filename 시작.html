@@ -67,6 +67,7 @@ h1{margin:0;font-weight:900;font-size:clamp(33px,8.6vw,132px);line-height:1.05;l
 <div class="counts" id="counts"></div>
 <div class="rest" id="rest"></div>
 <nav class="ways" aria-label="바로가기">
+  <a href="http://127.0.0.1:8799/?hours=720"><b>Langfuse 기록</b><span>뷰어를 켠 PC에서만 열립니다 (README 참고)</span></a>
   <a href="holds.html"><b>보류 살펴보기</b><span>놓친 것과 의도한 보류를 나눠 보기</span></a>
   <a href="progress.html"><b>성능 변곡점</b><span>날짜별 타임라인과 같은 100문항의 버전별 결과</span></a>
   <a href="flow.html"><b>처리 흐름도</b><span>질문에서 결과까지 왼쪽에서 오른쪽으로 · main c77b525</span></a>
@@ -116,7 +117,7 @@ function draw(animate) {
     const col = Math.floor(n / rows), row = n % rows;
     const x = side === 0 ? middle - half - (col + 1) * step + GAP
       : side === 1 ? middle - cols[1] * step / 2 + col * step + GAP / 2 : middle + half + col * step;
-    const box = el('a', {className: side ? 'box' : 'box stop', tabIndex: -1});
+    const box = el('a', {className: side ? 'box' : 'box stop', href: `http://127.0.0.1:8799/?hours=720&id=${encodeURIComponent(run.id)}`, tabIndex: -1});
     box.dataset.status = status;
     box.dataset.question = run.question;
     box.style.cssText = `left:${x}px;bottom:${row * step}px;width:${size}px;height:${size}px;--c:${NAMES[status][1]};`
